@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTO FMS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Open+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f4ef; --card:#fff; --ink:#1d1b18; --muted:#6b665d; --line:#e4dfd4;
+  --brand:#7a2e3a; --brand-2:#a8475a; --ok:#1f7a4d; --ok-bg:#e3f4ea; --bad:#b42318; --bad-bg:#fde8e6;
+  --warn:#9a6700; --warn-bg:#fff4d6; --radius:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Noto Sans","Noto Sans Devanagari",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+header.top{display:flex;align-items:center;gap:12px;padding:12px 18px;background:var(--brand);color:#fff;position:sticky;top:0;z-index:20}
+header.top h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.2px}
+header.top .sp{flex:1}
+header.top .who{font-size:13px;opacity:.9}
+.mode{font-size:11px;background:#fff3;padding:2px 8px;border-radius:99px}
+nav.tabs{display:flex;gap:4px;padding:8px 14px 0;background:var(--bg);overflow-x:auto;position:sticky;top:50px;z-index:15;border-bottom:1px solid var(--line)}
+nav.tabs button{border:0;background:none;padding:10px 14px;border-radius:10px 10px 0 0;cursor:pointer;color:var(--muted);font-weight:600;white-space:nowrap}
+nav.tabs button.on{background:var(--card);color:var(--brand);box-shadow:0 -1px 0 var(--line) inset}
+main{max-width:1280px;margin:0 auto;padding:16px}
+section.view{display:none}
+section.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.card h2{margin:0 0 12px;font-size:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600}
+input,select,textarea{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;min-width:0}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--brand-2);outline-offset:-1px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--brand-2)}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.pri:hover{background:var(--brand-2)}
+.btn.sm{padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.right{margin-left:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;background:#faf8f3;position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.tbl-wrap{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:10px}
+.items td{padding:6px}
+.items input{width:100%}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.bad{background:var(--bad-bg);color:var(--bad)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.mut{background:#efece5;color:var(--muted)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;border:1px solid #0002}
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;background:#f1eee7;font-size:12px}
+.colorbtn{width:100%;text-align:left;min-height:36px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.err{color:var(--bad);font-weight:600}
+.okmsg{color:var(--ok);font-weight:600}
+.kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+.kpi b{display:block;font-size:22px}
+.kpi span{font-size:12px;color:var(--muted)}
+.three{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.rank li{padding:6px 0;border-bottom:1px dashed var(--line);display:flex;gap:8px;cursor:pointer}
+.rank li:hover{color:var(--brand)}
+.rank{list-style:none;margin:0;padding:0}
+.rank .k{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted)}
+.client-row{cursor:pointer}
+.client-row:hover td{background:#fbf7f0}
+.visit{padding:10px 0;border-bottom:1px solid var(--line)}
+.visit .d{font-weight:700;color:var(--brand)}
+.photos a{display:inline-block;margin-right:6px;font-size:12px}
+dialog{border:0;border-radius:14px;padding:0;max-width:min(860px,96vw);width:100%;box-shadow:0 20px 60px #0004}
+dialog::backdrop{background:#0006}
+dialog .hd{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);gap:8px}
+dialog .hd h3{margin:0;font-size:16px}
+dialog .bd{padding:16px;max-height:70vh;overflow:auto}
+dialog .ft{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end}
+.colorgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.colorgrid label{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:13px}
+.colorgrid input{margin:0}
+#login{max-width:380px;margin:12vh auto}
+.filters{position:sticky;top:96px;z-index:10}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;z-index:99;display:none}
+@media (max-width:700px){
+  main{padding:10px}
+  .items thead{display:none}
+  .items tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;border-bottom:2px solid var(--line);padding:6px 0}
+  .items td{border:0}
+  .filters{position:static}
+}
+@media print{
+  header.top,nav.tabs,.filters,.noprint{display:none!important}
+  body{background:#fff}
+  .card{border:0}
+}
+
+/* ================= Stree Lifestyle ERP theme ================= */
+:root{
+  --bg:#f6efe2; --card:#fffdf9; --ink:#2a2017; --muted:#7b6b56; --line:#e8d9bb;
+  --brand:#8c6b3a; --brand-2:#b9975b; --gold-soft:#f1dfb8; --gold-pale:#faf2e0;
+  --radius:18px;
+}
+html,body{font-family:"Open Sans","Noto Sans Devanagari",system-ui,sans-serif;
+  background:linear-gradient(120deg,#fbf7ef 0%,#f6efe2 45%,#efe0c4 100%) fixed}
+#app{display:grid;grid-template-columns:270px minmax(0,1fr);grid-template-areas:"top top" "nav main";min-height:100vh}
+#app[hidden]{display:none}
+header.top{grid-area:top;background:#fff;color:var(--ink);border-bottom:1px solid var(--line);padding:14px 28px;height:62px}
+header.top h1{font-size:20px;font-weight:600;letter-spacing:1.6px;color:var(--ink)}
+header.top .who{color:var(--muted);opacity:1;font-size:14px}
+header.top .btn{background:#fff}
+.mode{background:var(--gold-soft);color:#5b4420;font-weight:600}
+nav.tabs{grid-area:nav;flex-direction:column;gap:2px;padding:14px 14px;background:transparent;border-bottom:0;
+  border-right:1px solid var(--line);position:sticky;top:62px;height:calc(100vh - 62px);overflow:auto;align-self:start}
+nav.tabs button{text-align:left;padding:13px 16px;border-radius:10px;color:var(--ink);font-weight:400;font-size:16px;border-left:3px solid transparent}
+nav.tabs button:hover{background:#fff8}
+nav.tabs button.on{background:linear-gradient(90deg,#ecd9ae,#f8eed6);color:var(--ink);box-shadow:none;border-left-color:var(--brand-2)}
+main{grid-area:main;max-width:none;margin:0;padding:26px 34px 40px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:2.6px;text-transform:uppercase;color:#4b3a22}
+.pagehead{margin-bottom:22px}
+.ptitle{font-family:"DM Serif Display","Noto Sans Devanagari",serif;font-size:40px;line-height:1.15;color:var(--ink)}
+.hero{border:1px solid #d9bf8c;border-radius:22px;padding:30px 34px;margin-bottom:16px;position:relative;overflow:hidden;
+  background:radial-gradient(circle at 108% 50%,#b48b4d 0,#c9a66b 22%,transparent 22.5%),
+             radial-gradient(circle at 108% 50%,#ffffff55 0,#ffffff55 27%,transparent 27.5%),
+             linear-gradient(100deg,#fdf8ec 0%,#f3e3bf 55%,#dcc08a 100%)}
+.hero h2{font-family:"DM Serif Display","Noto Sans Devanagari",serif;font-weight:400;font-size:38px;margin:6px 0 8px;color:var(--ink)}
+.hero p{margin:0;max-width:70%;color:#4b3a22;font-size:15px}
+.card,.kpi{border-color:var(--line);border-radius:var(--radius);background:var(--card)}
+.card{padding:22px}
+.card h2{font-family:"DM Serif Display","Noto Sans Devanagari",serif;font-weight:400;font-size:21px}
+.kpi b{font-family:"DM Serif Display",serif;font-weight:400;font-size:28px}
+input,select,textarea{border-color:var(--line);border-radius:10px;background:#fff}
+.btn{border-color:var(--line);border-radius:10px;background:#fff;font-weight:600;color:var(--ink)}
+.btn:hover{border-color:var(--brand-2);background:var(--gold-pale)}
+.btn.pri{background:var(--gold-soft);border-color:#e3cb96;color:#4b3516}
+.btn.pri:hover{background:#ead29f}
+th{background:var(--gold-pale);color:#6a5533;letter-spacing:.8px}
+.tbl-wrap{border-color:var(--line);border-radius:14px;background:#fff}
+.client-row:hover td{background:var(--gold-pale)}
+.chip{background:var(--gold-pale)}
+.badge.mut{background:var(--gold-pale)}
+.visit .d,.rank li:hover{color:var(--brand)}
+a{color:var(--brand)}
+.filters{top:74px}
+dialog{border-radius:20px;background:var(--card)}
+dialog .hd h3{font-family:"DM Serif Display","Noto Sans Devanagari",serif;font-weight:400;font-size:20px}
+#login{border-radius:22px}
+#login h2{font-size:26px}
+@media (max-width:900px){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "nav" "main"}
+  header.top{padding:12px 14px;height:auto}
+  header.top h1{font-size:15px;letter-spacing:1px}
+  header.top .who{display:none}
+  nav.tabs{flex-direction:row;position:sticky;top:0;height:auto;border-right:0;border-bottom:1px solid var(--line);background:#fbf7ef;padding:8px;z-index:15}
+  nav.tabs button{white-space:nowrap;padding:9px 12px;font-size:14px;border-left:0}
+  main{padding:14px 12px 30px}
+  .ptitle{font-size:28px}.hero{padding:18px}.hero h2{font-size:26px}.hero p{max-width:100%}
+  .filters{position:static}
+}
+@media print{#app{display:block}.pagehead,.hero{display:none}}
+</style>
+</head>
+<body>
+
+<div id="login" class="card" hidden>
+  <h2>MTO FMS — लॉगिन</h2>
+  <form id="loginForm" class="grid" style="grid-template-columns:1fr">
+    <label class="f">ईमेल <input type="email" id="lgEmail" required autocomplete="username"></label>
+    <label class="f">पासवर्ड <input type="password" id="lgPass" required autocomplete="current-password"></label>
+    <button class="btn pri" type="submit">लॉगिन</button>
+    <div id="lgMsg" class="err"></div>
+  </form>
+</div>
+
+<div id="app" hidden>
+<header class="top">
+  <h1 id="brand">Stree Lifestyle's Systems</h1><span id="modeTag" class="mode"></span>
+  <span class="sp"></span>
+  <span class="who" id="whoami"></span>
+  <button class="btn sm" id="btnLogout">Logout</button>
+</header>
+
+<nav class="tabs">
+  <button data-tab="entry" class="on">➕ नई एंट्री</button>
+  <button data-tab="customers">👤 ग्राहक</button>
+  <button data-tab="orders">🚚 ऑर्डर / डिस्पैच</button>
+  <button data-tab="designs">📈 डिज़ाइन डिमांड</button>
+</nav>
+
+<main>
+<div class="pagehead noprint"><div class="eyebrow">Stree Lifestyle · Rizabella</div><div class="ptitle">MTO Order Desk</div></div>
+<div class="hero noprint"><div class="eyebrow">Stree Lifestyle ERP · MTO FMS</div><h2 id="heroTitle"></h2><p id="heroSub"></p></div>
+
+<!-- ============ ENTRY ============ -->
+<section class="view on" id="v-entry">
+  <form id="entryForm" class="card">
+    <h2>क्लाइंट विज़िट</h2>
+    <div class="grid">
+      <label class="f">तारीख *<input type="date" id="enDate" required></label>
+      <label class="f">क्लाइंट का नाम *<input id="enClient" list="dlClients" required placeholder="नाम लिखें या चुनें"></label>
+      <label class="f">फ़ोन<input id="enPhone" inputmode="tel"></label>
+      <label class="f">शहर<input id="enCity"></label>
+    </div>
+    <div id="enClientInfo" class="hint"></div>
+
+    <h2 style="margin-top:18px">ऑर्डर की डिज़ाइनें</h2>
+    <div class="row noprint" style="margin-bottom:8px">
+      <button type="button" class="btn sm" id="btnAddRow">+ एक लाइन</button>
+      <button type="button" class="btn sm" id="btnBulk">📋 कई डिज़ाइन एक साथ</button>
+      <button type="button" class="btn sm" id="btnColorAll">🎨 सब लाइनों में एक जैसे कलर</button>
+      <span class="right small muted" id="enTotals"></span>
+    </div>
+    <div class="tbl-wrap" style="max-height:none">
+    <table class="items">
+      <thead><tr><th style="width:22%">डिज़ाइन नं.</th><th style="width:26%">कलर</th><th class="n" style="width:9%">Qty</th><th class="n" style="width:12%">Rate ₹</th><th>नोट</th><th style="width:40px"></th></tr></thead>
+      <tbody id="itemsBody"></tbody>
+    </table>
+    </div>
+    <div class="hint"><span class="badge bad">● Manual</span> = डिज़ाइन नंबर Design FMS (Sheet) में नहीं मिला, हाथ से जोड़ा गया। ऑर्डर/डिस्पैच टैब में ✔ करने पर <span class="badge ok">● Verified</span> हो जाएगा।</div>
+
+    <div class="grid" style="margin-top:14px">
+      <label class="f">रिमार्क<textarea id="enRemarks" rows="2"></textarea></label>
+      <label class="f">फोटो (Google Drive में सेव होंगी)<input type="file" id="enPhotos" accept="image/*" multiple></label>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn pri" type="submit" id="btnSave">💾 एंट्री सेव करें</button>
+      <button class="btn" type="button" id="btnClear">साफ़ करें</button>
+      <span id="enMsg"></span>
+    </div>
+  </form>
+</section>
+
+<!-- ============ SHARED FILTERS ============ -->
+<div class="card filters noprint" id="filterBar" hidden>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
+    <label class="f">से (From)<input type="date" id="fFrom"></label>
+    <label class="f">तक (To)<input type="date" id="fTo"></label>
+    <label class="f">क्लाइंट<input id="fClient" list="dlClients" placeholder="सब"></label>
+    <label class="f">डिज़ाइन<input id="fDesign" list="dlDesigns" placeholder="सब"></label>
+    <label class="f">स्टेटस<select id="fStatus"><option value="">सब</option></select></label>
+    <label class="f">Manual<select id="fManual"><option value="">सब</option><option value="red">सिर्फ लाल (unverified)</option><option value="manual">सारे manual</option></select></label>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="btn sm" id="btnReset">फ़िल्टर हटाएँ</button>
+    <span class="small muted" id="fInfo"></span>
+  </div>
+</div>
+
+<!-- ============ CUSTOMERS ============ -->
+<section class="view" id="v-customers">
+  <div class="card">
+    <div class="row"><h2 style="margin:0">ग्राहक — कितनी बार आए, क्या लिया</h2>
+      <span class="right"></span>
+      <button class="btn sm" data-export="customers" data-fmt="pdf">⬇ PDF</button>
+      <button class="btn sm" data-export="customers" data-fmt="xlsx">⬇ Excel</button>
+    </div>
+    <div class="tbl-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>क्लाइंट</th><th>फ़ोन / शहर</th><th class="n">विज़िट</th><th>पहली</th><th>आखिरी</th><th class="n">कुल Qty</th><th class="n">कुल ₹</th><th class="n">Pending</th></tr></thead>
+      <tbody id="custBody"></tbody>
+    </table></div>
+    <div class="hint">किसी भी ग्राहक पर क्लिक करें → उसकी हर विज़िट एक-एक लाइन में।</div>
+  </div>
+</section>
+
+<!-- ============ ORDERS / DISPATCH ============ -->
+<section class="view" id="v-orders">
+  <div class="kpis" id="ordKpis"></div>
+  <div class="card">
+    <div class="row"><h2 style="margin:0">ऑर्डर लाइनें / डिस्पैच</h2>
+      <span class="right"></span>
+      <button class="btn sm" data-export="orders" data-fmt="pdf">⬇ PDF</button>
+      <button class="btn sm" data-export="orders" data-fmt="xlsx">⬇ Excel</button>
+    </div>
+    <div class="tbl-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>तारीख</th><th>क्लाइंट</th><th>डिज़ाइन</th><th>कलर</th><th class="n">Qty</th><th class="n">Rate</th><th>स्टेटस</th><th>डिस्पैच तारीख</th></tr></thead>
+      <tbody id="ordBody"></tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- ============ DESIGNS ============ -->
+<section class="view" id="v-designs">
+  <div class="kpis" id="dsKpis"></div>
+  <div class="three">
+    <div class="card"><h2>🔥 सबसे ज़्यादा डिमांड</h2><ol class="rank" id="rkTop"></ol></div>
+    <div class="card"><h2>💎 महंगी + हिट डिज़ाइन</h2><ol class="rank" id="rkPremium"></ol><div class="hint">Avg rate ऊपर के 25% में, फिर Qty से क्रम।</div></div>
+    <div class="card"><h2>🐢 सबसे कम डिमांड</h2><ol class="rank" id="rkLow"></ol></div>
+  </div>
+  <div class="card">
+    <div class="row"><h2 style="margin:0">सभी डिज़ाइन</h2>
+      <label class="f" style="flex-direction:row;align-items:center;gap:6px">क्रम
+        <select id="dsSort">
+          <option value="score">Hit score</option><option value="qty">Qty</option>
+          <option value="rate">Price (महंगी पहले)</option><option value="value">कुल ₹</option>
+          <option value="clients">ग्राहक संख्या</option><option value="pending">Pending (डिस्पैच बाकी)</option>
+        </select></label>
+      <span class="right"></span>
+      <button class="btn sm" data-export="designs" data-fmt="pdf">⬇ PDF</button>
+      <button class="btn sm" data-export="designs" data-fmt="xlsx">⬇ Excel</button>
+      <button class="btn sm pri" id="btnFounder">📧 फाउंडर को भेजें</button>
+    </div>
+    <div class="tbl-wrap" style="margin-top:10px"><table>
+      <thead><tr><th>#</th><th>डिज़ाइन</th><th class="n">ग्राहक</th><th class="n">ऑर्डर</th><th class="n">Qty</th><th class="n">Avg Rate</th><th class="n">कुल ₹</th><th class="n">Dispatched</th><th class="n">Pending</th><th class="n">Score</th><th>आखिरी ऑर्डर</th></tr></thead>
+      <tbody id="dsBody"></tbody>
+    </table></div>
+    <div class="hint">किसी डिज़ाइन पर क्लिक करें → किस-किस ग्राहक ने, कब, कितना, किस कलर में लिया।</div>
+  </div>
+</section>
+</main>
+</div>
+
+<datalist id="dlClients"></datalist>
+<datalist id="dlDesigns"></datalist>
+
+<dialog id="dlg">
+  <div class="hd"><h3 id="dlgTitle"></h3><span class="right"></span><span id="dlgTools"></span><button class="btn sm" data-close>✕</button></div>
+  <div class="bd" id="dlgBody"></div>
+  <div class="ft" id="dlgFoot"></div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
