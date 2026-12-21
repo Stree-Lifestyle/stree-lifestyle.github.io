@@ -16,7 +16,28 @@ const COLORS = [
   ["Lavender","#c7b6e6"],["Onion","#c99ba3"],["Black","#111111"],["White","#ffffff"],["Off White","#f4efe3"],
   ["Cream","#f3e5c0"],["Beige","#d9c7a5"],["Grey","#8d8d8d"],["Brown","#6d4c41"],["Gold","#c9a227"],["Silver","#c0c0c0"],
 ];
-const colorHex = n => (COLORS.find(c => c[0].toLowerCase() === String(n).toLowerCase()) || [0, "#ddd"])[1];
+const SHADES = { "off-white": "#f4efe3", "off white": "#f4efe3", "off-black": "#2b2b2b", "sea green": "#2e8b57", "bottle green": "#0b5d3b", "parrot green": "#4caf2f",
+  "olive": "#7a7a2a", "sage": "#9caf88", "mint": "#9fe0c1", "pista": "#b5d99c", "mehndi": "#7a8b2a", "mahendi": "#7a8b2a", "liril": "#8fd14f", "lime": "#b7e33b", "neon": "#39ff14",
+  "rama": "#0f9d9a", "teal": "#0f7c80", "turquoise": "#30c9c0", "aqua": "#5fd3d3", "cyan": "#22c1dc", "firozi": "#19a7b8", "sky": "#7ec8f0", "navy": "#1c2a55", "royal blue": "#2447b5",
+  "indigo": "#3f3d99", "denim": "#3f6aa8", "blue": "#2f6fd0", "lavender": "#b7a6e0", "lilac": "#c8a8d8", "violet": "#7a3fb0", "purple": "#6a2fa0", "orchid": "#c66bc0", "magenta": "#c2188b",
+  "wine": "#6d1f3c", "burgundy": "#6b1030", "maroon": "#6e1f2b", "rani": "#d81b84", "onion": "#c98aa0", "strawberry": "#e8455f", "rose": "#e06a8a", "blush": "#f1b8c0", "pink": "#ef7fa8",
+  "coral": "#f47c6c", "tomato": "#e8503a", "ruby": "#b0123f", "lava": "#cf1020", "chili": "#c21807", "brick": "#a8442f", "red": "#d32f2f", "rust": "#b5532a", "saffron": "#f2952a",
+  "carrot": "#ef8a2a", "orange": "#f57c00", "mango": "#f7b02a", "peach": "#f7b99a", "mustard": "#d49a1f", "gold": "#c9a227", "lemon": "#f2e45a", "yellow": "#f4c900", "butter": "#f5e6a0",
+  "vanilla": "#f3e9c0", "cream": "#f3e8c8", "ivory": "#f6f1df", "bone": "#e8dfc8", "beige": "#d9c3a0", "biscuit": "#d8b98a", "sand": "#d9c49a", "skin": "#e8c0a0", "chiku": "#b88a60", "khaki": "#bfae7a",
+  "camel": "#bf9358", "tan": "#c49a6c", "buff": "#e0c080", "copper": "#b5683a", "bronze": "#a87532", "coffee": "#5a3a28", "chocolate": "#4e2c1e", "wood": "#7a5230", "brown": "#7a4b2a", "taupe": "#8a7f78",
+  "mouse": "#8d8780", "charcoal": "#3a3a3a", "ash": "#b8b8b0", "silver": "#bdbdbd", "grey": "#8e8e8e", "gray": "#8e8e8e", "black": "#111111", "white": "#ffffff", "green": "#2e9b46",
+  "variyali": "#a9c77a", "erin": "#2ee06a", "army": "#4b5320" };
+const SHADE_KEYS = Object.keys(SHADES).sort((a, b) => b.length - a.length);
+const mixHex = (hex, to, p) => "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - p) + to * p).toString(16).padStart(2, "0")).join("");
+function shadeOf(name) {
+  const n = String(name).toLowerCase().replace(/\(.*?\)/g, " ");
+  const k = SHADE_KEYS.find(x => n.includes(x)); if (!k) return "#ddd";
+  if (/\b(light|pale|pastel|baby)\b/.test(n)) return mixHex(SHADES[k], 255, 0.45);
+  if (/\b(dark|deep)\b/.test(n)) return mixHex(SHADES[k], 0, 0.3);
+  return SHADES[k];
+}
+/* "Red & white" जैसे दो-रंग नाम आधा-आधा दिखते हैं */
+const colorHex = n => { const p = String(n).split(/\s*&\s*/); return p.length === 2 ? `linear-gradient(90deg, ${shadeOf(p[0])} 50%, ${shadeOf(p[1])} 50%)` : shadeOf(n); };
 
 /* ---------------- small helpers ---------------- */
 const $ = s => document.querySelector(s);
@@ -43,6 +64,7 @@ function makeSupabaseApi() {
     async syncDesigns(list) { return ck(await sb.rpc("mto_sync_designs", { p: list })); },
     async designs() { return ck(await sb.from("mto_design_options").select("design_no,design_name,stage,price").order("design_no")); },
     async clients() { return ck(await sb.from("mto_clients").select("id,name,phone,city").order("name")); },
+    async colors() { return ck(await sb.from("mto_color_options").select("name").order("pos")).map(x => x.name); },
     async orders(from) {
       // Supabase एक बार में 1000 rows देता है — इसलिए पन्ने-दर-पन्ने लाते हैं
       const out = [], page = 1000;
@@ -95,6 +117,7 @@ function makeDemoApi() {
     async signIn() {}, async signOut() { localStorage.removeItem(KEY); db = load(); save(db); },
     async designs() { return designs; },
     async clients() { return [...db.clients].sort((a, b) => a.name.localeCompare(b.name)); },
+    async colors() { return COLORS.map(c => c[0]); },
     async orders(from) {
       return db.orders.filter(o => o.order_date >= from)
         .sort((a, b) => b.order_date.localeCompare(a.order_date) || b.id - a.id)
@@ -119,10 +142,11 @@ const api = DEMO ? makeDemoApi() : makeSupabaseApi();
 /* =====================================================================
    STATE
    ===================================================================== */
-const S = { designs: [], designMap: new Map(), clients: [], orders: [], loadedFrom: null, rows: [], view: "entry" };
+const S = { designs: [], designMap: new Map(), clients: [], colors: [], orders: [], loadedFrom: null, rows: [], view: "entry" };
 
 async function loadMasters() {
-  const [d, c] = await Promise.all([api.designs(), api.clients()]);
+  const [d, c, col] = await Promise.all([api.designs(), api.clients(), api.colors()]);
+  S.colors = col;
   S.designs = d; S.designMap = new Map(d.map(x => [norm(x.design_no), x]));
   S.clients = c;
   $("#dlDesigns").innerHTML = d.map(x => `<option value="${esc(x.design_no)}">${esc([x.design_name, x.stage, x.price ? "₹" + inr(x.price) : ""].filter(Boolean).join(" · "))}</option>`).join("");
@@ -320,20 +344,28 @@ function pickRowDesign(i) {
   } });
 }
 
+/* Colours come from the Production FMS colour list (prod_lists → mto_color_options): pick only, never typed. */
 function pickColors(current, done, title = "Select colours (one or more)") {
   const sel = new Set(current);
-  const extra = current.filter(c => !COLORS.some(x => x[0].toLowerCase() === c.toLowerCase()));
-  const all = [...COLORS.map(c => c[0]), ...extra];
+  const all = [...S.colors, ...current.filter(c => !S.colors.includes(c))];   // old entries may hold a colour no longer in the list
   openDialog(title, `
-    <div class="colorgrid">${all.map(n => `<label><input type="checkbox" value="${esc(n)}" ${sel.has(n) ? "checked" : ""}><i class="dot" style="background:${colorHex(n)}"></i>${esc(n)}</label>`).join("")}</div>
-    <div class="row" style="margin-top:12px"><input id="cpNew" placeholder="Type another colour (e.g. Rust)"><button type="button" class="btn sm" id="cpAdd">+ Add</button></div>`,
-    [["Clear", "", () => $$("#dlgBody input[type=checkbox]").forEach(x => (x.checked = false)), true],
-     ["OK", "pri", () => { done($$("#dlgBody input[type=checkbox]:checked").map(x => x.value)); closeDialog(); }]]);
-  $("#cpAdd").onclick = () => {
-    const v = $("#cpNew").value.trim(); if (!v) return;
-    $(".colorgrid").insertAdjacentHTML("beforeend", `<label><input type="checkbox" value="${esc(v)}" checked><i class="dot" style="background:#ddd"></i>${esc(v)}</label>`);
-    $("#cpNew").value = "";
+    <div class="row" style="gap:8px;align-items:center">
+      <input id="cpSearch" placeholder="🔍 Search colour (e.g. pink, navy, off-white)" autocomplete="off" style="flex:1">
+      <b id="cpCount" class="small"></b>
+    </div>
+    <div class="chips" id="cpSel" style="margin-top:8px"></div>
+    <div class="colorgrid" id="cpGrid" style="margin-top:10px">${all.map(n => `<label data-n="${esc(n.toLowerCase())}"><input type="checkbox" value="${esc(n)}" ${sel.has(n) ? "checked" : ""}><i class="dot" style="background:${colorHex(n)}"></i>${esc(n)}</label>`).join("")
+      || `<div class="muted">The Production FMS colour list is empty</div>`}</div>
+    <div class="hint">Colours come from the Production FMS colour list. If one is missing, add it there, then refresh this page.</div>`,
+    [["Clear", "", () => { sel.clear(); $$("#cpGrid input").forEach(x => (x.checked = false)); sync(); }, true],
+     ["OK", "pri", () => { done(all.filter(n => sel.has(n))); closeDialog(); }]]);
+  const sync = () => {
+    $("#cpCount").textContent = `${sel.size} selected`;
+    $("#cpSel").innerHTML = all.filter(n => sel.has(n)).map(n => `<span class="chip"><i class="dot" style="background:${colorHex(n)}"></i>${esc(n)}</span>`).join("");
   };
+  $("#cpSearch").oninput = () => { const q = $("#cpSearch").value.trim().toLowerCase(); $$("#cpGrid label").forEach(l => (l.hidden = !!q && !l.dataset.n.includes(q))); };
+  $("#cpGrid").onchange = e => { e.target.checked ? sel.add(e.target.value) : sel.delete(e.target.value); sync(); };
+  sync(); $("#cpSearch").focus();
 }
 
 function clearEntry() {
