@@ -173,6 +173,18 @@ dialog .hd h3{font-family:"DM Serif Display","Noto Sans Devanagari",serif;font-w
 .designbtn{width:100%;text-align:left;min-height:38px}
 .colorgrid label[hidden]{display:none}
 #cpGrid{max-height:42vh;overflow:auto;padding-right:4px}
+.dellabel{display:none}
+.colorbtn{width:100%;text-align:left;min-height:38px}
+/* Phone: the table header is hidden, so every box carries its own name */
+@media (max-width:700px){
+  .items tr{gap:10px;padding:14px 0}
+  .items td{padding:0}
+  .items td.wide{grid-column:1 / -1}
+  .items td[data-label]::before{content:attr(data-label);display:block;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#6a5533;margin-bottom:4px}
+  .items td input{text-align:left!important}
+  .items .delcell{text-align:right}
+  .dellabel{display:inline}
+}
 </style>
 </head>
 <body>

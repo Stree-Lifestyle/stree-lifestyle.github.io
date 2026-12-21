@@ -214,17 +214,17 @@ function rowState(r) {
 function renderEntryRows() {
   $("#itemsBody").innerHTML = entryRows.map((r, i) => `
     <tr data-i="${i}">
-      <td><button type="button" class="btn sm designbtn" data-pickdesign>${r.design_no
+      <td data-label="Design No." class="wide"><button type="button" class="btn sm designbtn" data-pickdesign>${r.design_no
           ? `<b>${esc(r.design_no)}</b> <span class="muted small">${esc(S.designMap.get(norm(r.design_no))?.design_name || "")}</span>`
           : `<span class="muted">Select design…</span>`}</button>
           <div class="small" data-st style="margin-top:3px">${rowState(r)}</div></td>
-      <td><button type="button" class="btn sm colorbtn" data-color>${r.colors.length
+      <td data-label="Colours" class="wide"><button type="button" class="btn sm colorbtn" data-color>${r.colors.length
           ? `<span class="chips">${r.colors.map(c => `<span class="chip"><i class="dot" style="background:${colorHex(c)}"></i>${esc(c)}</span>`).join("")}</span>`
           : `<span class="muted">Select colours…</span>`}</button></td>
-      <td><input data-k="qty" type="number" min="1" value="${esc(r.qty)}" style="text-align:right"></td>
-      <td><input data-k="rate" type="number" min="0" step="0.01" value="${esc(r.rate)}" style="text-align:right"></td>
-      <td><input data-k="note" value="${esc(r.note)}"></td>
-      <td><button type="button" class="btn sm" data-del title="Remove">✕</button></td>
+      <td data-label="Qty"><input data-k="qty" type="number" min="1" value="${esc(r.qty)}" style="text-align:right"></td>
+      <td data-label="Rate ₹"><input data-k="rate" type="number" min="0" step="0.01" value="${esc(r.rate)}" style="text-align:right"></td>
+      <td data-label="Note" class="wide"><input data-k="note" value="${esc(r.note)}"></td>
+      <td class="wide delcell"><button type="button" class="btn sm" data-del title="Remove">✕<span class="dellabel"> Remove this line</span></button></td>
     </tr>`).join("");
   updateTotals();
 }
