@@ -39,6 +39,8 @@ function makeSupabaseApi() {
     async session() { return (await sb.auth.getSession()).data.session; },
     async signIn(email, password) { ck(await sb.auth.signInWithPassword({ email, password })); },
     async signOut() { await sb.auth.signOut(); },
+    async token() { return (await sb.auth.getSession()).data.session?.access_token || ""; },
+    async syncDesigns(list) { return ck(await sb.rpc("mto_sync_designs", { p: list })); },
     async designs() { return ck(await sb.from("mto_design_options").select("design_no,design_name,stage,price").order("design_no")); },
     async clients() { return ck(await sb.from("mto_clients").select("id,name,phone,city").order("name")); },
     async orders(from) {
@@ -89,6 +91,7 @@ function makeDemoApi() {
   let db = load(); save(db);
   return {
     async session() { return { user: { email: "demo@local" } }; },
+    async token() { return ""; }, async syncDesigns() {},
     async signIn() {}, async signOut() { localStorage.removeItem(KEY); db = load(); save(db); },
     async designs() { return designs; },
     async clients() { return [...db.clients].sort((a, b) => a.name.localeCompare(b.name)); },
@@ -327,7 +330,7 @@ const fileB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.o
 
 async function callScript(payload) {
   // text/plain body → browser preflight नहीं करता, Apps Script के साथ CORS आसान रहता है
-  const res = await fetch(C.APPS_SCRIPT_URL, { method: "POST", body: JSON.stringify({ token: C.APPS_SCRIPT_TOKEN, ...payload }) });
+  const res = await fetch(C.APPS_SCRIPT_URL, { method: "POST", body: JSON.stringify({ accessToken: await api.token(), ...payload }) });
   const j = await res.json().catch(() => ({ ok: false, error: "Apps Script से गलत जवाब" }));
   if (!j.ok) throw new Error(j.error || "Apps Script error");
   return j;
@@ -678,6 +681,15 @@ function showView(v) {
   renderCurrent();
 }
 
+/* Design FMS Sheet के नए नंबर पीछे-पीछे (background में) ले आओ; फ़ेल हो तो ऐप चलता रहे */
+async function syncDesignsFromSheet() {
+  if (DEMO || !C.APPS_SCRIPT_URL) return;
+  try {
+    const r = await callScript({ action: "designs" });
+    if (r.designs?.length) { await api.syncDesigns(r.designs); await loadMasters(); }
+  } catch (e) { console.warn("Design sync:", e.message); }
+}
+
 async function startApp() {
   $("#login").hidden = true; $("#app").hidden = false;
   $("#modeTag").textContent = DEMO ? "DEMO — डेटा सिर्फ इस ब्राउज़र में" : "LIVE · Supabase";
@@ -687,7 +699,7 @@ async function startApp() {
   $("#fFrom").value = from;
   try { await Promise.all([loadMasters(), loadOrders(from)]); }
   catch (e) { toast("❌ डेटा लोड नहीं हुआ: " + e.message, 6000); }
-  wireEntry(); wireOrders(); showView("entry");
+  wireEntry(); wireOrders(); showView("entry"); syncDesignsFromSheet();
   $$("nav.tabs button").forEach(b => (b.onclick = () => showView(b.dataset.tab)));
   ["fFrom", "fTo", "fClient", "fDesign", "fStatus", "fManual"].forEach(id => $("#" + id).addEventListener(id.match(/fClient|fDesign/) ? "input" : "change", onFilterChange));
   $("#btnReset").onclick = () => { ["fTo", "fClient", "fDesign", "fStatus", "fManual"].forEach(id => ($("#" + id).value = "")); $("#fFrom").value = S.loadedFrom; renderCurrent(); };
