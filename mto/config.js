@@ -9,7 +9,7 @@ window.MTO_CONFIG = {
   SUPABASE_ANON_KEY: "sb_publishable__cDl4W9E5CrW4jXJX0X9aA_wyQfNuwk",    // "anon public" key (service_role key यहाँ कभी न डालें)
 
   // Google Apps Script web app (photo → Drive, founder email)
-  APPS_SCRIPT_URL: "",       // e.g. "https://script.google.com/macros/s/XXXX/exec"
+  APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzq3A7bGvQk2hwzoHzMOyhHRh1-FzC8v28ytqij2y-Vef4Vg1X338OxB-278lqF4Ssc/exec",       // e.g. "https://script.google.com/macros/s/XXXX/exec"
 
   COMPANY_NAME: "Stree Lifestyle",
   USER_LABEL: "Komal Shah",
