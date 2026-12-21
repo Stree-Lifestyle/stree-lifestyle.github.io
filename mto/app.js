@@ -39,7 +39,7 @@ function makeSupabaseApi() {
     async session() { return (await sb.auth.getSession()).data.session; },
     async signIn(email, password) { ck(await sb.auth.signInWithPassword({ email, password })); },
     async signOut() { await sb.auth.signOut(); },
-    async designs() { return ck(await sb.from("mto_design_master").select("design_no,design_name,stage,price").order("design_no")); },
+    async designs() { return ck(await sb.from("mto_design_options").select("design_no,design_name,stage,price").order("design_no")); },
     async clients() { return ck(await sb.from("mto_clients").select("id,name,phone,city").order("name")); },
     async orders(from) {
       // Supabase एक बार में 1000 rows देता है — इसलिए पन्ने-दर-पन्ने लाते हैं
