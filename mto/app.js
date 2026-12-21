@@ -249,20 +249,50 @@ function wireEntry() {
   $("#entryForm").addEventListener("submit", saveEntry);
 }
 
+/* कई डिज़ाइन एक साथ: टाइप नहीं, सूची से टिक — ताकि नंबर गलत न भरे जाएँ */
 function bulkAdd() {
-  openDialog("कई डिज़ाइन एक साथ जोड़ें", `
-    <label class="f">डिज़ाइन नंबर (कॉमा, स्पेस या नई लाइन से अलग करें)
-      <textarea id="bkList" rows="6" placeholder="D-101, D-102, D-103&#10;D-110"></textarea></label>
-    <div class="grid" style="margin-top:10px"><label class="f">हर डिज़ाइन की Qty<input id="bkQty" type="number" min="1" value="1"></label></div>
-    <div class="hint">25 डिज़ाइन के सेट के लिए सारे नंबर यहाँ पेस्ट करें — हर नंबर की एक लाइन बन जाएगी। कलर बाद में "सब लाइनों में एक जैसे कलर" से भी भर सकते हैं।</div>`,
+  const have = new Set(entryRows.map(r => norm(r.design_no)).filter(Boolean));
+  const sel = new Set();
+  openDialog("कई डिज़ाइन एक साथ चुनें", `
+    <div class="row" style="gap:8px;align-items:center">
+      <input id="bkSearch" placeholder="🔍 नंबर या नाम से खोजें (जैसे 817 या JAMDHANI)" autocomplete="off" style="flex:1">
+      <button type="button" class="btn sm" id="bkAll">दिख रही सब चुनें</button>
+      <button type="button" class="btn sm" id="bkNone">साफ़</button>
+    </div>
+    <div class="picklist" id="bkPick"></div>
+    <div class="row" style="margin-top:10px;align-items:center;gap:12px">
+      <label class="f" style="width:140px">हर डिज़ाइन की Qty<input id="bkQty" type="number" min="1" value="1"></label>
+      <b id="bkCount" style="margin-left:auto"></b>
+    </div>
+    <div class="hint">सिर्फ Design / Production FMS के नंबर यहाँ दिखते हैं। कोई नंबर सूची में न हो तो एंट्री की लाइन में हाथ से लिखें — वह 🔴 Manual निशान के साथ जाएगा।</div>`,
     [["जोड़ें", "pri", () => {
-      const list = $("#bkList").value.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+      if (!sel.size) { toast("कोई डिज़ाइन नहीं चुनी"); return; }
       const qty = Math.max(1, +$("#bkQty").value || 1);
       entryRows = entryRows.filter(r => r.design_no.trim());
-      list.forEach(dn => { const d = S.designMap.get(norm(dn)); entryRows.push({ ...blankRow(), design_no: d ? d.design_no : dn, qty, rate: d?.price ?? "", _autoRate: true }); });
-      if (!entryRows.length) entryRows.push(blankRow());
-      renderEntryRows(); closeDialog(); toast(`${list.length} डिज़ाइन जोड़ी गईं`);
+      S.designs.filter(d => sel.has(norm(d.design_no))).forEach(d =>
+        entryRows.push({ ...blankRow(), design_no: d.design_no, qty, rate: d.price ?? "", _autoRate: true }));
+      renderEntryRows(); closeDialog(); toast(`${sel.size} डिज़ाइन जोड़ी गईं`);
     }]]);
+
+  const shown = () => {
+    const q = $("#bkSearch").value.trim().toLowerCase();
+    return S.designs.filter(d => !q || [d.design_no, d.design_name, d.stage].some(v => String(v || "").toLowerCase().includes(q)));
+  };
+  const draw = () => {
+    const list = shown();
+    $("#bkPick").innerHTML = list.length ? list.map(d => {
+      const k = norm(d.design_no), used = have.has(k);
+      return `<label class="${used ? "used" : ""}"><input type="checkbox" value="${esc(k)}" ${sel.has(k) ? "checked" : ""} ${used ? "disabled" : ""}>
+        <b>${esc(d.design_no)}</b><span class="muted small">${esc([d.design_name, d.stage, d.price ? "₹" + inr(d.price) : ""].filter(Boolean).join(" · "))}</span>
+        ${used ? '<span class="badge mut">पहले से जोड़ी हुई</span>' : ""}</label>`;
+    }).join("") : `<div class="muted" style="padding:14px">कोई डिज़ाइन नहीं मिली${S.designs.length ? "" : " — Design FMS की सूची खाली है"}</div>`;
+    $("#bkCount").textContent = `${sel.size} चुनी गईं · ${list.length} दिख रही हैं`;
+  };
+  $("#bkSearch").oninput = draw;
+  $("#bkPick").onchange = e => { const v = e.target.value; if (!v) return; e.target.checked ? sel.add(v) : sel.delete(v); draw(); };
+  $("#bkAll").onclick = () => { shown().forEach(d => { const k = norm(d.design_no); if (!have.has(k)) sel.add(k); }); draw(); };
+  $("#bkNone").onclick = () => { sel.clear(); draw(); };
+  draw(); $("#bkSearch").focus();
 }
 
 function pickColors(current, done, title = "कलर चुनें (एक से ज़्यादा)") {
