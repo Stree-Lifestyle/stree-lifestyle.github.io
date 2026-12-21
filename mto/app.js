@@ -164,14 +164,14 @@ function filtered() {
 async function onFilterChange(e) {
   const f = F();
   if (e?.target?.id === "fFrom" && f.from && f.from < S.loadedFrom) {
-    $("#fInfo").textContent = "पुराना डेटा Supabase से ला रहे हैं…";
+    $("#fInfo").textContent = "Loading older data from Supabase…";
     await loadOrders(f.from);
   }
   renderCurrent();
 }
 
 function filterInfo(rows) {
-  $("#fInfo").textContent = `${fmtD(S.loadedFrom)} से ${S.orders.length} विज़िट एक बार लोड · फ़िल्टर के बाद ${rows.length} लाइनें · फ़िल्टर बदलने पर Supabase पर कोई नई request नहीं जाती`;
+  $("#fInfo").textContent = `${S.orders.length} visits since ${fmtD(S.loadedFrom)} loaded once · ${rows.length} lines after filters · changing a filter sends no new request to Supabase`;
 }
 
 /* =====================================================================
@@ -183,22 +183,24 @@ const blankRow = () => ({ design_no: "", colors: [], qty: 1, rate: "", note: "" 
 function rowState(r) {
   const dn = norm(r.design_no);
   if (!dn) return "";
-  return S.designMap.has(dn) ? `<span class="badge ok" title="Design FMS में मिला">● ${esc(S.designMap.get(dn).stage || "OK")}</span>`
-                              : `<span class="badge bad" title="Design FMS में नहीं है — manual">● Manual</span>`;
+  return S.designMap.has(dn) ? `<span class="badge ok" title="Found in Design FMS">● ${esc(S.designMap.get(dn).stage || "OK")}</span>`
+                              : `<span class="badge bad" title="Not in Design FMS (manual)">● Manual</span>`;
 }
 
 function renderEntryRows() {
   $("#itemsBody").innerHTML = entryRows.map((r, i) => `
     <tr data-i="${i}">
-      <td><input data-k="design_no" list="dlDesigns" value="${esc(r.design_no)}" placeholder="D-101" autocomplete="off">
+      <td><button type="button" class="btn sm designbtn" data-pickdesign>${r.design_no
+          ? `<b>${esc(r.design_no)}</b> <span class="muted small">${esc(S.designMap.get(norm(r.design_no))?.design_name || "")}</span>`
+          : `<span class="muted">Select design…</span>`}</button>
           <div class="small" data-st style="margin-top:3px">${rowState(r)}</div></td>
       <td><button type="button" class="btn sm colorbtn" data-color>${r.colors.length
           ? `<span class="chips">${r.colors.map(c => `<span class="chip"><i class="dot" style="background:${colorHex(c)}"></i>${esc(c)}</span>`).join("")}</span>`
-          : `<span class="muted">कलर चुनें…</span>`}</button></td>
+          : `<span class="muted">Select colours…</span>`}</button></td>
       <td><input data-k="qty" type="number" min="1" value="${esc(r.qty)}" style="text-align:right"></td>
       <td><input data-k="rate" type="number" min="0" step="0.01" value="${esc(r.rate)}" style="text-align:right"></td>
       <td><input data-k="note" value="${esc(r.note)}"></td>
-      <td><button type="button" class="btn sm" data-del title="हटाएँ">✕</button></td>
+      <td><button type="button" class="btn sm" data-del title="Remove">✕</button></td>
     </tr>`).join("");
   updateTotals();
 }
@@ -208,7 +210,7 @@ function updateTotals() {
   const qty = used.reduce((s, r) => s + (+r.qty || 0), 0);
   const val = used.reduce((s, r) => s + (+r.qty || 0) * (+r.rate || 0), 0);
   const manual = used.filter(r => !S.designMap.has(norm(r.design_no))).length;
-  $("#enTotals").textContent = `${used.length} डिज़ाइन · ${qty} pcs · ₹${inr(val)}${manual ? ` · ${manual} manual` : ""}`;
+  $("#enTotals").textContent = `${used.length} designs · ${qty} pcs · ₹${inr(val)}${manual ? ` · ${manual} manual` : ""}`;
 }
 
 function wireEntry() {
@@ -229,49 +231,47 @@ function wireEntry() {
   $("#itemsBody").addEventListener("click", e => {
     const tr = e.target.closest("tr"); if (!tr) return; const i = +tr.dataset.i;
     if (e.target.closest("[data-del]")) { entryRows.splice(i, 1); if (!entryRows.length) entryRows.push(blankRow()); renderEntryRows(); }
+    if (e.target.closest("[data-pickdesign]")) pickRowDesign(i);
     if (e.target.closest("[data-color]")) pickColors(entryRows[i].colors, c => { entryRows[i].colors = c; renderEntryRows(); });
   });
-  $("#btnAddRow").onclick = () => { entryRows.push(blankRow()); renderEntryRows(); $$("#itemsBody input[data-k=design_no]").pop().focus(); };
-  $("#btnColorAll").onclick = () => pickColors([], c => { entryRows.forEach(r => (r.colors = [...c])); renderEntryRows(); }, "सारी लाइनों के लिए कलर");
+  $("#btnAddRow").onclick = () => { if (entryRows[entryRows.length - 1].design_no.trim()) { entryRows.push(blankRow()); renderEntryRows(); } pickRowDesign(entryRows.length - 1); };
+  $("#btnColorAll").onclick = () => pickColors([], c => { entryRows.forEach(r => (r.colors = [...c])); renderEntryRows(); }, "Colours for all lines");
   $("#btnBulk").onclick = bulkAdd;
   $("#btnClear").onclick = clearEntry;
 
   $("#enClient").addEventListener("change", () => {
     const c = S.clients.find(x => x.name.toLowerCase() === $("#enClient").value.trim().toLowerCase());
-    if (!c) { $("#enClientInfo").textContent = $("#enClient").value.trim() ? "🆕 नया ग्राहक" : ""; return; }
+    if (!c) { $("#enClientInfo").textContent = $("#enClient").value.trim() ? "🆕 New customer" : ""; return; }
     if (!$("#enPhone").value) $("#enPhone").value = c.phone || "";
     if (!$("#enCity").value) $("#enCity").value = c.city || "";
     const visits = S.orders.filter(o => o.client?.id === c.id);
-    $("#enClientInfo").innerHTML = `🔁 पुराना ग्राहक · ${visits.length} विज़िट${visits[0] ? ` · आखिरी ${fmtD(visits[0].order_date)}` : ""} · <a href="#" id="lnkHist">पूरी हिस्ट्री देखें</a>`;
+    $("#enClientInfo").innerHTML = `🔁 Returning customer · ${visits.length} visits${visits[0] ? ` · last ${fmtD(visits[0].order_date)}` : ""} · <a href="#" id="lnkHist">View full history</a>`;
     $("#lnkHist").onclick = ev => { ev.preventDefault(); showTimeline(c.id); };
   });
 
   $("#entryForm").addEventListener("submit", saveEntry);
 }
 
-/* कई डिज़ाइन एक साथ: टाइप नहीं, सूची से टिक — ताकि नंबर गलत न भरे जाएँ */
-function bulkAdd() {
-  const have = new Set(entryRows.map(r => norm(r.design_no)).filter(Boolean));
+/* A design number is never typed: it is always picked from the Design/Production FMS list.
+   single = one design for one line (picked on click); otherwise tick several. */
+function designPicker({ single = false, exclude = new Set(), onDone }) {
   const sel = new Set();
-  openDialog("कई डिज़ाइन एक साथ चुनें", `
+  openDialog(single ? "Select design" : "Select multiple designs", `
     <div class="row" style="gap:8px;align-items:center">
-      <input id="bkSearch" placeholder="🔍 नंबर या नाम से खोजें (जैसे 817 या JAMDHANI)" autocomplete="off" style="flex:1">
-      <button type="button" class="btn sm" id="bkAll">दिख रही सब चुनें</button>
-      <button type="button" class="btn sm" id="bkNone">साफ़</button>
+      <input id="bkSearch" placeholder="🔍 Search by number or name (e.g. 817 or JAMDHANI)" autocomplete="off" style="flex:1">
+      ${single ? "" : `<button type="button" class="btn sm" id="bkAll">Select all shown</button>
+      <button type="button" class="btn sm" id="bkNone">Clear</button>`}
     </div>
     <div class="picklist" id="bkPick"></div>
-    <div class="row" style="margin-top:10px;align-items:center;gap:12px">
-      <label class="f" style="width:140px">हर डिज़ाइन की Qty<input id="bkQty" type="number" min="1" value="1"></label>
+    ${single ? "" : `<div class="row" style="margin-top:10px;align-items:center;gap:12px">
+      <label class="f" style="width:140px">Qty per design<input id="bkQty" type="number" min="1" value="1"></label>
       <b id="bkCount" style="margin-left:auto"></b>
-    </div>
-    <div class="hint">सिर्फ Design / Production FMS के नंबर यहाँ दिखते हैं। कोई नंबर सूची में न हो तो एंट्री की लाइन में हाथ से लिखें — वह 🔴 Manual निशान के साथ जाएगा।</div>`,
-    [["जोड़ें", "pri", () => {
-      if (!sel.size) { toast("कोई डिज़ाइन नहीं चुनी"); return; }
+    </div>`}
+    <div class="hint">Only Design / Production FMS numbers are listed. If a number is missing, get it added to the Design FMS first, then refresh this page.</div>`,
+    single ? [] : [["Add", "pri", () => {
+      if (!sel.size) { toast("No design selected"); return; }
       const qty = Math.max(1, +$("#bkQty").value || 1);
-      entryRows = entryRows.filter(r => r.design_no.trim());
-      S.designs.filter(d => sel.has(norm(d.design_no))).forEach(d =>
-        entryRows.push({ ...blankRow(), design_no: d.design_no, qty, rate: d.price ?? "", _autoRate: true }));
-      renderEntryRows(); closeDialog(); toast(`${sel.size} डिज़ाइन जोड़ी गईं`);
+      closeDialog(); onDone(S.designs.filter(d => sel.has(norm(d.design_no))), qty);
     }]]);
 
   const shown = () => {
@@ -281,29 +281,54 @@ function bulkAdd() {
   const draw = () => {
     const list = shown();
     $("#bkPick").innerHTML = list.length ? list.map(d => {
-      const k = norm(d.design_no), used = have.has(k);
-      return `<label class="${used ? "used" : ""}"><input type="checkbox" value="${esc(k)}" ${sel.has(k) ? "checked" : ""} ${used ? "disabled" : ""}>
+      const k = norm(d.design_no), used = exclude.has(k);
+      return `<label class="${used ? "used" : ""}"><input type="${single ? "radio" : "checkbox"}" name="bkOne" value="${esc(k)}" ${sel.has(k) ? "checked" : ""} ${used ? "disabled" : ""}>
         <b>${esc(d.design_no)}</b><span class="muted small">${esc([d.design_name, d.stage, d.price ? "₹" + inr(d.price) : ""].filter(Boolean).join(" · "))}</span>
-        ${used ? '<span class="badge mut">पहले से जोड़ी हुई</span>' : ""}</label>`;
-    }).join("") : `<div class="muted" style="padding:14px">कोई डिज़ाइन नहीं मिली${S.designs.length ? "" : " — Design FMS की सूची खाली है"}</div>`;
-    $("#bkCount").textContent = `${sel.size} चुनी गईं · ${list.length} दिख रही हैं`;
+        ${used ? '<span class="badge mut">Already added</span>' : ""}</label>`;
+    }).join("") : `<div class="muted" style="padding:14px">No design found${S.designs.length ? "" : " (the Design FMS list is empty)"}</div>`;
+    if (!single) $("#bkCount").textContent = `${sel.size} selected · ${list.length} shown`;
   };
   $("#bkSearch").oninput = draw;
-  $("#bkPick").onchange = e => { const v = e.target.value; if (!v) return; e.target.checked ? sel.add(v) : sel.delete(v); draw(); };
-  $("#bkAll").onclick = () => { shown().forEach(d => { const k = norm(d.design_no); if (!have.has(k)) sel.add(k); }); draw(); };
-  $("#bkNone").onclick = () => { sel.clear(); draw(); };
+  $("#bkPick").onchange = e => {
+    const v = e.target.value; if (!v) return;
+    if (single) { closeDialog(); onDone([S.designMap.get(v)], 1); return; }
+    e.target.checked ? sel.add(v) : sel.delete(v); draw();
+  };
+  if (!single) {
+    $("#bkAll").onclick = () => { shown().forEach(d => { const k = norm(d.design_no); if (!exclude.has(k)) sel.add(k); }); draw(); };
+    $("#bkNone").onclick = () => { sel.clear(); draw(); };
+  }
   draw(); $("#bkSearch").focus();
 }
 
-function pickColors(current, done, title = "कलर चुनें (एक से ज़्यादा)") {
+const usedDesigns = skip => new Set(entryRows.filter((r, i) => i !== skip).map(r => norm(r.design_no)).filter(Boolean));
+
+function bulkAdd() {
+  designPicker({ exclude: usedDesigns(-1), onDone: (list, qty) => {
+    entryRows = entryRows.filter(r => r.design_no.trim());
+    list.forEach(d => entryRows.push({ ...blankRow(), design_no: d.design_no, qty, rate: d.price ?? "", _autoRate: true }));
+    renderEntryRows(); toast(`${list.length} designs added`);
+  } });
+}
+
+function pickRowDesign(i) {
+  designPicker({ single: true, exclude: usedDesigns(i), onDone: ([d]) => {
+    const r = entryRows[i]; if (!r || !d) return;
+    r.design_no = d.design_no;
+    if (d.price != null && (r.rate === "" || r._autoRate)) { r.rate = d.price; r._autoRate = true; }
+    renderEntryRows();
+  } });
+}
+
+function pickColors(current, done, title = "Select colours (one or more)") {
   const sel = new Set(current);
   const extra = current.filter(c => !COLORS.some(x => x[0].toLowerCase() === c.toLowerCase()));
   const all = [...COLORS.map(c => c[0]), ...extra];
   openDialog(title, `
     <div class="colorgrid">${all.map(n => `<label><input type="checkbox" value="${esc(n)}" ${sel.has(n) ? "checked" : ""}><i class="dot" style="background:${colorHex(n)}"></i>${esc(n)}</label>`).join("")}</div>
-    <div class="row" style="margin-top:12px"><input id="cpNew" placeholder="दूसरा कलर लिखें (जैसे Rust)"><button type="button" class="btn sm" id="cpAdd">+ जोड़ें</button></div>`,
-    [["साफ़", "", () => $$("#dlgBody input[type=checkbox]").forEach(x => (x.checked = false)), true],
-     ["ठीक है", "pri", () => { done($$("#dlgBody input[type=checkbox]:checked").map(x => x.value)); closeDialog(); }]]);
+    <div class="row" style="margin-top:12px"><input id="cpNew" placeholder="Type another colour (e.g. Rust)"><button type="button" class="btn sm" id="cpAdd">+ Add</button></div>`,
+    [["Clear", "", () => $$("#dlgBody input[type=checkbox]").forEach(x => (x.checked = false)), true],
+     ["OK", "pri", () => { done($$("#dlgBody input[type=checkbox]:checked").map(x => x.value)); closeDialog(); }]]);
   $("#cpAdd").onclick = () => {
     const v = $("#cpNew").value.trim(); if (!v) return;
     $(".colorgrid").insertAdjacentHTML("beforeend", `<label><input type="checkbox" value="${esc(v)}" checked><i class="dot" style="background:#ddd"></i>${esc(v)}</label>`);
@@ -320,20 +345,22 @@ async function saveEntry(e) {
   e.preventDefault();
   const msg = $("#enMsg"); msg.className = "err";
   const items = entryRows.filter(r => r.design_no.trim());
-  if (!items.length) { msg.textContent = "कम से कम एक डिज़ाइन नंबर डालें"; return; }
-  if (items.some(r => !(+r.qty > 0))) { msg.textContent = "हर लाइन में Qty 1 या ज़्यादा होनी चाहिए"; return; }
+  if (!items.length) { msg.textContent = "Select at least one design"; return; }
+  const bad = items.filter(r => !S.designMap.has(norm(r.design_no))).map(r => r.design_no);
+  if (bad.length) { msg.textContent = "These numbers are not in the Design FMS list. Remove them and pick from the list: " + bad.join(", "); return; }
+  if (items.some(r => !(+r.qty > 0))) { msg.textContent = "Qty must be 1 or more on every line"; return; }
   const files = [...$("#enPhotos").files];
   const btn = $("#btnSave"); btn.disabled = true;
   try {
     let photo_urls = [];
     if (files.length) {
-      if (!C.APPS_SCRIPT_URL) throw new Error("फोटो के लिए config.js में APPS_SCRIPT_URL भरना ज़रूरी है");
+      if (!C.APPS_SCRIPT_URL) throw new Error("Photo upload needs APPS_SCRIPT_URL in config.js");
       for (let i = 0; i < files.length; i++) {
-        msg.className = "muted"; msg.textContent = `फोटो ${i + 1}/${files.length} Drive पर जा रही है…`;
+        msg.className = "muted"; msg.textContent = `Uploading photo ${i + 1}/${files.length} to Drive…`;
         photo_urls.push(await uploadPhoto(files[i], $("#enClient").value.trim(), $("#enDate").value));
       }
     }
-    msg.textContent = "सेव हो रहा है…";
+    msg.textContent = "Saving…";
     await api.saveOrder({
       client_name: $("#enClient").value.trim(), phone: $("#enPhone").value.trim(), city: $("#enCity").value.trim(),
       order_date: $("#enDate").value, remarks: $("#enRemarks").value.trim(), photo_urls,
@@ -341,8 +368,8 @@ async function saveEntry(e) {
         qty: +r.qty, rate: r.rate === "" ? "" : +r.rate, note: r.note.trim() })),
     });
     await Promise.all([loadMasters(), loadOrders(S.loadedFrom)]);
-    clearEntry(); msg.className = "okmsg"; msg.textContent = `✅ सेव हो गया (${items.length} डिज़ाइन)`;
-    toast("एंट्री सेव हो गई");
+    clearEntry(); msg.className = "okmsg"; msg.textContent = `✅ Saved (${items.length} designs)`;
+    toast("Entry saved");
   } catch (err) { msg.className = "err"; msg.textContent = "❌ " + err.message; }
   finally { btn.disabled = false; }
 }
@@ -361,7 +388,7 @@ const fileB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.o
 async function callScript(payload) {
   // text/plain body → browser preflight नहीं करता, Apps Script के साथ CORS आसान रहता है
   const res = await fetch(C.APPS_SCRIPT_URL, { method: "POST", body: JSON.stringify({ accessToken: await api.token(), ...payload }) });
-  const j = await res.json().catch(() => ({ ok: false, error: "Apps Script से गलत जवाब" }));
+  const j = await res.json().catch(() => ({ ok: false, error: "Bad response from Apps Script" }));
   if (!j.ok) throw new Error(j.error || "Apps Script error");
   return j;
 }
@@ -397,7 +424,7 @@ function renderCustomers() {
       <td class="n">${c.visits}${c.visits > 1 ? " 🔁" : ""}</td><td>${fmtD(c.first)}</td><td>${fmtD(c.last)}</td>
       <td class="n">${c.qty}</td><td class="n">${inr(c.value)}</td>
       <td class="n">${c.pending ? `<span class="badge warn">${c.pending}</span>` : `<span class="badge ok">0</span>`}</td>
-    </tr>`).join("") || `<tr><td colspan="8" class="muted">कोई डेटा नहीं</td></tr>`;
+    </tr>`).join("") || `<tr><td colspan="8" class="muted">No data</td></tr>`;
 }
 
 /* एक लाइन = एक विज़िट: तारीख · डिज़ाइन (कलर ×qty), … · स्टेटस */
@@ -430,8 +457,8 @@ function showTimeline(cid) {
         <span class="muted small"> · ${rep.rows[k][2]} pcs · ₹${inr(rep.rows[k][3])} · ${esc(rep.rows[k][4])}</span>
         <div>${esc(visitLine(o))}</div>
         ${o.remarks ? `<div class="small muted">📝 ${esc(o.remarks)}</div>` : ""}
-        ${o.photo_urls?.length ? `<div class="photos">${o.photo_urls.map((u, j) => `<a href="${esc(u)}" target="_blank" rel="noopener">📷 फोटो ${j + 1}</a>`).join("")}</div>` : ""}
-      </div>`).join("") || `<div class="muted">कोई विज़िट नहीं</div>`}`,
+        ${o.photo_urls?.length ? `<div class="photos">${o.photo_urls.map((u, j) => `<a href="${esc(u)}" target="_blank" rel="noopener">📷 Photo ${j + 1}</a>`).join("")}</div>` : ""}
+      </div>`).join("") || `<div class="muted">No visits</div>`}`,
     [["⬇ PDF", "", () => exportPdf(rep), true], ["⬇ Excel", "", () => exportXlsx(rep), true]]);
 }
 
@@ -441,14 +468,14 @@ function showTimeline(cid) {
 function manualBadge(r) {
   if (!r.is_manual) return "";
   return r.verified ? `<span class="badge ok" title="Manual — verified">● Verified</span>`
-    : `<span class="badge bad" title="Manual — अभी verify नहीं">● Manual</span> <button class="btn sm" data-verify="${r.id}" title="सही है — हरा करें">✔</button>`;
+    : `<span class="badge bad" title="Manual, not verified yet">● Manual</span> <button class="btn sm" data-verify="${r.id}" title="Correct: mark verified">✔</button>`;
 }
 
 function renderOrders() {
   const rows = filtered(); filterInfo(rows);
   const sum = (f) => rows.filter(f).reduce((s, r) => s + r.qty, 0);
   $("#ordKpis").innerHTML = [
-    ["कुल pcs", sum(() => true)], ["Pending", sum(r => r.status === "Pending")], ["In Production", sum(r => r.status === "In Production")],
+    ["Total pcs", sum(() => true)], ["Pending", sum(r => r.status === "Pending")], ["In Production", sum(r => r.status === "In Production")],
     ["Ready", sum(r => r.status === "Ready")], ["Dispatched", sum(r => r.status === "Dispatched")],
     ["🔴 Unverified manual", rows.filter(r => r.is_manual && !r.verified).length],
   ].map(([k, v]) => `<div class="kpi"><b>${v}</b><span>${k}</span></div>`).join("");
@@ -460,13 +487,13 @@ function renderOrders() {
       <td class="n">${r.qty}</td><td class="n">${inr(r.rate)}</td>
       <td><select data-status="${r.id}">${STATUSES.map(s => `<option ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
       <td><input type="date" data-disp="${r.id}" value="${esc(r.dispatched_on || "")}"></td>
-    </tr>`).join("") || `<tr><td colspan="8" class="muted">कोई डेटा नहीं</td></tr>`;
+    </tr>`).join("") || `<tr><td colspan="8" class="muted">No data</td></tr>`;
 }
 
 function findItem(id) { for (const o of S.orders) { const i = (o.items || []).find(x => x.id === id); if (i) return i; } }
 
 async function patchItem(id, patch) {
-  try { await api.updateItem(id, patch); Object.assign(findItem(id), patch); renderCurrent(); toast("अपडेट हो गया"); }
+  try { await api.updateItem(id, patch); Object.assign(findItem(id), patch); renderCurrent(); toast("Updated"); }
   catch (e) { toast("❌ " + e.message, 4000); renderCurrent(); }
 }
 
@@ -536,11 +563,11 @@ function demandSets(rows) {
 function renderDesigns() {
   const rows = filtered(); filterInfo(rows);
   const { list, top, low, premium } = demandSets(rows);
-  $("#dsKpis").innerHTML = [["डिज़ाइनें", list.length], ["कुल pcs", list.reduce((s, d) => s + d.total_qty, 0)],
-    ["कुल ₹", inr(list.reduce((s, d) => s + d.total_value, 0))], ["डिस्पैच बाकी pcs", list.reduce((s, d) => s + d.pending, 0)]]
+  $("#dsKpis").innerHTML = [["Designs", list.length], ["Total pcs", list.reduce((s, d) => s + d.total_qty, 0)],
+    ["Total ₹", inr(list.reduce((s, d) => s + d.total_value, 0))], ["Pcs pending dispatch", list.reduce((s, d) => s + d.pending, 0)]]
     .map(([k, v]) => `<div class="kpi"><b>${v}</b><span>${k}</span></div>`).join("");
   const li = (d, k) => `<li data-design="${esc(d.design_no)}"><b>${esc(d.design_no)}</b><span class="muted small">${esc(d.name)}</span><span class="k">${k}</span></li>`;
-  $("#rkTop").innerHTML = top.map(d => li(d, `${d.total_qty} pcs · ${d.clients} ग्राहक`)).join("") || "<li class=muted>—</li>";
+  $("#rkTop").innerHTML = top.map(d => li(d, `${d.total_qty} pcs · ${d.clients} customers`)).join("") || "<li class=muted>—</li>";
   $("#rkPremium").innerHTML = premium.map(d => li(d, `₹${inr(d.avg_rate)} · ${d.total_qty} pcs`)).join("") || "<li class=muted>—</li>";
   $("#rkLow").innerHTML = low.map(d => li(d, `${d.total_qty} pcs`)).join("") || "<li class=muted>—</li>";
   const sorted = [...list].sort(SORTS[$("#dsSort").value]);
@@ -550,7 +577,7 @@ function renderDesigns() {
       <td class="n">${d.clients}</td><td class="n">${d.orders}</td><td class="n"><b>${d.total_qty}</b></td><td class="n">${inr(d.avg_rate)}</td>
       <td class="n">${inr(d.total_value)}</td><td class="n">${d.dispatched}</td><td class="n">${d.pending ? `<span class="badge warn">${d.pending}</span>` : 0}</td>
       <td class="n">${inr(d.score)}</td><td>${fmtD(d.last)}</td>
-    </tr>`).join("") || `<tr><td colspan="11" class="muted">कोई डेटा नहीं</td></tr>`;
+    </tr>`).join("") || `<tr><td colspan="11" class="muted">No data</td></tr>`;
 }
 
 function designReport(dn) {
@@ -663,17 +690,17 @@ function founderEmail() {
     <tr>${fresh.columns.map(c => `<th style="background:#8c6b3a;color:#fff;padding:6px;text-align:${c.n ? "right" : "left"}">${esc(c.h)}</th>`).join("")}</tr>
     ${fresh.rows.map((r, k) => `<tr style="background:${k % 2 ? "#fbf5e9" : "#fff"}">${r.map((v, i) => `<td style="padding:5px 6px;border-bottom:1px solid #eee;text-align:${fresh.columns[i].n ? "right" : "left"}">${esc(fresh.columns[i].n && typeof v === "number" ? inr(v) : v)}</td>`).join("")}</tr>`).join("")}</table>`;
   const subject = `${C.COMPANY_NAME}: Hit Designs report (${fmtD(todayISO())})`;
-  openDialog("फाउंडर को हिट डिज़ाइन रिपोर्ट भेजें", `
-    <div class="small muted" style="margin-bottom:8px">Subject: <b>${esc(subject)}</b><br>Email पता Apps Script की सेटिंग (FOUNDER_EMAIL) से जाएगा। साथ में PDF अटैच होगी।</div>
+  openDialog("Send hit design report to founder", `
+    <div class="small muted" style="margin-bottom:8px">Subject: <b>${esc(subject)}</b><br>The email address comes from the Apps Script setting (FOUNDER_EMAIL). A PDF is attached.</div>
     <div class="tbl-wrap">${table}</div>`,
-    [["भेजें 📧", "pri", async (btn) => {
-      if (!C.APPS_SCRIPT_URL) { toast("config.js में APPS_SCRIPT_URL भरें — अभी सिर्फ PDF डाउनलोड हो रही है", 4500); exportPdf(fresh); return; }
-      btn.disabled = true; btn.textContent = "भेज रहे हैं…";
+    [["Send 📧", "pri", async (btn) => {
+      if (!C.APPS_SCRIPT_URL) { toast("APPS_SCRIPT_URL is missing in config.js. Downloading the PDF instead.", 4500); exportPdf(fresh); return; }
+      btn.disabled = true; btn.textContent = "Sending…";
       try {
         const pdf = buildPdf(fresh).output("datauristring").split(",")[1];
         const r = await callScript({ action: "email", subject, html: `<p>Hit designs (${esc(fresh.subtitle)})</p>${table}<p style="color:#888;font-size:12px">Sent from MTO FMS by ${esc(C.USER_LABEL || "")}</p>`, pdfBase64: pdf, filename: fileName(fresh) + ".pdf" });
-        closeDialog(); toast(`✅ ईमेल भेज दिया (${r.to || "founder"})`, 4000);
-      } catch (e) { btn.disabled = false; btn.textContent = "भेजें 📧"; toast("❌ " + e.message, 5000); }
+        closeDialog(); toast(`✅ Email sent (${r.to || "founder"})`, 4000);
+      } catch (e) { btn.disabled = false; btn.textContent = "Send 📧"; toast("❌ " + e.message, 5000); }
     }]]);
 }
 
@@ -695,10 +722,10 @@ function renderCurrent() {
 }
 
 const HERO = {
-  entry: ["नई एंट्री", "क्लाइंट की तारीख, नाम और पूरे ऑर्डर की सारी डिज़ाइनें एक ही एंट्री में।"],
-  customers: ["ग्राहक", "कौन कितनी बार आया और हर विज़िट में क्या ऑर्डर दिया।"],
-  orders: ["ऑर्डर / डिस्पैच", "हर ऑर्डर लाइन का स्टेटस, डिस्पैच तारीख और manual डिज़ाइन की जाँच।"],
-  designs: ["डिज़ाइन डिमांड", "कौन सी डिज़ाइन हिट है, कौन सी धीमी, और डिस्पैच में क्या बाकी है।"],
+  entry: ["New Entry", "Visit date, client name and every design of the order in a single entry."],
+  customers: ["Customers", "Who came how many times, and what they ordered on each visit."],
+  orders: ["Orders / Dispatch", "Status and dispatch date of every order line."],
+  designs: ["Design Demand", "Which designs are hits, which are slow, and what is pending dispatch."],
 };
 
 function showView(v) {
@@ -722,13 +749,13 @@ async function syncDesignsFromSheet() {
 
 async function startApp() {
   $("#login").hidden = true; $("#app").hidden = false;
-  $("#modeTag").textContent = DEMO ? "DEMO — डेटा सिर्फ इस ब्राउज़र में" : "LIVE · Supabase";
+  $("#modeTag").textContent = DEMO ? "DEMO: data stays in this browser" : "LIVE · Supabase";
   const sess = await api.session(); $("#whoami").textContent = `${C.USER_LABEL || ""} · ${sess?.user?.email || ""}`;
-  $("#fStatus").innerHTML = `<option value="">सब</option>` + STATUSES.map(s => `<option>${s}</option>`).join("");
+  $("#fStatus").innerHTML = `<option value="">All</option>` + STATUSES.map(s => `<option>${s}</option>`).join("");
   const from = addDays(todayISO(), -365);
   $("#fFrom").value = from;
   try { await Promise.all([loadMasters(), loadOrders(from)]); }
-  catch (e) { toast("❌ डेटा लोड नहीं हुआ: " + e.message, 6000); }
+  catch (e) { toast("❌ Could not load data: " + e.message, 6000); }
   wireEntry(); wireOrders(); showView("entry"); syncDesignsFromSheet();
   $$("nav.tabs button").forEach(b => (b.onclick = () => showView(b.dataset.tab)));
   ["fFrom", "fTo", "fClient", "fDesign", "fStatus", "fManual"].forEach(id => $("#" + id).addEventListener(id.match(/fClient|fDesign/) ? "input" : "change", onFilterChange));
@@ -746,7 +773,7 @@ async function boot() {
   $("#loginForm").onsubmit = async e => {
     e.preventDefault(); $("#lgMsg").textContent = "";
     try { await api.signIn($("#lgEmail").value.trim(), $("#lgPass").value); startApp(); }
-    catch (err) { $("#lgMsg").textContent = "लॉगिन नहीं हुआ: " + err.message; }
+    catch (err) { $("#lgMsg").textContent = "Login failed: " + err.message; }
   };
 }
 boot();
