@@ -185,6 +185,30 @@ dialog .hd h3{font-family:"DM Serif Display","Noto Sans Devanagari",serif;font-w
   .items .delcell{text-align:right}
   .dellabel{display:inline}
 }
+/* ---- photos, manual flag, deadline zones, delete ---- */
+img.ph{width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--gold-pale);cursor:zoom-in;flex:none}
+img.ph:not([src]){visibility:hidden}
+img.ph.nophoto{display:none}
+.phrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.phbox{position:relative;display:inline-flex}
+.phbox button{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:10px;line-height:1;padding:0;cursor:pointer;color:var(--bad)}
+.phadd{cursor:pointer;white-space:nowrap}
+#phZoom{position:fixed;display:none;z-index:200;max-height:430px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px #0005;pointer-events:none;padding:4px}
+.disclaimer{margin-top:10px;padding:9px 12px;border:1px solid #f1c4bd;border-left:4px solid var(--bad);background:var(--bad-bg);color:#7a1a12;border-radius:10px;font-size:13px;font-weight:600}
+.manualbox{margin-top:12px;padding:12px;border:1px dashed var(--brand-2);border-radius:12px;background:var(--gold-pale)}
+tr.manualrow td:first-child{box-shadow:inset 4px 0 0 var(--bad)}
+tr.zred td{background:#fff4f2}
+.btn.danger{border-color:#f1c4bd;color:var(--bad)}
+.btn.danger:hover{background:var(--bad-bg);border-color:var(--bad)}
+.kpi-click{cursor:pointer}
+.kpi-click:hover{border-color:var(--brand-2)}
+.items select{width:100%}
+#v-orders table{min-width:1280px}
+#v-orders td:nth-child(6){white-space:nowrap}
+table.items{min-width:1180px}
+@media (max-width:700px){table.items{min-width:0}}
+dialog p{line-height:1.5}
+@media (max-width:900px){#delChip{font-size:12px;padding:3px 8px}}
 </style>
 </head>
 <body>
@@ -203,6 +227,7 @@ dialog .hd h3{font-family:"DM Serif Display","Noto Sans Devanagari",serif;font-w
 <header class="top">
   <h1 id="brand">Stree Lifestyle's Systems</h1><span id="modeTag" class="mode"></span>
   <span class="sp"></span>
+  <button class="btn sm" id="delChip" type="button">🗑 Deleted: 0</button>
   <span class="who" id="whoami"></span>
   <button class="btn sm" id="btnLogout">Logout</button>
 </header>
@@ -227,8 +252,10 @@ dialog .hd h3{font-family:"DM Serif Display","Noto Sans Devanagari",serif;font-w
       <label class="f">Client name *<input id="enClient" list="dlClients" required placeholder="Type or select a name"></label>
       <label class="f">Phone<input id="enPhone" inputmode="tel"></label>
       <label class="f">City<input id="enCity"></label>
+      <label class="f">Deadline * (max 60 days)<input type="date" id="enDeadline" required></label>
     </div>
     <div id="enClientInfo" class="hint"></div>
+    <div id="enDeadlineInfo" class="hint"></div>
 
     <h2 style="margin-top:18px">Order Designs</h2>
     <div class="row noprint" style="margin-bottom:8px">
@@ -239,15 +266,16 @@ dialog .hd h3{font-family:"DM Serif Display","Noto Sans Devanagari",serif;font-w
     </div>
     <div class="tbl-wrap" style="max-height:none">
     <table class="items">
-      <thead><tr><th style="width:22%">Design No.</th><th style="width:26%">Colours</th><th class="n" style="width:9%">Qty</th><th class="n" style="width:12%">Rate ₹</th><th>Note</th><th style="width:40px"></th></tr></thead>
+      <thead><tr><th style="min-width:170px">Style No.</th><th style="min-width:170px">Colours</th><th style="min-width:120px">Size</th><th class="n" style="width:80px">Sets</th><th class="n" style="width:80px">Qty (pcs)</th><th class="n" style="width:100px">Rate ₹</th><th style="min-width:150px">Photos</th><th style="min-width:130px">Note</th><th style="width:40px"></th></tr></thead>
       <tbody id="itemsBody"></tbody>
     </table>
     </div>
-    <div class="hint">Design numbers are never typed. They are always picked from the Design / Production FMS list, so a wrong number cannot be entered.</div>
+    <div class="disclaimer">⚠ Style No. mentioned as per Program Sheet &amp; approved by Production only.<br>
+      A Style No. typed by hand is marked <span class="badge bad">● Manual</span> everywhere until it is verified (✔ in Orders / Dispatch).</div>
 
     <div class="grid" style="margin-top:14px">
       <label class="f">Remarks<textarea id="enRemarks" rows="2"></textarea></label>
-      <label class="f">Photos (saved to Google Drive)<input type="file" id="enPhotos" accept="image/*" multiple></label>
+      <label class="f">Other photos of this visit (optional; design photos go on each line above)<input type="file" id="enPhotos" accept="image/*" multiple></label>
     </div>
     <div class="row" style="margin-top:14px">
       <button class="btn pri" type="submit" id="btnSave">💾 Save entry</button>
@@ -266,6 +294,7 @@ dialog .hd h3{font-family:"DM Serif Display","Noto Sans Devanagari",serif;font-w
     <label class="f">Design<input id="fDesign" list="dlDesigns" placeholder="All"></label>
     <label class="f">Status<select id="fStatus"><option value="">All</option></select></label>
     <label class="f">Manual<select id="fManual"><option value="">All</option><option value="red">Red only (unverified)</option><option value="manual">All manual</option></select></label>
+    <label class="f">Deadline zone<select id="fZone"><option value="">All</option><option value="red">🔴 Red zone</option><option value="amber">🟠 In buffer</option><option value="green">🟢 On track</option><option value="none">No deadline</option></select></label>
   </div>
   <div class="row" style="margin-top:8px">
     <button class="btn sm" id="btnReset">Reset filters</button>
@@ -299,9 +328,11 @@ dialog .hd h3{font-family:"DM Serif Display","Noto Sans Devanagari",serif;font-w
       <button class="btn sm" data-export="orders" data-fmt="xlsx">⬇ Excel</button>
     </div>
     <div class="tbl-wrap" style="margin-top:10px"><table>
-      <thead><tr><th>Date</th><th>Client</th><th>Design</th><th>Colours</th><th class="n">Qty</th><th class="n">Rate</th><th>Status</th><th>Dispatch date</th></tr></thead>
+      <thead><tr><th>Date</th><th>Client</th><th>Style No.</th><th>Photo</th><th>Colours</th><th>Size</th><th class="n">Sets</th><th class="n">Qty</th><th class="n">Rate</th><th>Status</th><th style="min-width:170px">Deadline</th><th>Dispatch date</th><th></th></tr></thead>
       <tbody id="ordBody"></tbody>
     </table></div>
+    <div class="hint">Deadline: at most 60 days from the order date. Production target = deadline minus the 10-day buffer. 🟢 before the target · 🟠 inside the buffer · 🔴 deadline missed or revised. Hover a photo to see it bigger.</div>
+    <div class="disclaimer">⚠ Style No. mentioned as per Program Sheet &amp; approved by Production only.</div>
   </div>
 </section>
 
@@ -346,6 +377,7 @@ dialog .hd h3{font-family:"DM Serif Display","Noto Sans Devanagari",serif;font-w
 </dialog>
 
 <div class="toast" id="toast"></div>
+<img id="phZoom" alt="">
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
