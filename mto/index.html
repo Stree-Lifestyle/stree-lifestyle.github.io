@@ -200,6 +200,12 @@ tr.manualrow td:first-child{box-shadow:inset 4px 0 0 var(--bad)}
 tr.zred td{background:#fff4f2}
 .btn.danger{border-color:#f1c4bd;color:var(--bad)}
 .btn.danger:hover{background:var(--bad-bg);border-color:var(--bad)}
+.chipx{border:0;background:none;cursor:pointer;color:var(--bad);font-size:11px;padding:0 0 0 2px}
+.chipbad{background:var(--bad-bg);color:var(--bad);font-weight:700}
+td.acts{white-space:nowrap}
+td.acts .btn{margin-right:4px;padding:4px 7px}
+td.histold{color:var(--bad);text-decoration:line-through;text-decoration-color:#b4231855}
+td.histnew{color:var(--ok);font-weight:600}
 .kpi-click{cursor:pointer}
 .kpi-click:hover{border-color:var(--brand-2)}
 .items select{width:100%}
@@ -237,6 +243,7 @@ dialog p{line-height:1.5}
   <button data-tab="customers">👤 Customers</button>
   <button data-tab="orders">🚚 Orders / Dispatch</button>
   <button data-tab="designs">📈 Design Demand</button>
+  <button data-tab="history">🕘 Edit History</button>
 </nav>
 
 <main>
@@ -364,11 +371,26 @@ dialog p{line-height:1.5}
     <div class="hint">Click a design to see which customers ordered it, when, how many and in which colours.</div>
   </div>
 </section>
+
+<!-- ============ EDIT HISTORY ============ -->
+<section class="view" id="v-history">
+  <div class="card">
+    <div class="row"><h2 style="margin:0">Edit History</h2>
+      <input id="hSearch" placeholder="🔍 Search client, style no., login, value…" autocomplete="off" style="flex:1;min-width:200px">
+      <button class="btn sm" id="hPdf">⬇ PDF</button>
+      <button class="btn sm" id="hXlsx">⬇ Excel</button>
+    </div>
+    <div id="histWrap" style="margin-top:10px"></div>
+    <div class="hint" id="hInfo"></div>
+    <div class="hint">The history is written by the database itself whenever an entry changes (style no., colours, size, sets, qty, rate, status, deadline, dispatch date, verify, photos, client, date, remarks). It cannot be edited or deleted from this app.</div>
+  </div>
+</section>
 </main>
 </div>
 
 <datalist id="dlClients"></datalist>
 <datalist id="dlDesigns"></datalist>
+<datalist id="dlColors"></datalist>
 
 <dialog id="dlg">
   <div class="hd"><h3 id="dlgTitle"></h3><span class="right"></span><span id="dlgTools"></span><button class="btn sm" data-close>✕</button></div>

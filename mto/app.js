@@ -90,17 +90,21 @@ function makeSupabaseApi() {
     async deleteItem(id) { return ck(await sb.rpc("mto_delete_item", { p_item_id: id })); },
     async deleteOrder(id) { return ck(await sb.rpc("mto_delete_order", { p_order_id: id })); },
     async deleteLog() { return ck(await sb.from("mto_delete_log").select("*").order("deleted_at", { ascending: false }).limit(1000)); },
+    async updateOrder(id, p) { return ck(await sb.rpc("mto_update_order", { p_order_id: id, p })); },
+    async addPhotos(itemId, list, startPos = 0) { ck(await sb.from("mto_item_photos").insert(list.map((ph, k) => ({ item_id: itemId, pos: startPos + k, drive_url: ph.url || null, thumb: ph.thumb })))); },
+    async removePhoto(id) { ck(await sb.from("mto_item_photos").delete().eq("id", id)); },
+    async editLog() { return ck(await sb.from("mto_edit_log").select("*").order("edited_at", { ascending: false }).order("id", { ascending: false }).limit(2000)); },
   };
 }
 
 function makeDemoApi() {
-  const KEY = "mto_demo_v2";
+  const KEY = "mto_demo_v3";
   const designs = Array.from({ length: 40 }, (_, i) => ({
     design_no: "D-" + (101 + i), design_name: ["Anarkali", "Kurti Set", "Lehenga", "Co-ord", "Sharara"][i % 5] + " " + (101 + i),
     stage: ["Design", "Production", "Ready"][i % 3], price: 650 + ((i * 137) % 2400),
   }));
   const seed = () => {
-    const db = { seq: 1, clients: [], orders: [], items: [], photos: [], dellog: [] };
+    const db = { seq: 1, clients: [], orders: [], items: [], photos: [], dellog: [], editlog: [] };
     const names = [["Shree Fashion", "Surat"], ["Riya Boutique", "Jaipur"], ["Kavya Collection", "Indore"], ["Navkar Textiles", "Mumbai"], ["Pooja Creations", "Delhi"]];
     names.forEach(([name, city]) => db.clients.push({ id: db.seq++, name, phone: "", city }));
     const t = todayISO(); let k = 0;
@@ -122,6 +126,10 @@ function makeDemoApi() {
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { return seed(); } };
   const save = db => localStorage.setItem(KEY, JSON.stringify(db));
   let db = load(); save(db);
+  const txt = v => (v == null ? null : Array.isArray(v) ? v.join(", ") : String(v));
+  const elogRaw = row => db.editlog.unshift({ id: db.seq++, edited_at: new Date().toISOString(), edited_by: "demo@local", ...row });
+  const elog = (entity, it, field, a, b) => { const o = db.orders.find(x => x.id === it.order_id);
+    elogRaw({ entity, order_id: it.order_id, item_id: it.id, client_name: db.clients.find(c => c.id === o.client_id)?.name, order_date: o.order_date, design_no: it.design_no, field, old_value: txt(a), new_value: txt(b) }); };
   return {
     async session() { return { user: { email: "demo@local" } }; },
     async token() { return ""; }, async syncDesigns() {},
@@ -151,13 +159,39 @@ function makeDemoApi() {
       });
       save(db); return oid;
     },
-    async updateItem(id, patch) { Object.assign(db.items.find(i => i.id === id), patch); save(db); },
+    async updateItem(id, patch) {
+      const it = db.items.find(i => i.id === id);
+      Object.keys(patch).forEach(k => { if (txt(it[k]) !== txt(patch[k])) elog("line", it, k, it[k], patch[k]); });
+      Object.assign(it, patch); save(db);
+    },
+    async updateOrder(id, p) {
+      const o = db.orders.find(x => x.id === id), oldC = db.clients.find(c => c.id === o.client_id);
+      let c = db.clients.find(x => x.name.trim().toLowerCase() === p.client_name.toLowerCase());
+      if (!c) { c = { id: db.seq++, name: p.client_name, phone: p.phone, city: p.city }; db.clients.push(c); }
+      const base = { order_id: id, client_name: c.name, order_date: p.order_date };
+      ["phone", "city"].forEach(k => { if ((c[k] || "") !== p[k]) { elogRaw({ entity: "client", client_name: c.name, field: k, old_value: c[k] || null, new_value: p[k] || null }); c[k] = p[k]; } });
+      if (c.id !== oldC.id) elogRaw({ entity: "visit", ...base, field: "client", old_value: oldC.name, new_value: c.name });
+      if (o.order_date !== p.order_date) elogRaw({ entity: "visit", ...base, field: "order_date", old_value: o.order_date, new_value: p.order_date });
+      if ((o.remarks || "") !== p.remarks) elogRaw({ entity: "visit", ...base, field: "remarks", old_value: o.remarks || null, new_value: p.remarks || null });
+      Object.assign(o, { client_id: c.id, order_date: p.order_date, remarks: p.remarks }); save(db); return c.id;
+    },
+    async addPhotos(itemId, list, startPos = 0) {
+      const it = db.items.find(i => i.id === itemId);
+      list.forEach((ph, k) => { db.photos.push({ id: db.seq++, item_id: itemId, pos: startPos + k, drive_url: ph.url || null, thumb: ph.thumb }); elog("photo", it, "photo", null, "photo added"); });
+      save(db);
+    },
+    async removePhoto(id) {
+      const ph = db.photos.find(p => p.id === id); if (!ph) return;
+      elog("photo", db.items.find(i => i.id === ph.item_id), "photo", "photo", "photo removed");
+      db.photos = db.photos.filter(p => p.id !== id); save(db);
+    },
+    async editLog() { return db.editlog; },
     async sizes() { return DEMO_SIZES; },
     async thumbs(ids) { return db.photos.filter(p => ids.includes(p.id)).map(p => ({ id: p.id, thumb: p.thumb })); },
     async setDeadline(id, date) {
       const it = db.items.find(i => i.id === id), od = db.orders.find(o => o.id === it.order_id).order_date;
       if (!it.deadline) { if (date < od || date > addDays(od, MAX_DEADLINE_DAYS)) throw new Error("Deadline must be within 60 days of the order date"); it.deadline = it.deadline_original = date; }
-      else { if (date < todayISO() || date > addDays(todayISO(), 60)) throw new Error("Revised deadline must be between today and 60 days from today"); it.deadline = date; it.deadline_revisions = (it.deadline_revisions || 0) + 1; }
+      else { if (date < todayISO() || date > addDays(todayISO(), 60)) throw new Error("Revised deadline must be between today and 60 days from today"); elog("line", it, "deadline", it.deadline, date); it.deadline = date; it.deadline_revisions = (it.deadline_revisions || 0) + 1; }
       save(db); return { ...it };
     },
     async deleteItem(id) {
@@ -183,7 +217,7 @@ const api = DEMO ? makeDemoApi() : makeSupabaseApi();
 /* =====================================================================
    STATE
    ===================================================================== */
-const S = { designs: [], designMap: new Map(), clients: [], colors: [], sizes: [], orders: [], dellog: [], loadedFrom: null, rows: [], view: "entry" };
+const S = { designs: [], designMap: new Map(), clients: [], colors: [], sizes: [], orders: [], dellog: [], editlog: [], loadedFrom: null, rows: [], view: "entry" };
 
 async function loadMasters() {
   const [d, c, col, sz] = await Promise.all([api.designs(), api.clients(), api.colors(), api.sizes().catch(() => [])]);
@@ -191,6 +225,7 @@ async function loadMasters() {
   S.designs = d; S.designMap = new Map(d.map(x => [norm(x.design_no), x]));
   S.clients = c;
   $("#dlDesigns").innerHTML = d.map(x => `<option value="${esc(x.design_no)}">${esc([x.design_name, x.stage, x.price ? "₹" + inr(x.price) : ""].filter(Boolean).join(" · "))}</option>`).join("");
+  $("#dlColors").innerHTML = col.map(x => `<option value="${esc(x)}">`).join("");
   $("#dlClients").innerHTML = c.map(x => `<option value="${esc(x.name)}">${esc(x.city || "")}</option>`).join("");
 }
 
@@ -411,7 +446,7 @@ function wireEntry() {
    the list can be typed by hand (single mode); it is then flagged Manual (red) until verified.
    single = one design for one line (picked on click); otherwise tick several. */
 function designPicker({ single = false, exclude = new Set(), onDone }) {
-  const sel = new Set();
+  const sel = new Set(), man = [];
   openDialog(single ? "Select design" : "Select multiple designs", `
     <div class="row" style="gap:8px;align-items:center">
       <input id="bkSearch" placeholder="🔍 Search by number or name (e.g. 817 or JAMDHANI)" autocomplete="off" style="flex:1">
@@ -428,11 +463,18 @@ function designPicker({ single = false, exclude = new Set(), onDone }) {
       <div class="row" style="margin-top:6px"><input id="bkManual" placeholder="Type the Style No. exactly as on the Program Sheet" autocomplete="off" style="flex:1">
         <button type="button" class="btn sm" id="bkManualBtn">Use this number</button></div>
       <div class="disclaimer">⚠ ${DISCLAIMER}<br>A typed number is marked <b>RED (Manual)</b> everywhere until it is verified.</div>
-    </div>` : `<div class="hint">Only Design / Production FMS numbers are listed here. To type a missing Style No. by hand, use “+ Add line”.</div>`}`,
+    </div>` : `<div class="manualbox">
+      <b>Style numbers not in the list? Type one and press Enter, then the next.</b>
+      <div class="row" style="margin-top:6px"><input id="bkManual" placeholder="Type a Style No. and press Enter" autocomplete="off" style="flex:1">
+        <button type="button" class="btn sm" id="bkManualBtn">+ Add to list</button></div>
+      <div class="chips" id="bkManualList" style="margin-top:8px"></div>
+      <div class="disclaimer">⚠ ${DISCLAIMER}<br>Typed numbers are marked <b>RED (Manual)</b> everywhere until they are verified.</div>
+    </div>`}`,
     single ? [] : [["Add", "pri", () => {
-      if (!sel.size) { toast("No design selected"); return; }
+      if ($("#bkManual").value.trim()) addManual();          // a number typed but Enter not pressed yet
+      if (!sel.size && !man.length) { toast("No design selected"); return; }
       const qty = Math.max(1, +$("#bkQty").value || 1);
-      closeDialog(); onDone(S.designs.filter(d => sel.has(norm(d.design_no))), qty);
+      closeDialog(); onDone([...S.designs.filter(d => sel.has(norm(d.design_no))), ...man.map(v => ({ design_no: v, design_name: "", price: null }))], qty);
     }]]);
 
   const shown = () => {
@@ -447,7 +489,7 @@ function designPicker({ single = false, exclude = new Set(), onDone }) {
         <b>${esc(d.design_no)}</b><span class="muted small">${esc([d.design_name, d.stage, d.price ? "₹" + inr(d.price) : ""].filter(Boolean).join(" · "))}</span>
         ${used ? '<span class="badge mut">Already added</span>' : ""}</label>`;
     }).join("") : `<div class="muted" style="padding:14px">No design found${S.designs.length ? "" : " (the Design FMS list is empty)"}</div>`;
-    if (!single) $("#bkCount").textContent = `${sel.size} selected · ${list.length} shown`;
+    if (!single) $("#bkCount").textContent = `${sel.size} selected${man.length ? ` + ${man.length} manual` : ""} · ${list.length} shown`;
   };
   $("#bkSearch").oninput = draw;
   $("#bkPick").onchange = e => {
@@ -465,7 +507,21 @@ function designPicker({ single = false, exclude = new Set(), onDone }) {
     $("#bkManualBtn").onclick = useManual;
     $("#bkManual").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); useManual(); } };
   }
+  function addManual() {
+    const v = norm($("#bkManual").value);
+    if (!v) return;
+    if (exclude.has(v) || man.includes(v)) { toast("This Style No. is already added"); return; }
+    if (S.designMap.has(v)) { sel.add(v); toast(v + " is in the list, so it was ticked there"); }   // not manual after all
+    else man.push(v);
+    $("#bkManual").value = ""; drawManual(); draw(); $("#bkManual").focus();
+  }
+  function drawManual() {
+    $("#bkManualList").innerHTML = man.map((v, i) => `<span class="chip chipbad">● ${esc(v)} <button type="button" class="chipx" data-rmman="${i}" title="Remove">✕</button></span>`).join("");
+  }
   if (!single) {
+    $("#bkManualBtn").onclick = addManual;
+    $("#bkManual").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addManual(); } };
+    $("#bkManualList").onclick = e => { const b = e.target.closest("[data-rmman]"); if (b) { man.splice(+b.dataset.rmman, 1); drawManual(); draw(); } };
     $("#bkAll").onclick = () => { shown().forEach(d => { const k = norm(d.design_no); if (!exclude.has(k)) sel.add(k); }); draw(); };
     $("#bkNone").onclick = () => { sel.clear(); draw(); };
   }
@@ -690,6 +746,7 @@ function showTimeline(cid) {
         <div class="row" style="margin-top:6px">
           <button class="btn sm" data-osheet="pdf" data-oid="${o.id}">⬇ Order PDF</button>
           <button class="btn sm" data-osheet="xlsx" data-oid="${o.id}">⬇ Order Excel</button>
+          <button class="btn sm" data-editorder="${o.id}">✏️ Edit visit</button>
           <button class="btn sm danger" data-delorder="${o.id}">🗑 Delete this visit</button>
         </div>
       </div>`).join("") || `<div class="muted">No visits</div>`}`,
@@ -743,7 +800,7 @@ function renderOrders() {
       <td><select data-status="${r.id}">${STATUSES.map(s => `<option ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
       <td>${deadlineCell(r)}</td>
       <td><input type="date" data-disp="${r.id}" value="${esc(r.dispatched_on || "")}"></td>
-      <td><button class="btn sm danger" data-delitem="${r.id}" title="Delete this line">🗑</button></td>
+      <td class="acts"><button class="btn sm" data-edititem="${r.id}" title="Edit this line">✏️</button><button class="btn sm" data-histitem="${r.id}" title="Edit history of this line">🕘</button><button class="btn sm danger" data-delitem="${r.id}" title="Delete this line">🗑</button></td>
     </tr>`).join("") || `<tr><td colspan="13" class="muted">No data</td></tr>`;
   hydrateThumbs($("#ordBody"));
 }
@@ -810,6 +867,147 @@ function showDeleteLog() {
     [["⬇ PDF", "", () => exportPdf(rep)], ["⬇ Excel", "", () => exportXlsx(rep)]]);
 }
 
+/* =====================================================================
+   EDIT + EDIT HISTORY
+   The app only changes the rows. The history itself is written by database triggers
+   (mto_edit_log), so nothing can be edited without leaving a line there.
+   ===================================================================== */
+const FIELD_LABEL = { design_no: "Style No.", is_manual: "Manual", verified: "Verified", colors: "Colours", size: "Size", sets: "Sets", qty: "Qty", rate: "Rate",
+  status: "Status", dispatched_on: "Dispatch date", note: "Note", deadline: "Deadline", client: "Client", order_date: "Order date", remarks: "Remarks",
+  name: "Client name", phone: "Phone", city: "City", photo: "Photo" };
+const isDateField = f => ["deadline", "dispatched_on", "order_date"].includes(f);
+const histVal = (f, v) => (v == null || v === "" ? "—" : isDateField(f) ? fmtD(v) : v === "true" ? "Yes" : v === "false" ? "No" : v);
+const histWhen = t => new Date(t).toLocaleString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+function editItemDialog(id) {
+  const it = findItem(id), o = orderOfItem(id); if (!it || !o) return;
+  const st = { design_no: norm(it.design_no), colors: [...(it.colors || [])], size: it.size || "", sets: it.sets ?? "", qty: it.qty, rate: it.rate ?? "", note: it.note || "",
+    keep: [...(it.photos || [])], removed: [], added: [] };
+  const sizes = [...S.sizes, ...(st.size && !S.sizes.includes(st.size) ? [st.size] : [])];
+  openDialog(`Edit line: ${norm(it.design_no)}`, `
+    <p class="muted" style="margin:0 0 10px">${esc(o.client?.name || "")} · ordered ${fmtD(o.order_date)}. Every change is saved in the Edit History with your login and the time.</p>
+    <div class="grid">
+      <label class="f">Style No.<input id="edDesign" list="dlDesigns" value="${esc(st.design_no)}" autocomplete="off"><span id="edDesignSt" class="small"></span></label>
+      <label class="f">Size<select id="edSize"><option value="">Select…</option>${sizes.map(z => `<option ${z === st.size ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></label>
+      <label class="f">Sets<input id="edSets" type="number" min="1" step="1" value="${esc(st.sets)}"></label>
+      <label class="f">Qty (pcs)<input id="edQty" type="number" min="1" value="${esc(st.qty)}"></label>
+      <label class="f">Rate ₹<input id="edRate" type="number" min="0" step="0.01" value="${esc(st.rate)}"></label>
+    </div>
+    <label class="f" style="margin-top:12px">Colours
+      <div class="chips" id="edColors"></div>
+      <div class="row"><input id="edColorAdd" list="dlColors" placeholder="Type or pick a colour, then Enter" autocomplete="off" style="flex:1"><button type="button" class="btn sm" id="edColorBtn">+ Add</button></div></label>
+    <label class="f" style="margin-top:12px">Note<input id="edNote" value="${esc(st.note)}"></label>
+    <div class="f" style="margin-top:12px">Photos
+      <div class="phrow" id="edPhotos"></div></div>
+    <div class="disclaimer">⚠ ${DISCLAIMER}<br>If the Style No. is changed to one that is not in the list, the line becomes <b>RED (Manual)</b> until it is verified.</div>`,
+    [["Cancel", "", closeDialog], ["Save changes", "pri", async btn => {
+      const dn = norm($("#edDesign").value), qty = +$("#edQty").value, sets = $("#edSets").value, rate = $("#edRate").value;
+      if (!dn) { toast("Style No. cannot be empty"); return; }
+      if (!(qty > 0)) { toast("Qty must be 1 or more"); return; }
+      if (sets !== "" && !(Number.isInteger(+sets) && +sets > 0)) { toast("Sets must be a whole number or empty"); return; }
+      const patch = {};
+      if (dn !== norm(it.design_no)) Object.assign(patch, { design_no: dn, is_manual: isManualNo(dn), verified: !isManualNo(dn) });
+      if (st.colors.join("|") !== (it.colors || []).join("|")) patch.colors = st.colors;
+      if (($("#edSize").value || null) !== (it.size || null)) patch.size = $("#edSize").value || null;
+      if ((sets === "" ? null : +sets) !== (it.sets ?? null)) patch.sets = sets === "" ? null : +sets;
+      if (qty !== it.qty) patch.qty = qty;
+      if ((rate === "" ? null : +rate) !== (it.rate == null ? null : +it.rate)) patch.rate = rate === "" ? null : +rate;
+      if (($("#edNote").value.trim() || null) !== (it.note || null)) patch.note = $("#edNote").value.trim() || null;
+      if (!Object.keys(patch).length && !st.removed.length && !st.added.length) { toast("Nothing was changed"); return; }
+      btn.disabled = true; btn.textContent = "Saving…";
+      try {
+        if (st.added.length && !DEMO && !C.APPS_SCRIPT_URL) throw new Error("Photo upload needs APPS_SCRIPT_URL in config.js");
+        const photos = [];
+        for (const p of st.added) photos.push({ url: DEMO ? "" : await uploadPhoto(p.file, o.client?.name || "", o.order_date, dn), thumb: await imageData(p.file, 360, 0.72) });
+        if (Object.keys(patch).length) await api.updateItem(id, patch);
+        for (const pid of st.removed) await api.removePhoto(pid);
+        if (photos.length) await api.addPhotos(id, photos, st.keep.length);
+        st.added.forEach(p => URL.revokeObjectURL(p.url));
+        await loadOrders(S.loadedFrom);
+        closeDialog(); renderCurrent(); toast("Changes saved. Recorded in Edit History.", 3500);
+      } catch (e) { btn.disabled = false; btn.textContent = "Save changes"; toast("❌ " + e.message, 5000); }
+    }]]);
+
+  const drawColors = () => ($("#edColors").innerHTML = st.colors.map((c, i) => `<span class="chip"><i class="dot" style="background:${colorHex(c)}"></i>${esc(c)} <button type="button" class="chipx" data-rmcolor="${i}" title="Remove">✕</button></span>`).join("") || `<span class="muted small">No colour</span>`);
+  const addColor = () => {
+    const v = $("#edColorAdd").value.trim(); if (!v) return;
+    const hit = S.colors.find(c => c.toLowerCase() === v.toLowerCase());
+    if (!hit) { toast("Pick a colour from the Production FMS list"); return; }
+    if (!st.colors.includes(hit)) st.colors.push(hit);
+    $("#edColorAdd").value = ""; drawColors();
+  };
+  const drawPhotos = () => {
+    $("#edPhotos").innerHTML = st.keep.map(p => `<span class="phbox">${photoImgs([p])}<button type="button" data-rmkeep="${p.id}" title="Remove photo">✕</button></span>`).join("")
+      + st.added.map((p, j) => `<span class="phbox"><img class="ph" src="${p.url}" alt="photo"><button type="button" data-rmadded="${j}" title="Remove photo">✕</button></span>`).join("")
+      + `<label class="btn sm phadd">📷 Add<input type="file" accept="image/*" multiple id="edPhotoAdd" hidden></label>`;
+    hydrateThumbs($("#edPhotos"));
+    $("#edPhotoAdd").onchange = e => { [...e.target.files].filter(f => f.type.startsWith("image/")).forEach(file => st.added.push({ file, url: URL.createObjectURL(file) })); drawPhotos(); };
+  };
+  const drawDesignSt = () => { const dn = norm($("#edDesign").value); $("#edDesignSt").innerHTML = !dn ? "" : isManualNo(dn) ? `<span class="badge bad">● Manual · not verified</span>` : `<span class="badge ok">● In the FMS list</span>`; };
+  $("#edDesign").oninput = drawDesignSt;
+  $("#edColorBtn").onclick = addColor;
+  $("#edColorAdd").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addColor(); } };
+  $("#edColorAdd").onchange = addColor;
+  $("#dlgBody").onclick = e => {
+    const c = e.target.closest("[data-rmcolor]"); if (c) { st.colors.splice(+c.dataset.rmcolor, 1); drawColors(); return; }
+    const k = e.target.closest("[data-rmkeep]"); if (k) { e.stopPropagation(); st.removed.push(+k.dataset.rmkeep); st.keep = st.keep.filter(p => p.id !== +k.dataset.rmkeep); drawPhotos(); return; }
+    const a = e.target.closest("[data-rmadded]"); if (a) { st.added.splice(+a.dataset.rmadded, 1); drawPhotos(); }
+  };
+  drawColors(); drawPhotos(); drawDesignSt();
+}
+
+function editOrderDialog(oid) {
+  const o = S.orders.find(x => x.id === oid); if (!o) return;
+  const c = o.client || {};
+  openDialog("Edit visit", `
+    <p class="muted" style="margin:0 0 10px">Every change is saved in the Edit History with your login and the time.</p>
+    <div class="grid">
+      <label class="f">Date<input type="date" id="evDate" value="${esc(o.order_date)}"></label>
+      <label class="f">Client name<input id="evClient" list="dlClients" value="${esc(c.name || "")}"></label>
+      <label class="f">Phone<input id="evPhone" inputmode="tel" value="${esc(c.phone || "")}"></label>
+      <label class="f">City<input id="evCity" value="${esc(c.city || "")}"></label>
+    </div>
+    <label class="f" style="margin-top:12px">Remarks<textarea id="evRemarks" rows="2">${esc(o.remarks || "")}</textarea></label>
+    <div class="hint">Changing the client name moves this visit to that client (an existing one with the same name, or a new one). Phone and city are saved on the client. The deadline of each line is changed with “Revise” in Orders / Dispatch.</div>`,
+    [["Cancel", "", () => showTimeline(c.id)], ["Save changes", "pri", async btn => {
+      const p = { client_name: $("#evClient").value.trim(), phone: $("#evPhone").value.trim(), city: $("#evCity").value.trim(), order_date: $("#evDate").value, remarks: $("#evRemarks").value.trim() };
+      if (!p.client_name || !p.order_date) { toast("Client name and date are required"); return; }
+      if (p.client_name === (c.name || "") && p.phone === (c.phone || "") && p.city === (c.city || "") && p.order_date === o.order_date && p.remarks === (o.remarks || "")) { toast("Nothing was changed"); return; }
+      btn.disabled = true; btn.textContent = "Saving…";
+      try {
+        const cid = await api.updateOrder(oid, p);
+        await Promise.all([loadMasters(), loadOrders(S.loadedFrom)]);
+        renderCurrent(); showTimeline(cid); toast("Changes saved. Recorded in Edit History.", 3500);
+      } catch (e) { btn.disabled = false; btn.textContent = "Save changes"; toast("❌ " + e.message, 5000); }
+    }]]);
+}
+
+function historyReport(rows, title = "Edit History") {
+  return { title, section: "Changes", summary: [["Changes", rows.length], ["Edited by", new Set(rows.map(r => r.edited_by)).size + " login(s)"]],
+    columns: [{ h: "When", w: 18 }, { h: "By", w: 28 }, { h: "Client", w: 22 }, { h: "Order date", w: 13 }, { h: "Style No.", w: 18 }, { h: "Changed", w: 14 }, { h: "Old", w: 24 }, { h: "New", w: 24 }],
+    rows: rows.map(r => [histWhen(r.edited_at), r.edited_by || "", r.client_name || "", fmtD(r.order_date), r.design_no || "", FIELD_LABEL[r.field] || r.field, histVal(r.field, r.old_value), histVal(r.field, r.new_value)]) };
+}
+const historyTable = rep => `<div class="tbl-wrap"><table><thead><tr>${rep.columns.map(c => `<th>${c.h}</th>`).join("")}</tr></thead>
+  <tbody>${rep.rows.map(r => `<tr>${r.map((v, i) => `<td class="${i === 6 ? "histold" : i === 7 ? "histnew" : ""}">${esc(v)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="8" class="muted">No edits recorded</td></tr>`}</tbody></table></div>`;
+
+async function showItemHistory(id) {
+  const it = findItem(id); if (!it) return;
+  try { S.editlog = await api.editLog(); } catch (e) { toast("❌ " + e.message, 5000); return; }
+  const rep = historyReport(S.editlog.filter(r => r.item_id === id), `Edit History ${norm(it.design_no)}`);
+  openDialog(`Edit history of ${norm(it.design_no)}: ${rep.rows.length} changes`, historyTable(rep), [["⬇ PDF", "", () => exportPdf(rep)], ["⬇ Excel", "", () => exportXlsx(rep)]]);
+}
+
+function historyRows() {
+  const q = $("#hSearch").value.trim().toLowerCase();
+  return S.editlog.filter(r => !q || [r.edited_by, r.client_name, r.design_no, FIELD_LABEL[r.field] || r.field, r.old_value, r.new_value].some(v => String(v || "").toLowerCase().includes(q)));
+}
+async function renderHistory(reload = true) {
+  if (reload) { try { S.editlog = await api.editLog(); } catch (e) { toast("❌ " + e.message, 5000); } }
+  const rep = historyReport(historyRows());
+  $("#histWrap").innerHTML = historyTable(rep);
+  $("#hInfo").textContent = `${rep.rows.length} of ${S.editlog.length} changes shown (latest 2000 are loaded)`;
+}
+
 function wireOrders() {
   $("#ordBody").addEventListener("change", e => {
     const t = e.target;
@@ -823,6 +1021,9 @@ function wireOrders() {
     const q = sel => e.target.closest(sel);
     const v = q("[data-verify]"); if (v) return patchItem(+v.dataset.verify, { verified: true });
     const dd = q("[data-deadline]"); if (dd) return deadlineDialog(+dd.dataset.deadline);
+    const ei = q("[data-edititem]"); if (ei) return editItemDialog(+ei.dataset.edititem);
+    const hi = q("[data-histitem]"); if (hi) return showItemHistory(+hi.dataset.histitem);
+    const eo = q("[data-editorder]"); if (eo) return editOrderDialog(+eo.dataset.editorder);
     const di = q("[data-delitem]"); if (di) {
       const it = findItem(+di.dataset.delitem), o = orderOfItem(+di.dataset.delitem); if (!it || !o) return;
       return confirmDelete(`Order line <b>${esc(norm(it.design_no))}</b> × ${it.qty} of <b>${esc(o.client?.name || "")}</b> (${fmtD(o.order_date)}).`, () => api.deleteItem(it.id));
@@ -1134,7 +1335,7 @@ function founderEmail() {
    DIALOG + NAV + BOOT
    ===================================================================== */
 function openDialog(title, html, actions = []) {
-  $("#dlgTitle").textContent = title; $("#dlgBody").innerHTML = html; $("#dlgTools").innerHTML = ""; $("#dlgFoot").innerHTML = "";
+  $("#dlgTitle").textContent = title; $("#dlgBody").onclick = null; $("#dlgBody").innerHTML = html; $("#dlgTools").innerHTML = ""; $("#dlgFoot").innerHTML = "";
   actions.forEach(([label, cls, fn]) => {
     const b = Object.assign(document.createElement("button"), { type: "button", className: `btn ${cls}`, textContent: label });
     b.onclick = () => fn(b); $("#dlgFoot").append(b);
@@ -1144,7 +1345,7 @@ function openDialog(title, html, actions = []) {
 const closeDialog = () => $("#dlg").close();
 
 function renderCurrent() {
-  ({ customers: renderCustomers, orders: renderOrders, designs: renderDesigns })[S.view]?.();
+  ({ customers: renderCustomers, orders: renderOrders, designs: renderDesigns, history: renderHistory })[S.view]?.();
 }
 
 const HERO = {
@@ -1152,6 +1353,7 @@ const HERO = {
   customers: ["Customers", "Who came how many times, and what they ordered on each visit."],
   orders: ["Orders / Dispatch", "Status and dispatch date of every order line."],
   designs: ["Design Demand", "Which designs are hits, which are slow, and what is pending dispatch."],
+  history: ["Edit History", "Every change made to an entry: who changed it, when, the old value and the new value."],
 };
 
 function showView(v) {
@@ -1159,8 +1361,9 @@ function showView(v) {
   S.view = v;
   $$("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === v));
   $$("section.view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
-  const fb = $("#filterBar"); fb.hidden = v === "entry";
-  if (v !== "entry") $("#v-" + v).prepend(fb);
+  const noFilter = v === "entry" || v === "history";
+  const fb = $("#filterBar"); fb.hidden = noFilter;
+  if (!noFilter) $("#v-" + v).prepend(fb);
   renderCurrent();
 }
 
@@ -1187,6 +1390,9 @@ async function startApp() {
   ["fFrom", "fTo", "fClient", "fDesign", "fStatus", "fManual", "fZone"].forEach(id => $("#" + id).addEventListener(id.match(/fClient|fDesign/) ? "input" : "change", onFilterChange));
   $("#btnReset").onclick = () => { ["fTo", "fClient", "fDesign", "fStatus", "fManual", "fZone"].forEach(id => ($("#" + id).value = "")); $("#fFrom").value = S.loadedFrom; renderCurrent(); };
   $("#dsSort").onchange = renderDesigns;
+  $("#hSearch").oninput = () => renderHistory(false);
+  $("#hPdf").onclick = () => exportPdf(historyReport(historyRows()));
+  $("#hXlsx").onclick = () => exportXlsx(historyReport(historyRows()));
   $$("[data-export]").forEach(b => (b.onclick = () => { const rep = REPORTS[b.dataset.export](); b.dataset.fmt === "pdf" ? exportPdf(rep) : exportXlsx(rep); }));
   $("#btnFounder").onclick = founderEmail;
   $("#dlg").addEventListener("click", e => { if (e.target.closest("[data-close]") || e.target === $("#dlg")) closeDialog(); });
