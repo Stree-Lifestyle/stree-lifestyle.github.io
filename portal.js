@@ -24,14 +24,17 @@
   const ERP_BRIDGE_URL = "https://script.google.com/macros/s/AKfycbxSx-qbRWTgblnFlFvqiL2I9uu5sspJkQfI4XxXk7lJ082vJIPnY_xyumAfP_uYoxj7gA/exec";
   async function signInWithCode(code, password) {
     if (!sb || !ERP_BRIDGE_URL) throw new Error("Employee-code login is not set up yet.");
-    const res = await fetch(ERP_BRIDGE_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ code, password }) });
+    let res;
+    try { res = await fetch(ERP_BRIDGE_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ code, password }) }); }
+    catch (e) { throw new Error("Could not reach the login service. Check the internet connection and try again."); }
     const out = await res.json();
     if (!out.ok) {
       if (out.locked) throw new Error("Too many wrong attempts. Wait 15 minutes and try again.");
       throw new Error(out.error || "Employee code or password is not correct.");
     }
-    const { error } = await sb.auth.verifyOtp({ token_hash: out.token_hash, type: "magiclink" });
-    if (error) throw error;
+    let { error } = await sb.auth.verifyOtp({ token_hash: out.token_hash, type: "magiclink" });
+    if (error) ({ error } = await sb.auth.verifyOtp({ token_hash: out.token_hash, type: "email" }));
+    if (error) throw new Error("Sign-in token was not accepted: " + error.message);
   }
   function label(sess) {
     const u = (sess && sess.user) || {}, m = u.app_metadata || {};
