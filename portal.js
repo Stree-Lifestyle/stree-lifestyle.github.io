@@ -21,11 +21,14 @@
   }
   async function signOut() { if (sb) await sb.auth.signOut(); }
 
-  /* Who may open Warehouse IMS. Empty list in config = every signed-in user. */
-  function canSeeIMS(email) {
-    const list = (C.IMS_ALLOWED_EMAILS || []).map(e => String(e).trim().toLowerCase()).filter(Boolean);
-    return !list.length || list.includes(String(email || "").toLowerCase());
+  /* Roles. A login is an admin only when its Supabase user carries
+     app_metadata.role = "admin" (set in the Supabase dashboard, never from
+     the browser). Every other login is an employee login.
+     Warehouse IMS is for admins only. */
+  function isAdmin(sess) {
+    return !!(sess && sess.user && sess.user.app_metadata && sess.user.app_metadata.role === "admin");
   }
+  function canSeeIMS(sess) { return isAdmin(sess); }
 
-  window.Portal = { ready, session, signIn, signOut, canSeeIMS, company: C.COMPANY_NAME || "Stree Lifestyle" };
+  window.Portal = { ready, session, signIn, signOut, isAdmin, canSeeIMS, company: C.COMPANY_NAME || "Stree Lifestyle" };
 })();

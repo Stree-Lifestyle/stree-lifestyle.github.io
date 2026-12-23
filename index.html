@@ -77,8 +77,8 @@ const $ = id => document.getElementById(id);
 function showApp(sess){
   $('login').hidden = true; $('app').hidden = false;
   const email = sess.user && sess.user.email || '';
-  $('whoami').textContent = email;
-  $('tileIMS').hidden = !Portal.canSeeIMS(email);
+  $('whoami').textContent = (Portal.isAdmin(sess) ? 'Admin' : 'Employee') + ' · ' + email;
+  $('tileIMS').hidden = !Portal.canSeeIMS(sess);
 }
 function showLogin(msg){
   $('app').hidden = true; $('login').hidden = false;

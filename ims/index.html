@@ -189,9 +189,9 @@ function renderIMS(){
   const sess = await Portal.session();
   if (!sess) { location.replace('../'); return; }
   const email = sess.user && sess.user.email || '';
-  if (!Portal.canSeeIMS(email)) { document.getElementById('denied').hidden = false; return; }
+  if (!Portal.canSeeIMS(sess)) { document.getElementById('denied').hidden = false; return; }
   document.getElementById('app').hidden = false;
-  document.getElementById('whoami').textContent = email;
+  document.getElementById('whoami').textContent = 'Admin · ' + email;
   document.getElementById('btnLogout').onclick = async () => { await Portal.signOut(); location.replace('../'); };
   document.getElementById('imsBody').addEventListener('mousemove', imsZoomMove);
   document.getElementById('imsBody').addEventListener('mouseleave', () => { document.getElementById('imsZoom').style.display = 'none'; });
