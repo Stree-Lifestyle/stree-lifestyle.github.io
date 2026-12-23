@@ -132,6 +132,10 @@ tbody tr:hover{background:#FAFBFC}
 .ims-chips button.on{border-color:currentColor}
 .ims-chips button b{margin-left:6px}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.ims-des{display:flex;align-items:center;gap:10px}
+img.ims-ph{width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--paper);cursor:zoom-in;flex:none}
+.ims-noph{width:46px;height:46px;border-radius:8px;border:1px dashed var(--line);flex:none;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.55rem;line-height:1.15;color:var(--muted)}
+#imsZoom{position:fixed;display:none;z-index:200;max-height:430px;max-width:360px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.33);pointer-events:none;padding:4px}
 </style>
 </head>
 <body>
@@ -360,6 +364,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 </div>
 
 <div class="toast" id="toast"></div>
+<img id="imsZoom" alt="">
 
 <script>
 /* ================= CONFIG ================= */
@@ -468,11 +473,29 @@ const IMS_MOVES = [['Fast Moving','lv-normal'],['Slow Moving','lv-avg'],['Dead S
 const IMS_CLS = Object.fromEntries(IMS_LEVELS.concat(IMS_MOVES));
 let ims = [], imsLevel = '', imsMove = '';
 function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+/* Photo URL column (L) of the sheet. Only https links are used; a Google Drive file link is turned into its image link. */
+function imsPhoto(v){
+  const u=String(v||'').trim();
+  if(!/^https:\/\//i.test(u)) return '';
+  const m=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=view&)?id=)([\w-]+)/);
+  return m ? 'https://drive.google.com/thumbnail?id='+m[1]+'&sz=w1000' : u;
+}
+function imsZoomMove(e){
+  const z=document.getElementById('imsZoom'), t=e.target;
+  if(!(t && t.classList && t.classList.contains('ims-ph'))){ z.style.display='none'; return; }
+  if(z.getAttribute('src')!==t.src) z.src=t.src;
+  z.style.display='block';
+  const w=z.offsetWidth||320, h=z.offsetHeight||430;
+  let x=e.clientX+18, y=e.clientY-h/2;
+  if(x+w>window.innerWidth-8) x=e.clientX-w-18;
+  y=Math.max(8,Math.min(y,window.innerHeight-h-8));
+  z.style.left=x+'px'; z.style.top=y+'px';
+}
 function setImsBadge(cls,txt){ const b=document.getElementById('imsBadge'); b.className='src-badge '+cls; b.textContent=txt; }
 async function loadIMS(manual){
   setImsBadge('loading','Loading IMS sheet…');
   try{
-    const url='https://docs.google.com/spreadsheets/d/'+IMS_SHEET_ID+'/gviz/tq?tqx=out:json&sheet='+encodeURIComponent(IMS_TAB)+'&range=A2:K&headers=1&t='+Date.now();
+    const url='https://docs.google.com/spreadsheets/d/'+IMS_SHEET_ID+'/gviz/tq?tqx=out:json&sheet='+encodeURIComponent(IMS_TAB)+'&range=A2:L&headers=1&t='+Date.now();
     const res=await fetch(url);
     if(!res.ok) throw new Error('HTTP '+res.status);
     const text=await res.text();
@@ -483,7 +506,7 @@ async function loadIMS(manual){
     const pct=c=>{const v=n(c); return v==null?null:Math.round(v*100);};
     const rows=(json.table.rows||[]).map(r=>r.c||[]).filter(c=>val(c[0])!=='').map(c=>({
       design:String(fmtd(c[0])), category:String(val(c[1])), produced:n(c[2]), sold:n(c[3]), stock:n(c[4]),
-      lastSale:String(fmtd(c[5])), stockPct:pct(c[6]), level:String(val(c[7])), sellThru:pct(c[8]), days:n(c[9]), move:String(val(c[10]))
+      lastSale:String(fmtd(c[5])), stockPct:pct(c[6]), level:String(val(c[7])), sellThru:pct(c[8]), days:n(c[9]), move:String(val(c[10])), photo:imsPhoto(val(c[11]))
     }));
     if(!rows.length) throw new Error('No data rows');
     ims=rows;
@@ -523,7 +546,7 @@ function renderIMS(){
   document.getElementById('imsCount').textContent=rows.length.toLocaleString('en-IN')+' designs · '+rows.reduce((a,b)=>a+(b.stock||0),0).toLocaleString('en-IN')+' pcs';
   const chip=v=>'<span class="chip '+(IMS_CLS[v]||'lv-none')+'">'+esc(v)+'</span>';
   document.getElementById('imsBody').innerHTML=rows.slice(0,900).map(r=>
-    '<tr><td><strong>'+esc(r.design)+'</strong></td><td style="color:var(--muted)">'+esc(r.category)+'</td><td class="num">'+num(r.produced)+'</td><td class="num">'+num(r.sold)+'</td><td class="num"><strong>'+num(r.stock)+'</strong></td>'+
+    '<tr><td><div class="ims-des">'+(r.photo?'<img class="ims-ph" loading="lazy" alt="" src="'+esc(r.photo)+'" onerror="this.outerHTML=\'<span class=ims-noph>Photo not found</span>\'">':'<span class="ims-noph">Photo not found</span>')+'<strong>'+esc(r.design)+'</strong></div></td><td style="color:var(--muted)">'+esc(r.category)+'</td><td class="num">'+num(r.produced)+'</td><td class="num">'+num(r.sold)+'</td><td class="num"><strong>'+num(r.stock)+'</strong></td>'+
     '<td>'+esc(r.lastSale)+'</td><td class="num">'+(r.stockPct==null?'':r.stockPct+'%')+'</td><td>'+chip(r.level)+'</td><td class="num">'+(r.sellThru==null?'':r.sellThru+'%')+'</td><td class="num">'+num(r.days)+'</td><td>'+chip(r.move)+'</td></tr>'
   ).join('')||'<tr><td colspan="11" style="color:var(--muted)">'+(ims.length?'No matching designs.':'IMS data abhi load nahi hua. Sheet sharing check karo, phir Refresh dabao.')+'</td></tr>';
 }
@@ -718,6 +741,8 @@ function toast(msg){
 /* boot: start loading sheet immediately so it's ready by login */
 loadSheet(false);
 loadIMS(false);
+document.getElementById('imsBody').addEventListener('mousemove', imsZoomMove);
+document.getElementById('imsBody').addEventListener('mouseleave', ()=>{document.getElementById('imsZoom').style.display='none';});
 </script>
 </body>
 </html>
