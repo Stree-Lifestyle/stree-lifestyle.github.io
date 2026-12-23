@@ -354,6 +354,15 @@ function filterInfo(rows) {
    ===================================================================== */
 let entryRows = [];
 const blankRow = () => ({ design_no: "", colors: [], size: "", sets: "", qty: 1, rate: "", note: "", photos: [] });
+/* The Production series started at 5900: from there on only Production issues numbers.
+   A Style No. typed by hand must therefore be an OLD one (running number below 5900). */
+const SERIES_START = 5900;
+const runningNo = dn => { const m = /(\d+)\D*$/.exec(norm(dn)); return m ? +m[1] : null; };
+const seriesBlock = dn => {
+  const n = runningNo(dn);
+  return isManualNo(dn) && n != null && n >= SERIES_START
+    ? `${norm(dn)} cannot be typed by hand: numbers from ${SERIES_START} are issued only by Production. If Production has just made it, wait a few minutes, reload and pick it from the list.` : "";
+};
 const REG_LABEL = "Registered in MTO · Production check pending";
 const isManualNo = dn => !!norm(dn) && !S.designMap.has(norm(dn));
 
@@ -472,13 +481,13 @@ function designPicker({ single = false, exclude = new Set(), onDone }) {
       <b>Style No. not in the list?</b>
       <div class="row" style="margin-top:6px"><input id="bkManual" placeholder="Type the Style No. exactly as on the Program Sheet" autocomplete="off" style="flex:1">
         <button type="button" class="btn sm" id="bkManualBtn">Use this number</button></div>
-      <div class="disclaimer">⚠ ${DISCLAIMER}<br>A typed number is marked <b>RED (Manual)</b> everywhere until Production has it in its list. Check it before saving: after saving, only Production can change a Style No.</div>
+      <div class="disclaimer">⚠ ${DISCLAIMER}<br>A typed number is marked <b>RED (Manual)</b> everywhere until Production has it in its list. Only old numbers (below ${SERIES_START}) can be typed. Check it before saving: after saving, only Production can change a Style No.</div>
     </div>` : `<div class="manualbox">
       <b>Style numbers not in the list? Type one and press Enter, then the next.</b>
       <div class="row" style="margin-top:6px"><input id="bkManual" placeholder="Type a Style No. and press Enter" autocomplete="off" style="flex:1">
         <button type="button" class="btn sm" id="bkManualBtn">+ Add to list</button></div>
       <div class="chips" id="bkManualList" style="margin-top:8px"></div>
-      <div class="disclaimer">⚠ ${DISCLAIMER}<br>Typed numbers are marked <b>RED (Manual)</b> everywhere until Production has them in its list. Check them before saving: after saving, only Production can change a Style No.</div>
+      <div class="disclaimer">⚠ ${DISCLAIMER}<br>Typed numbers are marked <b>RED (Manual)</b> everywhere until Production has them in its list. Only old numbers (below ${SERIES_START}) can be typed. Check them before saving: after saving, only Production can change a Style No.</div>
     </div>`}`,
     single ? [] : [["Add", "pri", () => {
       if ($("#bkManual").value.trim()) addManual();          // a number typed but Enter not pressed yet
@@ -513,6 +522,7 @@ function designPicker({ single = false, exclude = new Set(), onDone }) {
       const v = norm($("#bkManual").value);
       if (!v) { toast("Type the Style No. first"); return; }
       if (exclude.has(v)) { toast("This Style No. is already on another line"); return; }
+      if (seriesBlock(v)) { toast("❌ " + seriesBlock(v), 7000); return; }
       closeDialog(); onDone([S.designMap.get(v) || { design_no: v, design_name: "", price: null }], 1);
     };
     $("#bkManualBtn").onclick = useManual;
@@ -522,6 +532,7 @@ function designPicker({ single = false, exclude = new Set(), onDone }) {
     const v = norm($("#bkManual").value);
     if (!v) return;
     if (exclude.has(v) || man.includes(v)) { toast("This Style No. is already added"); return; }
+    if (seriesBlock(v)) { toast("❌ " + seriesBlock(v), 7000); return; }
     if (S.designMap.has(v) || S.regSet.has(v)) { sel.add(v); toast(v + " is in the list, so it was ticked there"); }   // not manual after all
     else man.push(v);
     $("#bkManual").value = ""; drawManual(); draw(); $("#bkManual").focus();
@@ -609,6 +620,8 @@ async function saveEntry(e) {
     const photo_urls = [];
     for (const file of files) { tick(); if (!DEMO) photo_urls.push(await uploadPhoto(file, client, od)); }
     const payloadItems = [];
+    const blocked = items.map(r => seriesBlock(r.design_no)).find(Boolean);
+    if (blocked) throw new Error(blocked);
     for (const r of items) {
       const photos = [];
       for (const p of r.photos) {
