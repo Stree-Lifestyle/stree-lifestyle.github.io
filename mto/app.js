@@ -90,6 +90,7 @@ function makeSupabaseApi() {
     async deleteItem(id) { return ck(await sb.rpc("mto_delete_item", { p_item_id: id })); },
     async deleteOrder(id) { return ck(await sb.rpc("mto_delete_order", { p_order_id: id })); },
     async deleteLog() { return ck(await sb.from("mto_delete_log").select("*").order("deleted_at", { ascending: false }).limit(1000)); },
+    async register() { return ck(await sb.from("mto_style_register").select("style_no,registered_by,registered_at").order("style_no")); },
     async updateOrder(id, p) { return ck(await sb.rpc("mto_update_order", { p_order_id: id, p })); },
     async addPhotos(itemId, list, startPos = 0) { ck(await sb.from("mto_item_photos").insert(list.map((ph, k) => ({ item_id: itemId, pos: startPos + k, drive_url: ph.url || null, thumb: ph.thumb })))); },
     async removePhoto(id) { ck(await sb.from("mto_item_photos").delete().eq("id", id)); },
@@ -209,6 +210,7 @@ function makeDemoApi() {
       save(db); return its.length;
     },
     async deleteLog() { return db.dellog; },
+    async register() { return [...new Set(db.items.filter(i => i.is_manual).map(i => i.design_no))].sort().map(style_no => ({ style_no, registered_by: "demo@local" })); },
   };
 }
 
@@ -217,20 +219,26 @@ const api = DEMO ? makeDemoApi() : makeSupabaseApi();
 /* =====================================================================
    STATE
    ===================================================================== */
-const S = { designs: [], designMap: new Map(), clients: [], colors: [], sizes: [], orders: [], dellog: [], editlog: [], loadedFrom: null, rows: [], view: "entry" };
+const S = { designs: [], designMap: new Map(), registered: [], regSet: new Set(), clients: [], colors: [], sizes: [], orders: [], dellog: [], editlog: [], loadedFrom: null, rows: [], view: "entry" };
 
 async function loadMasters() {
-  const [d, c, col, sz] = await Promise.all([api.designs(), api.clients(), api.colors(), api.sizes().catch(() => [])]);
+  const [d, c, col, sz, reg] = await Promise.all([api.designs(), api.clients(), api.colors(), api.sizes().catch(() => []), api.register().catch(() => [])]);
   S.colors = col; S.sizes = sz;
   S.designs = d; S.designMap = new Map(d.map(x => [norm(x.design_no), x]));
   S.clients = c;
-  $("#dlDesigns").innerHTML = d.map(x => `<option value="${esc(x.design_no)}">${esc([x.design_name, x.stage, x.price ? "₹" + inr(x.price) : ""].filter(Boolean).join(" · "))}</option>`).join("");
+  /* Style Nos. typed by hand earlier: listed again so nobody retypes them, but still Manual
+     until Production has the number in its own list. */
+  S.registered = reg.map(r => norm(r.style_no)).filter(k => k && !S.designMap.has(k))
+    .map(k => ({ design_no: k, design_name: "", stage: REG_LABEL, price: null, registered: true }));
+  S.regSet = new Set(S.registered.map(x => x.design_no));
+  $("#dlDesigns").innerHTML = [...d, ...S.registered].map(x => `<option value="${esc(x.design_no)}">${esc([x.design_name, x.stage, x.price ? "₹" + inr(x.price) : ""].filter(Boolean).join(" · "))}</option>`).join("");
   $("#dlColors").innerHTML = col.map(x => `<option value="${esc(x)}">`).join("");
   $("#dlClients").innerHTML = c.map(x => `<option value="${esc(x.name)}">${esc(x.city || "")}</option>`).join("");
 }
 
 async function loadOrders(from) {
   S.orders = await api.orders(from);
+  S.orders.forEach(o => (o.items || []).forEach(i => { if (i.is_manual && !i.verified && S.designMap.has(norm(i.design_no))) i.verified = true; }));
   S.loadedFrom = from;
   S.dellog = await api.deleteLog().catch(() => []);
 }
@@ -346,13 +354,15 @@ function filterInfo(rows) {
    ===================================================================== */
 let entryRows = [];
 const blankRow = () => ({ design_no: "", colors: [], size: "", sets: "", qty: 1, rate: "", note: "", photos: [] });
+const REG_LABEL = "Registered in MTO · Production check pending";
 const isManualNo = dn => !!norm(dn) && !S.designMap.has(norm(dn));
 
 function rowState(r) {
   const dn = norm(r.design_no);
   if (!dn) return "";
   return S.designMap.has(dn) ? `<span class="badge ok" title="Found in Design / Production FMS">● ${esc(S.designMap.get(dn).stage || "OK")}</span>`
-                              : `<span class="badge bad" title="Typed by hand. Stays red until verified.">● Manual · not verified</span>`;
+       : S.regSet.has(dn) ? `<span class="badge bad" title="Typed by hand earlier and registered. Red until Production has it.">● Manual · registered</span>`
+                              : `<span class="badge bad" title="Typed by hand. Stays red until Production has this number.">● Manual · not verified</span>`;
 }
 
 function renderEntryRows() {
@@ -462,24 +472,25 @@ function designPicker({ single = false, exclude = new Set(), onDone }) {
       <b>Style No. not in the list?</b>
       <div class="row" style="margin-top:6px"><input id="bkManual" placeholder="Type the Style No. exactly as on the Program Sheet" autocomplete="off" style="flex:1">
         <button type="button" class="btn sm" id="bkManualBtn">Use this number</button></div>
-      <div class="disclaimer">⚠ ${DISCLAIMER}<br>A typed number is marked <b>RED (Manual)</b> everywhere until it is verified.</div>
+      <div class="disclaimer">⚠ ${DISCLAIMER}<br>A typed number is marked <b>RED (Manual)</b> everywhere until Production has it in its list. Check it before saving: after saving, only Production can change a Style No.</div>
     </div>` : `<div class="manualbox">
       <b>Style numbers not in the list? Type one and press Enter, then the next.</b>
       <div class="row" style="margin-top:6px"><input id="bkManual" placeholder="Type a Style No. and press Enter" autocomplete="off" style="flex:1">
         <button type="button" class="btn sm" id="bkManualBtn">+ Add to list</button></div>
       <div class="chips" id="bkManualList" style="margin-top:8px"></div>
-      <div class="disclaimer">⚠ ${DISCLAIMER}<br>Typed numbers are marked <b>RED (Manual)</b> everywhere until they are verified.</div>
+      <div class="disclaimer">⚠ ${DISCLAIMER}<br>Typed numbers are marked <b>RED (Manual)</b> everywhere until Production has them in its list. Check them before saving: after saving, only Production can change a Style No.</div>
     </div>`}`,
     single ? [] : [["Add", "pri", () => {
       if ($("#bkManual").value.trim()) addManual();          // a number typed but Enter not pressed yet
       if (!sel.size && !man.length) { toast("No design selected"); return; }
       const qty = Math.max(1, +$("#bkQty").value || 1);
-      closeDialog(); onDone([...S.designs.filter(d => sel.has(norm(d.design_no))), ...man.map(v => ({ design_no: v, design_name: "", price: null }))], qty);
+      closeDialog(); onDone([...pool().filter(d => sel.has(norm(d.design_no))), ...man.map(v => ({ design_no: v, design_name: "", price: null }))], qty);
     }]]);
 
+  const pool = () => [...S.designs, ...S.registered];
   const shown = () => {
     const q = $("#bkSearch").value.trim().toLowerCase();
-    return S.designs.filter(d => !q || [d.design_no, d.design_name, d.stage].some(v => String(v || "").toLowerCase().includes(q)));
+    return pool().filter(d => !q || [d.design_no, d.design_name, d.stage].some(v => String(v || "").toLowerCase().includes(q)));
   };
   const draw = () => {
     const list = shown();
@@ -487,14 +498,14 @@ function designPicker({ single = false, exclude = new Set(), onDone }) {
       const k = norm(d.design_no), used = exclude.has(k);
       return `<label class="${used ? "used" : ""}"><input type="${single ? "radio" : "checkbox"}" name="bkOne" value="${esc(k)}" ${sel.has(k) ? "checked" : ""} ${used ? "disabled" : ""}>
         <b>${esc(d.design_no)}</b><span class="muted small">${esc([d.design_name, d.stage, d.price ? "₹" + inr(d.price) : ""].filter(Boolean).join(" · "))}</span>
-        ${used ? '<span class="badge mut">Already added</span>' : ""}</label>`;
+        ${d.registered ? '<span class="badge bad">● Manual</span>' : ""}${used ? '<span class="badge mut">Already added</span>' : ""}</label>`;
     }).join("") : `<div class="muted" style="padding:14px">No design found${S.designs.length ? "" : " (the Design FMS list is empty)"}</div>`;
     if (!single) $("#bkCount").textContent = `${sel.size} selected${man.length ? ` + ${man.length} manual` : ""} · ${list.length} shown`;
   };
   $("#bkSearch").oninput = draw;
   $("#bkPick").onchange = e => {
     const v = e.target.value; if (!v) return;
-    if (single) { closeDialog(); onDone([S.designMap.get(v)], 1); return; }
+    if (single) { closeDialog(); onDone([S.designMap.get(v) || { design_no: v, design_name: "", price: null }], 1); return; }
     e.target.checked ? sel.add(v) : sel.delete(v); draw();
   };
   if (single) {
@@ -511,7 +522,7 @@ function designPicker({ single = false, exclude = new Set(), onDone }) {
     const v = norm($("#bkManual").value);
     if (!v) return;
     if (exclude.has(v) || man.includes(v)) { toast("This Style No. is already added"); return; }
-    if (S.designMap.has(v)) { sel.add(v); toast(v + " is in the list, so it was ticked there"); }   // not manual after all
+    if (S.designMap.has(v) || S.regSet.has(v)) { sel.add(v); toast(v + " is in the list, so it was ticked there"); }   // not manual after all
     else man.push(v);
     $("#bkManual").value = ""; drawManual(); draw(); $("#bkManual").focus();
   }
@@ -760,7 +771,7 @@ function showTimeline(cid) {
 function manualBadge(r) {
   if (!r.is_manual) return "";
   return r.verified ? `<span class="badge ok" title="Manual — verified">● Verified</span>`
-    : `<span class="badge bad" title="Manual, not verified yet">● Manual</span> <button class="btn sm" data-verify="${r.id}" title="Correct: mark verified">✔</button>`;
+    : `<span class="badge bad" title="Typed by hand. Turns green when Production has this number in its list.">● Manual</span>`;
 }
 
 function deadlineCell(r) {
@@ -887,7 +898,7 @@ function editItemDialog(id) {
   openDialog(`Edit line: ${norm(it.design_no)}`, `
     <p class="muted" style="margin:0 0 10px">${esc(o.client?.name || "")} · ordered ${fmtD(o.order_date)}. Every change is saved in the Edit History with your login and the time.</p>
     <div class="grid">
-      <label class="f">Style No.<input id="edDesign" list="dlDesigns" value="${esc(st.design_no)}" autocomplete="off"><span id="edDesignSt" class="small"></span></label>
+      <label class="f">Style No. 🔒<input id="edDesign" value="${esc(st.design_no)}" readonly disabled><span id="edDesignSt" class="small"></span></label>
       <label class="f">Size<select id="edSize"><option value="">Select…</option>${sizes.map(z => `<option ${z === st.size ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></label>
       <label class="f">Sets<input id="edSets" type="number" min="1" step="1" value="${esc(st.sets)}"></label>
       <label class="f">Qty (pcs)<input id="edQty" type="number" min="1" value="${esc(st.qty)}"></label>
@@ -899,14 +910,13 @@ function editItemDialog(id) {
     <label class="f" style="margin-top:12px">Note<input id="edNote" value="${esc(st.note)}"></label>
     <div class="f" style="margin-top:12px">Photos
       <div class="phrow" id="edPhotos"></div></div>
-    <div class="disclaimer">⚠ ${DISCLAIMER}<br>If the Style No. is changed to one that is not in the list, the line becomes <b>RED (Manual)</b> until it is verified.</div>`,
+    <div class="disclaimer">⚠ ${DISCLAIMER}<br>A saved Style No. cannot be changed here. If it is wrong, only the Production department can correct it (or delete this line and add it again with the right number).</div>`,
     [["Cancel", "", closeDialog], ["Save changes", "pri", async btn => {
-      const dn = norm($("#edDesign").value), qty = +$("#edQty").value, sets = $("#edSets").value, rate = $("#edRate").value;
+      const dn = norm(it.design_no), qty = +$("#edQty").value, sets = $("#edSets").value, rate = $("#edRate").value;
       if (!dn) { toast("Style No. cannot be empty"); return; }
       if (!(qty > 0)) { toast("Qty must be 1 or more"); return; }
       if (sets !== "" && !(Number.isInteger(+sets) && +sets > 0)) { toast("Sets must be a whole number or empty"); return; }
       const patch = {};
-      if (dn !== norm(it.design_no)) Object.assign(patch, { design_no: dn, is_manual: isManualNo(dn), verified: !isManualNo(dn) });
       if (st.colors.join("|") !== (it.colors || []).join("|")) patch.colors = st.colors;
       if (($("#edSize").value || null) !== (it.size || null)) patch.size = $("#edSize").value || null;
       if ((sets === "" ? null : +sets) !== (it.sets ?? null)) patch.sets = sets === "" ? null : +sets;
@@ -943,8 +953,7 @@ function editItemDialog(id) {
     hydrateThumbs($("#edPhotos"));
     $("#edPhotoAdd").onchange = e => { [...e.target.files].filter(f => f.type.startsWith("image/")).forEach(file => st.added.push({ file, url: URL.createObjectURL(file) })); drawPhotos(); };
   };
-  const drawDesignSt = () => { const dn = norm($("#edDesign").value); $("#edDesignSt").innerHTML = !dn ? "" : isManualNo(dn) ? `<span class="badge bad">● Manual · not verified</span>` : `<span class="badge ok">● In the FMS list</span>`; };
-  $("#edDesign").oninput = drawDesignSt;
+  const drawDesignSt = () => { $("#edDesignSt").innerHTML = it.is_manual && !it.verified ? `<span class="badge bad">● Manual · not verified</span>` : `<span class="badge ok">● In the FMS list</span>`; };
   $("#edColorBtn").onclick = addColor;
   $("#edColorAdd").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addColor(); } };
   $("#edColorAdd").onchange = addColor;
@@ -1019,7 +1028,6 @@ function wireOrders() {
   });
   document.addEventListener("click", e => {
     const q = sel => e.target.closest(sel);
-    const v = q("[data-verify]"); if (v) return patchItem(+v.dataset.verify, { verified: true });
     const dd = q("[data-deadline]"); if (dd) return deadlineDialog(+dd.dataset.deadline);
     const ei = q("[data-edititem]"); if (ei) return editItemDialog(+ei.dataset.edititem);
     const hi = q("[data-histitem]"); if (hi) return showItemHistory(+hi.dataset.histitem);
