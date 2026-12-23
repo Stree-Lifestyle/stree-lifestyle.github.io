@@ -49,7 +49,13 @@
   function isAdmin(sess) {
     return !!(sess && sess.user && sess.user.app_metadata && sess.user.app_metadata.role === "admin");
   }
+  function isErpUser(sess) { return !!(sess && sess.user && sess.user.app_metadata && sess.user.app_metadata.erp_code); }
+  // True only when this login is on the MTO allow-list (the same check the MTO tables use).
+  async function mtoAllowed() {
+    if (!sb) return false;
+    try { const { data, error } = await sb.rpc("mto_is_allowed"); return !error && data === true; } catch (e) { return false; }
+  }
   function canSeeIMS(sess) { return isAdmin(sess); }
 
-  window.Portal = { ready, session, signIn, signInWithCode, label, signOut, isAdmin, canSeeIMS, company: C.COMPANY_NAME || "Stree Lifestyle" };
+  window.Portal = { ready, session, signIn, signInWithCode, label, isErpUser, mtoAllowed, signOut, isAdmin, canSeeIMS, company: C.COMPANY_NAME || "Stree Lifestyle" };
 })();

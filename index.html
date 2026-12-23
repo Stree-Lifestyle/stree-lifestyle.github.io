@@ -45,27 +45,27 @@ a.tile .go{display:block;margin-top:16px;font-weight:600;color:var(--brand)}
   </header>
   <main>
     <h1 class="ptitle">Dashboard</h1>
-    <p class="psub">Choose a system. You stay signed in across all of them.</p>
+    <p class="psub">You see only the systems your login is allowed to use.</p>
     <div class="tiles">
-      <a class="tile" href="https://script.google.com/a/macros/rizabella.in/s/AKfycbwbgrwMW6j1ZQ-s5OX5nd64_Nv4NCsI4XscJtfwODyCfs97GsnKw2SYLOazkWLHpYL2/exec" target="_blank" rel="noopener">
+      <a class="tile" id="tileERP" hidden href="https://script.google.com/a/macros/rizabella.in/s/AKfycbwbgrwMW6j1ZQ-s5OX5nd64_Nv4NCsI4XscJtfwODyCfs97GsnKw2SYLOazkWLHpYL2/exec" target="_blank" rel="noopener">
         <span class="tag">ERP</span>
-        <h2>Stree Lifestyle ERP</h2>
-        <p>Tasks, FMS and employee work. Opens in a new tab with your ERP code.</p>
-        <span class="go">Open ERP →</span>
+        <h2 id="erpTitle">Stree Lifestyle ERP</h2>
+        <p id="erpText">Tasks, FMS and employee work. Opens in a new tab with your ERP code.</p>
+        <span class="go" id="erpGo">Open ERP →</span>
       </a>
-      <a class="tile" href="mto/">
+      <a class="tile" href="mto/" id="tileMTO" hidden>
         <span class="tag">Orders</span>
         <h2>MTO FMS</h2>
         <p>Made-to-order entries, deadlines, dispatch and reports.</p>
         <span class="go">Open MTO FMS →</span>
       </a>
-      <a class="tile" href="ims/" id="tileIMS">
+      <a class="tile" href="ims/" id="tileIMS" hidden>
         <span class="tag">Warehouse</span>
         <h2>Warehouse IMS</h2>
         <p>Design-wise stock, sales, and fast, slow and dead movement.</p>
         <span class="go">Open Warehouse IMS →</span>
       </a>
-      <a class="tile" href="tools.html">
+      <a class="tile" href="tools.html" id="tileTools" hidden>
         <span class="tag">Tools</span>
         <h2>Studio &amp; Tools</h2>
         <p>Barcode studio, fabric codes, chat cleaner and link library.</p>
@@ -84,7 +84,16 @@ function showApp(sess){
   $('login').hidden = true; $('app').hidden = false;
   const email = Portal.label(sess);
   $('whoami').textContent = (Portal.isAdmin(sess) ? 'Admin' : 'Employee') + ' · ' + email;
-  $('tileIMS').hidden = !Portal.canSeeIMS(sess);
+  // Who sees what (same rule as the ERP): the administrator sees every system; an employee sees
+  // only their own ERP portal; MTO FMS and Tools only for logins on the MTO allow-list.
+  const admin = Portal.isAdmin(sess), erpUser = Portal.isErpUser(sess);
+  ['tileERP','tileMTO','tileIMS','tileTools'].forEach(id => { $(id).hidden = true; });
+  $('tileIMS').hidden = !admin;
+  $('tileERP').hidden = !(admin || erpUser);
+  $('erpTitle').textContent = admin ? 'Stree Lifestyle ERP' : 'My Employee Portal';
+  $('erpText').textContent = admin ? 'Tasks, FMS and employee work. Opens in a new tab with your ERP code.' : 'Your own tasks and the FMS you are allowed to use. Opens in a new tab with your ERP code.';
+  $('erpGo').textContent = admin ? 'Open ERP →' : 'Open my portal →';
+  Portal.mtoAllowed().then(ok => { $('tileMTO').hidden = !(admin || ok); $('tileTools').hidden = !(admin || ok); });
 }
 function showLogin(msg){
   $('app').hidden = true; $('login').hidden = false;
