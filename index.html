@@ -27,9 +27,9 @@ a.tile .go{display:block;margin-top:16px;font-weight:600;color:var(--brand)}
 
 <div id="login" class="card" hidden>
   <h2>Stree Lifestyle's Systems</h2>
-  <p>One login for every system.</p>
+  <p>One login for every system. Use your ERP employee code and password.</p>
   <form id="loginForm">
-    <label>Email<input id="lEmail" type="email" autocomplete="username" required></label>
+    <label>Employee code<input id="lEmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
     <label>Password<input id="lPass" type="password" autocomplete="current-password" required></label>
     <p id="loginErr" role="alert" hidden></p>
     <button class="btn pri" type="submit" id="lBtn">Login</button>
@@ -82,7 +82,7 @@ a.tile .go{display:block;margin-top:16px;font-weight:600;color:var(--brand)}
 const $ = id => document.getElementById(id);
 function showApp(sess){
   $('login').hidden = true; $('app').hidden = false;
-  const email = sess.user && sess.user.email || '';
+  const email = Portal.label(sess);
   $('whoami').textContent = (Portal.isAdmin(sess) ? 'Admin' : 'Employee') + ' · ' + email;
   $('tileIMS').hidden = !Portal.canSeeIMS(sess);
 }
@@ -94,10 +94,11 @@ $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   $('lBtn').disabled = true; $('lBtn').textContent = 'Signing in…';
   try {
-    await Portal.signIn($('lEmail').value.trim(), $('lPass').value);
+    const id = $('lEmail').value.trim();
+    if (id.includes('@')) await Portal.signIn(id, $('lPass').value); else await Portal.signInWithCode(id, $('lPass').value);
     showApp(await Portal.session());
   } catch (err) {
-    showLogin(/invalid login/i.test(err.message || '') ? 'Email or password is not correct.' : 'Could not sign in: ' + (err.message || err));
+    showLogin(/invalid login/i.test(err.message || '') ? 'Email or password is not correct.' : (err.message || 'Could not sign in.'));
     $('lPass').value = '';
   }
   $('lBtn').disabled = false; $('lBtn').textContent = 'Login';

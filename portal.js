@@ -19,6 +19,24 @@
     const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) throw error;
   }
+  // Employee code + ERP password. The ERP itself checks the password (through the login bridge);
+  // the bridge answers with a one-time token that becomes a normal session here.
+  const ERP_BRIDGE_URL = "https://script.google.com/macros/s/AKfycbxSx-qbRWTgblnFlFvqiL2I9uu5sspJkQfI4XxXk7lJ082vJIPnY_xyumAfP_uYoxj7gA/exec";
+  async function signInWithCode(code, password) {
+    if (!sb || !ERP_BRIDGE_URL) throw new Error("Employee-code login is not set up yet.");
+    const res = await fetch(ERP_BRIDGE_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ code, password }) });
+    const out = await res.json();
+    if (!out.ok) {
+      if (out.locked) throw new Error("Too many wrong attempts. Wait 15 minutes and try again.");
+      throw new Error(out.error || "Employee code or password is not correct.");
+    }
+    const { error } = await sb.auth.verifyOtp({ token_hash: out.token_hash, type: "magiclink" });
+    if (error) throw error;
+  }
+  function label(sess) {
+    const u = (sess && sess.user) || {}, m = u.app_metadata || {};
+    return m.erp_code ? (m.erp_name || m.erp_code) + " (" + m.erp_code + ")" : (u.email || "");
+  }
   async function signOut() { if (sb) await sb.auth.signOut(); }
 
   /* Roles. A login is an admin only when its Supabase user carries
@@ -30,5 +48,5 @@
   }
   function canSeeIMS(sess) { return isAdmin(sess); }
 
-  window.Portal = { ready, session, signIn, signOut, isAdmin, canSeeIMS, company: C.COMPANY_NAME || "Stree Lifestyle" };
+  window.Portal = { ready, session, signIn, signInWithCode, label, signOut, isAdmin, canSeeIMS, company: C.COMPANY_NAME || "Stree Lifestyle" };
 })();
