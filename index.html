@@ -120,6 +120,18 @@ tbody tr:hover{background:#FAFBFC}
   .main{padding:18px 14px}
   .bar-row{grid-template-columns:95px 1fr 55px}
 }
+/* ---------- WAREHOUSE IMS ---------- */
+.chip.lv-excess{background:#E9E4F5;color:#4B3A85}
+.chip.lv-normal{background:#DDF1E4;color:#1E6B41}
+.chip.lv-avg{background:#FFF4C7;color:#7A5C00}
+.chip.lv-low{background:#FBE0DE;color:#A32A24}
+.chip.lv-neg{background:#F8DDF0;color:#8E1F70}
+.chip.lv-none{background:#EDEDF0;color:#4C4C55}
+.ims-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ims-chips button{border:1.5px solid transparent;font-size:.8rem;padding:6px 12px}
+.ims-chips button.on{border-color:currentColor}
+.ims-chips button b{margin-left:6px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -155,6 +167,7 @@ tbody tr:hover{background:#FAFBFC}
     <button class="nav-item active" data-page="dashboard" onclick="go('dashboard',this)"><span class="ico">▦</span> Dashboard</button>
     <button class="nav-item" data-page="inventory" onclick="go('inventory',this)"><span class="ico">▤</span> Inventory</button>
     <button class="nav-item" data-page="analytics" onclick="go('analytics',this)"><span class="ico">◫</span> Analytics</button>
+    <button class="nav-item" data-page="warehouse" onclick="go('warehouse',this)"><span class="ico">▣</span> Warehouse IMS</button>
     <button class="nav-item" data-page="inout" onclick="go('inout',this)"><span class="ico">⇅</span> Stock IN / OUT</button>
     <button class="nav-item" data-page="orders" onclick="go('orders',this)"><span class="ico">✎</span> Orders</button>
     <button class="nav-item" data-page="samples" onclick="go('samples',this)"><span class="ico">◧</span> Sample Register</button>
@@ -255,6 +268,33 @@ tbody tr:hover{background:#FAFBFC}
         <div class="scrolly">
         <table><thead><tr><th>Design</th><th>Colours</th><th>SKUs</th><th>Racks Used</th><th>Total Pcs</th></tr></thead>
         <tbody id="designDetailBody"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- WAREHOUSE IMS -->
+    <section id="page-warehouse" style="display:none">
+      <div class="page-title">Warehouse IMS <span class="src-badge loading" id="imsBadge">Loading IMS sheet…</span></div>
+      <div class="page-sub">Design-wise stock vs production and sales, from Vastra ERP data &nbsp;<button class="btn-ghost" onclick="loadIMS(true)">↻ Refresh from Sheet</button></div>
+      <div class="stat-grid">
+        <div class="stat"><div class="k">Designs</div><div class="v" id="imsDesigns">–</div></div>
+        <div class="stat"><div class="k">Stock Pieces</div><div class="v" id="imsPcs">–</div></div>
+        <div class="stat"><div class="k">Fast Moving</div><div class="v" id="imsFast" style="color:var(--teal)">–</div></div>
+        <div class="stat"><div class="k">Slow Moving</div><div class="v" id="imsSlow" style="color:var(--gold)">–</div></div>
+        <div class="stat warn"><div class="k">Dead Stock</div><div class="v" id="imsDead">–</div></div>
+      </div>
+      <div class="two-col">
+        <div class="card"><h3>Stock Level</h3><div class="ims-chips" id="imsLevelChips"></div></div>
+        <div class="card"><h3>Movement</h3><div class="ims-chips" id="imsMoveChips"></div></div>
+      </div>
+      <div class="toolbar">
+        <input id="imsSearch" placeholder="Search design / category…" oninput="renderIMS()" style="flex:1;min-width:200px">
+      </div>
+      <div class="card">
+        <div style="font-size:.78rem;color:var(--muted);margin-bottom:10px" id="imsCount"></div>
+        <div class="scrolly" style="max-height:65vh">
+        <table><thead><tr><th>Design</th><th>Category</th><th class="num">Produced</th><th class="num">Sold</th><th class="num">Stock</th><th>Last Sale</th><th class="num">Stock %</th><th>Stock Level</th><th class="num">Sell-through</th><th class="num">Days Since Sale</th><th>Movement</th></tr></thead>
+        <tbody id="imsBody"></tbody></table>
         </div>
       </div>
     </section>
@@ -419,6 +459,75 @@ function setBadge(cls,txt){
   b.className='src-badge '+cls; b.textContent=txt;
 }
 
+/* ================= WAREHOUSE IMS ================= */
+/* Reads the IMS sheet (tab "Warehouse") that is filled from Vastra ERP. The sheet must be shared "Anyone with link -> Viewer". */
+const IMS_SHEET_ID = '13UqezoOSjrhsTWVsASlOGJz-Fs_PWVqzkhgtgU6jNMA';
+const IMS_TAB = 'Warehouse';
+const IMS_LEVELS = [['Excess stock','lv-excess'],['Normal Stock','lv-normal'],['Avg Stock','lv-avg'],['Below 33%','lv-low'],['Negative Stock','lv-neg']];
+const IMS_MOVES = [['Fast Moving','lv-normal'],['Slow Moving','lv-avg'],['Dead Stock','lv-low'],['No Sale Yet','lv-none']];
+const IMS_CLS = Object.fromEntries(IMS_LEVELS.concat(IMS_MOVES));
+let ims = [], imsLevel = '', imsMove = '';
+function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function setImsBadge(cls,txt){ const b=document.getElementById('imsBadge'); b.className='src-badge '+cls; b.textContent=txt; }
+async function loadIMS(manual){
+  setImsBadge('loading','Loading IMS sheet…');
+  try{
+    const url='https://docs.google.com/spreadsheets/d/'+IMS_SHEET_ID+'/gviz/tq?tqx=out:json&sheet='+encodeURIComponent(IMS_TAB)+'&range=A2:K&headers=1&t='+Date.now();
+    const res=await fetch(url);
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const text=await res.text();
+    const json=JSON.parse(text.substring(text.indexOf('{'), text.lastIndexOf('}')+1));
+    const val=c=>c==null||c.v==null?'':c.v;
+    const fmtd=c=>c==null?'':(c.f!=null?c.f:(c.v==null?'':c.v));
+    const n=c=>{const v=val(c); return v===''||isNaN(Number(v))?null:Number(v);};
+    const pct=c=>{const v=n(c); return v==null?null:Math.round(v*100);};
+    const rows=(json.table.rows||[]).map(r=>r.c||[]).filter(c=>val(c[0])!=='').map(c=>({
+      design:String(fmtd(c[0])), category:String(val(c[1])), produced:n(c[2]), sold:n(c[3]), stock:n(c[4]),
+      lastSale:String(fmtd(c[5])), stockPct:pct(c[6]), level:String(val(c[7])), sellThru:pct(c[8]), days:n(c[9]), move:String(val(c[10]))
+    }));
+    if(!rows.length) throw new Error('No data rows');
+    ims=rows;
+    setImsBadge('live','● Live — IMS Sheet ('+rows.length.toLocaleString('en-IN')+' designs)');
+    if(manual) toast('IMS refreshed — '+rows.length+' designs loaded');
+  }catch(e){
+    console.error('IMS load failed:', e);
+    ims=[];
+    setImsBadge('demo','IMS sheet not reachable');
+    if(manual) toast('IMS sheet load nahi hui — check sharing: "Anyone with link → Viewer"');
+  }
+  if(currentUser) renderIMS();
+}
+function imsChips(el,defs,cur,key){
+  const count={}; ims.forEach(r=>{count[r[key]]=(count[r[key]]||0)+1;});
+  document.getElementById(el).innerHTML=defs.map(d=>
+    '<button class="chip '+d[1]+(cur===d[0]?' on':'')+'" onclick="imsPick(\''+key+'\',\''+d[0]+'\')">'+esc(d[0])+'<b>'+(count[d[0]]||0).toLocaleString('en-IN')+'</b></button>'
+  ).join('');
+}
+function imsPick(key,name){
+  if(key==='level') imsLevel = imsLevel===name?'':name; else imsMove = imsMove===name?'':name;
+  renderIMS();
+}
+function renderIMS(){
+  const num=v=>v==null?'':v.toLocaleString('en-IN');
+  const cnt=m=>ims.filter(r=>r.move===m).length.toLocaleString('en-IN');
+  document.getElementById('imsDesigns').textContent=ims.length?ims.length.toLocaleString('en-IN'):'–';
+  document.getElementById('imsPcs').textContent=ims.length?ims.reduce((a,b)=>a+(b.stock||0),0).toLocaleString('en-IN'):'–';
+  document.getElementById('imsFast').textContent=ims.length?cnt('Fast Moving'):'–';
+  document.getElementById('imsSlow').textContent=ims.length?cnt('Slow Moving'):'–';
+  document.getElementById('imsDead').textContent=ims.length?cnt('Dead Stock'):'–';
+  imsChips('imsLevelChips',IMS_LEVELS,imsLevel,'level');
+  imsChips('imsMoveChips',IMS_MOVES,imsMove,'move');
+  const q=(document.getElementById('imsSearch').value||'').toLowerCase();
+  const rows=ims.filter(r=>(!imsLevel||r.level===imsLevel)&&(!imsMove||r.move===imsMove)&&(!q||(r.design+' '+r.category).toLowerCase().includes(q)))
+                .sort((a,b)=>(b.stock||0)-(a.stock||0));
+  document.getElementById('imsCount').textContent=rows.length.toLocaleString('en-IN')+' designs · '+rows.reduce((a,b)=>a+(b.stock||0),0).toLocaleString('en-IN')+' pcs';
+  const chip=v=>'<span class="chip '+(IMS_CLS[v]||'lv-none')+'">'+esc(v)+'</span>';
+  document.getElementById('imsBody').innerHTML=rows.slice(0,900).map(r=>
+    '<tr><td><strong>'+esc(r.design)+'</strong></td><td style="color:var(--muted)">'+esc(r.category)+'</td><td class="num">'+num(r.produced)+'</td><td class="num">'+num(r.sold)+'</td><td class="num"><strong>'+num(r.stock)+'</strong></td>'+
+    '<td>'+esc(r.lastSale)+'</td><td class="num">'+(r.stockPct==null?'':r.stockPct+'%')+'</td><td>'+chip(r.level)+'</td><td class="num">'+(r.sellThru==null?'':r.sellThru+'%')+'</td><td class="num">'+num(r.days)+'</td><td>'+chip(r.move)+'</td></tr>'
+  ).join('')||'<tr><td colspan="11" style="color:var(--muted)">'+(ims.length?'No matching designs.':'IMS data abhi load nahi hua. Sheet sharing check karo, phir Refresh dabao.')+'</td></tr>';
+}
+
 /* ================= AGGREGATION ================= */
 function skuTotals(){
   const m={};
@@ -476,7 +585,7 @@ function rackChip(rack){
 function lowThresh(){ return Number(document.getElementById('lowThresh').value)||10; }
 
 function renderAll(){
-  renderDashboard(); renderInventory(); renderAnalytics(); renderTx(); renderOrders(); renderSamples(); fillSkuList();
+  renderDashboard(); renderInventory(); renderAnalytics(); renderIMS(); renderTx(); renderOrders(); renderSamples(); fillSkuList();
 }
 function renderDashboard(){
   document.getElementById('dashDate').textContent='Rizabella Warehouse · '+new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
@@ -608,6 +717,7 @@ function toast(msg){
 
 /* boot: start loading sheet immediately so it's ready by login */
 loadSheet(false);
+loadIMS(false);
 </script>
 </body>
 </html>
