@@ -50,8 +50,14 @@ a.tile .go{display:block;margin-top:16px;font-weight:600;color:var(--brand)}
       <a class="tile" id="tileERP" hidden href="https://script.google.com/a/macros/rizabella.in/s/AKfycbwbgrwMW6j1ZQ-s5OX5nd64_Nv4NCsI4XscJtfwODyCfs97GsnKw2SYLOazkWLHpYL2/exec" target="_blank" rel="noopener">
         <span class="tag">ERP</span>
         <h2 id="erpTitle">Stree Lifestyle ERP</h2>
-        <p id="erpText">Tasks, FMS and employee work. Opens in a new tab with your ERP code.</p>
+        <p id="erpText">The full ERP. Administrator only. Opens in a new tab with your ERP code.</p>
         <span class="go" id="erpGo">Open ERP →</span>
+      </a>
+      <a class="tile" id="tileEmp" hidden href="https://script.google.com/a/macros/rizabella.in/s/AKfycbyItTESkobtzTrScrIDcFh2cJy2GtaOAwisRCfp6IFJRM4jeq0vI_vnr8tMNWUYUq-y-Q/exec" target="_blank" rel="noopener">
+        <span class="tag">Smart Desk</span>
+        <h2>Employee Login</h2>
+        <p>Employee portal: your own tasks. Opens in a new tab with your ERP code.</p>
+        <span class="go">Open employee portal →</span>
       </a>
       <a class="tile" href="mto/" id="tileMTO" hidden>
         <span class="tag">Orders</span>
@@ -84,15 +90,13 @@ function showApp(sess){
   $('login').hidden = true; $('app').hidden = false;
   const email = Portal.label(sess);
   $('whoami').textContent = (Portal.isAdmin(sess) ? 'Admin' : 'Employee') + ' · ' + email;
-  // Who sees what (same rule as the ERP): the administrator sees every system; an employee sees
-  // only their own ERP portal; MTO FMS and Tools only for logins on the MTO allow-list.
+  // Who sees what, same as the Google Site: the full ERP is for the administrator only; an
+  // employee gets only the Employee Login portal; MTO FMS is separate (its own allow-list).
   const admin = Portal.isAdmin(sess), erpUser = Portal.isErpUser(sess);
-  ['tileERP','tileMTO','tileIMS','tileTools'].forEach(id => { $(id).hidden = true; });
+  ['tileERP','tileEmp','tileMTO','tileIMS','tileTools'].forEach(id => { $(id).hidden = true; });
+  $('tileERP').hidden = !admin;
   $('tileIMS').hidden = !admin;
-  $('tileERP').hidden = !(admin || erpUser);
-  $('erpTitle').textContent = admin ? 'Stree Lifestyle ERP' : 'My Employee Portal';
-  $('erpText').textContent = admin ? 'Tasks, FMS and employee work. Opens in a new tab with your ERP code.' : 'Your own tasks and the FMS you are allowed to use. Opens in a new tab with your ERP code.';
-  $('erpGo').textContent = admin ? 'Open ERP →' : 'Open my portal →';
+  $('tileEmp').hidden = !(admin || erpUser);
   Portal.mtoAllowed().then(ok => { $('tileMTO').hidden = !(admin || ok); $('tileTools').hidden = !(admin || ok); });
 }
 function showLogin(msg){
