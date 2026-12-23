@@ -13,4 +13,7 @@ window.MTO_CONFIG = {
 
   COMPANY_NAME: "Stree Lifestyle",
   USER_LABEL: "Komal Shah",
+
+  // Warehouse IMS: login emails allowed to open it. Empty = every signed-in user.
+  IMS_ALLOWED_EMAILS: [],
 };
