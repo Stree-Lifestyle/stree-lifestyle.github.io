@@ -27,9 +27,9 @@ a.tile .go{display:block;margin-top:16px;font-weight:600;color:var(--brand)}
 
 <div id="login" class="card" hidden>
   <h2>Stree Lifestyle's Systems</h2>
-  <p>One login for every system. Use your ERP employee code and password.</p>
+  <p>One login for every system.</p>
   <form id="loginForm">
-    <label>Employee code<input id="lEmail" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label>Email<input id="lEmail" type="email" autocomplete="username" required></label>
     <label>Password<input id="lPass" type="password" autocomplete="current-password" required></label>
     <p id="loginErr" role="alert" hidden></p>
     <button class="btn pri" type="submit" id="lBtn">Login</button>
@@ -45,33 +45,21 @@ a.tile .go{display:block;margin-top:16px;font-weight:600;color:var(--brand)}
   </header>
   <main>
     <h1 class="ptitle">Dashboard</h1>
-    <p class="psub">You see only the systems your login is allowed to use.</p>
+    <p class="psub">Choose a system. You stay signed in across all of them.</p>
     <div class="tiles">
-      <a class="tile" id="tileERP" hidden href="https://script.google.com/a/macros/rizabella.in/s/AKfycbwbgrwMW6j1ZQ-s5OX5nd64_Nv4NCsI4XscJtfwODyCfs97GsnKw2SYLOazkWLHpYL2/exec" target="_blank" rel="noopener">
-        <span class="tag">ERP</span>
-        <h2 id="erpTitle">Stree Lifestyle ERP</h2>
-        <p id="erpText">The full ERP. Administrator only. Opens in a new tab with your ERP code.</p>
-        <span class="go" id="erpGo">Open ERP →</span>
-      </a>
-      <a class="tile" id="tileEmp" hidden href="https://script.google.com/a/macros/rizabella.in/s/AKfycbyItTESkobtzTrScrIDcFh2cJy2GtaOAwisRCfp6IFJRM4jeq0vI_vnr8tMNWUYUq-y-Q/exec" target="_blank" rel="noopener">
-        <span class="tag">Smart Desk</span>
-        <h2>Employee Login</h2>
-        <p>Employee portal: your own tasks. Opens in a new tab with your ERP code.</p>
-        <span class="go">Open employee portal →</span>
-      </a>
-      <a class="tile" href="mto/" id="tileMTO" hidden>
+      <a class="tile" href="mto/">
         <span class="tag">Orders</span>
         <h2>MTO FMS</h2>
         <p>Made-to-order entries, deadlines, dispatch and reports.</p>
         <span class="go">Open MTO FMS →</span>
       </a>
-      <a class="tile" href="ims/" id="tileIMS" hidden>
+      <a class="tile" href="ims/" id="tileIMS">
         <span class="tag">Warehouse</span>
         <h2>Warehouse IMS</h2>
         <p>Design-wise stock, sales, and fast, slow and dead movement.</p>
         <span class="go">Open Warehouse IMS →</span>
       </a>
-      <a class="tile" href="tools.html" id="tileTools" hidden>
+      <a class="tile" href="tools.html">
         <span class="tag">Tools</span>
         <h2>Studio &amp; Tools</h2>
         <p>Barcode studio, fabric codes, chat cleaner and link library.</p>
@@ -88,16 +76,9 @@ a.tile .go{display:block;margin-top:16px;font-weight:600;color:var(--brand)}
 const $ = id => document.getElementById(id);
 function showApp(sess){
   $('login').hidden = true; $('app').hidden = false;
-  const email = Portal.label(sess);
+  const email = sess.user && sess.user.email || '';
   $('whoami').textContent = (Portal.isAdmin(sess) ? 'Admin' : 'Employee') + ' · ' + email;
-  // Who sees what, same as the Google Site: the full ERP is for the administrator only; an
-  // employee gets only the Employee Login portal; MTO FMS is separate (its own allow-list).
-  const admin = Portal.isAdmin(sess), erpUser = Portal.isErpUser(sess);
-  ['tileERP','tileEmp','tileMTO','tileIMS','tileTools'].forEach(id => { $(id).hidden = true; });
-  $('tileERP').hidden = !admin;
-  $('tileIMS').hidden = !admin;
-  $('tileEmp').hidden = !(admin || erpUser);
-  Portal.mtoAllowed().then(ok => { $('tileMTO').hidden = !(admin || ok); $('tileTools').hidden = !(admin || ok); });
+  $('tileIMS').hidden = !Portal.canSeeIMS(sess);
 }
 function showLogin(msg){
   $('app').hidden = true; $('login').hidden = false;
@@ -107,11 +88,10 @@ $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   $('lBtn').disabled = true; $('lBtn').textContent = 'Signing in…';
   try {
-    const id = $('lEmail').value.trim();
-    if (id.includes('@')) await Portal.signIn(id, $('lPass').value); else await Portal.signInWithCode(id, $('lPass').value);
+    await Portal.signIn($('lEmail').value.trim(), $('lPass').value);
     showApp(await Portal.session());
   } catch (err) {
-    showLogin(/invalid login/i.test(err.message || '') ? 'Email or password is not correct.' : (err.message || 'Could not sign in.'));
+    showLogin(/invalid login/i.test(err.message || '') ? 'Email or password is not correct.' : 'Could not sign in: ' + (err.message || err));
     $('lPass').value = '';
   }
   $('lBtn').disabled = false; $('lBtn').textContent = 'Login';
