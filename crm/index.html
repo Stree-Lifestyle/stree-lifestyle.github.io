@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stree CRM Desk</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- Wahi Supabase project jo Stree Lifestyle's Systems (MTO FMS, IMS) use karta hai -->
+<script src="../mto/config.js"></script>
+<style>
+/* STREE THEME: wahi palette jo Stree Lifestyle's Systems (portal.css) me hai. Rang sirf yahin badlein. */
+:root{--ink:#2a2017;--mute:#7b6b56;--line:#e8d9bb;--bg:#f6efe2;--card:#fffdf9;--brand:#8c6b3a;--brand2:#faf2e0;--head:#fff;--gold:#f1dfb8;
+--ok:#4d6b3c;--okbg:#e9edd9;--warn:#8a6420;--warnbg:#faf2e0;--bad:#a32a24;--badbg:#f6e2da;--lock:#faf2e0}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 "Open Sans","Noto Sans Devanagari",system-ui,sans-serif;color:var(--ink);min-height:100vh;
+  background:linear-gradient(120deg,#fbf7ef 0%,#f6efe2 45%,#efe0c4 100%) fixed}
+header{background:var(--head);color:var(--ink);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header h1{font-size:20px;font-weight:600;margin:0;letter-spacing:1.6px}
+header .sp{flex:1}
+header select{padding:6px 8px;font:inherit}
+#who{display:flex;gap:8px;align-items:center}
+.mode{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--card);color:var(--mute)}
+nav{display:flex;gap:4px;padding:8px 14px 0;border-bottom:1px solid var(--line);background:var(--card);flex-wrap:wrap}
+nav button{border:0;background:none;padding:10px 14px;font:inherit;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;cursor:pointer}
+nav button.on{color:var(--brand);border-color:var(--brand)}
+main{padding:16px;max-width:1300px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+h2{font-size:17px;margin:0 0 10px} h3{font-size:14px;margin:14px 0 6px;color:var(--brand);text-transform:uppercase;letter-spacing:.5px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+tr.click{cursor:pointer} tr.click:hover{background:var(--brand2)}
+.scroll{overflow-x:auto}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.ok{background:var(--okbg);color:var(--ok)} .warn{background:var(--warnbg);color:var(--warn)} .bad{background:var(--badbg);color:var(--bad)} .gray{background:var(--lock);color:var(--mute)}
+button.b{background:var(--gold);color:#4b3516;border:1px solid #e3cb96;border-radius:10px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+button.b:hover{border-color:#b9975b}
+button.b.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.card{border-radius:18px}
+button.b.sm{padding:4px 10px;font-size:13px}
+input,select,textarea{font:inherit;padding:8px 9px;border:1px solid #d3c6ab;border-radius:8px;background:#fff;color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:3px solid #d9c59c;outline-offset:1px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:end}
+.filters label{font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+.lockbar{background:var(--lock);border-radius:8px;padding:7px 10px;font-size:13px;color:var(--mute);margin-bottom:8px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.kv div{background:var(--lock);border-radius:8px;padding:7px 10px}
+.kv small{display:block;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.overlay{position:fixed;inset:0;background:rgba(43,29,42,.45);display:flex;justify-content:flex-end;z-index:10}
+.drawer{background:var(--bg);width:min(820px,100%);height:100%;overflow:auto;padding:16px}
+.modal{background:var(--card);width:min(620px,96%);max-height:92vh;overflow:auto;margin:auto;border-radius:14px;padding:18px}
+.f{margin-bottom:12px}
+.f>label{display:block;font-weight:600;margin-bottom:4px}
+.f .row{display:flex;gap:6px}
+.f .row>input,.f .row>select{flex:1;min-width:0}
+.f .hint{font-size:12px;color:var(--mute);margin-top:3px}
+.f.err>label{color:var(--bad)} .f.err input,.f.err select{border-color:var(--bad)}
+.nabtn{border:1px solid #d3c6ab;background:#fff;border-radius:8px;padding:0 12px;font-weight:700;cursor:pointer;color:var(--mute)}
+.f.na .nabtn{background:var(--ink);color:#fff;border-color:var(--ink)}
+.where{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:6px 10px;font-size:13px;font-weight:600;margin:6px 0 10px}
+.vals span{display:inline-flex;gap:6px;align-items:center;background:var(--brand2);border-radius:99px;padding:3px 6px 3px 11px;margin:3px 4px 3px 0;font-size:13px}
+.vals span button{border:0;background:#fff;border-radius:50%;width:20px;height:20px;cursor:pointer;color:var(--bad);font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.empty{color:var(--mute);padding:18px;text-align:center}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.short{color:var(--bad);font-weight:700}
+.msg{background:var(--badbg);color:var(--bad);padding:8px 10px;border-radius:8px;margin-bottom:10px;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>Stree CRM Desk</h1><span class="mode" id="mode"></span><span class="sp"></span>
+  <a href="../" style="color:var(--mute);font-size:13px;text-decoration:none">← Dashboard</a><span id="who"></span>
+</header>
+<nav id="nav"></nav>
+<main id="main"><div class="empty">Loading…</div></main>
+<div id="layer"></div>
+
+<script>
+/* ===================== 1. CONFIG ===================== */
+const CFG = {
+  // Supabase URL aur public key upar wali config.js se apne aap aate hain (ek hi jagah rakhe hain).
+  SUPABASE_URL: (window.MTO_CONFIG||{}).SUPABASE_URL||'',
+  SUPABASE_ANON_KEY: (window.MTO_CONFIG||{}).SUPABASE_ANON_KEY||'',
+  // "ERP Login Bridge" Apps Script ka Web app URL (Deploy > Manage deployments > .../exec).
+  // Bharne par log ERP wale Employee code + password se login karenge. Khali ho to sirf email login.
+  BRIDGE_URL: (window.MTO_CONFIG||{}).LOGIN_BRIDGE_URL||'',
+  DEMO: /[?&]demo/.test(location.search),   // link ke aage ?demo=1 lagane par nakli data, Supabase nahi
+  BIZ: { start: 10, end: 19, days: [1,2,3,4,5,6] },   // business hours: 10am-7pm (9 hrs), Mon-Sat
+  DELIVERY: { cashDays: 7, creditBizHours: 9, bufferDays: 0.5 },
+  STEP_BUFFER: 0.10        // har step par 10% buffer
+};
+
+/* ===================== 2. DATA LAYER ===================== */
+const TABLES = ['orders','order_items','order_details','tasks','goods_returns','settings_lists'];
+let sb = null;
+const db = {
+  async init(){
+    if(CFG.DEMO||!CFG.SUPABASE_URL) return;
+    await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+    sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  },
+  async all(t){
+    if(!sb) return JSON.parse(localStorage.getItem('scd_'+t)||'[]');
+    const {data,error} = await sb.from('crm_'+t).select('*'); if(error) throw error; return data;
+  },
+  async upsert(t,row){
+    if(!sb){const a=await this.all(t);const i=a.findIndex(r=>r.id===row.id);i<0?a.push(row):a[i]=row;localStorage.setItem('scd_'+t,JSON.stringify(a));return}
+    const {error} = await sb.from('crm_'+t).upsert(row); if(error) throw error;
+  }
+};
+
+/* ===================== 3. DROPDOWN LISTS (Settings) ===================== */
+const LIST_DEFS = [
+  ['order_category','Order Category','Order Details form → "Order Category"',[]],
+  ['order_source','Order Source','Order Details form → "Order Source"',[]],
+  ['sales_coordinator','Sales Coordinator','Order Details form → "Sales Coordinator"',[]],
+  ['customer_category','Customer Category','Order Details form → "Customer Category"',[]],
+  ['pdc_token_status','PDC / Token Status','Order Details form → "PDC / Token Status"',[]],
+  ['crm_name','CRM Name','Order Details form → "CRM Name" (saare CRM tasks isi ko jaate hain)',['Doli Patel']],
+  ['golden_circle_crm','Golden Circle Assign CRM','Order Details form → "Golden Circle Assign CRM"',['Doli Patel']],
+  ['task_people','Responsible Person (Task Assign)','Process 1 → "Stock check kaun karega" aur Process 5 → "Payment details kaun bharega", aur har task ka "Assign" dropdown',['Doli Patel','Jayesh Parmar','Rahul Jain','Anita Shah','Devanand Kanjani']]
+];
+const GR_OWNER = {Accept:['GR2A','Rahul Jain'], Reject:['GR2R','Anita Shah'], Replace:['GR2P','Anita Shah']};
+
+/* ===================== 4. PROCESS STEPS ===================== */
+// biz:true => minutes business hours me gine jaate hain; warna calendar hours
+const STEPS = {
+  FILL:{n:'Data',t:'Order Details bharna (sab mandatory, na ho to NA)',mins:30,biz:true},
+  P1:{n:'Process 1',t:'Get confirmation of order & share confirmed order in WhatsApp group "Stree Office"',mins:45,biz:true},
+  P2:{n:'Process 2',t:'Stock details check — shortfall dekh kar remark',mins:120,biz:true},
+  P3:{n:'Process 3',t:'Share DC, Invoice & Product Photos to customer',hours:48},
+  P4:{n:'Process 4',t:'Share LR to customer',hours:48},
+  P5:{n:'Process 5',t:'Delivery confirmation + Feedback form to customer',hours:168},
+  P6:{n:'Process 6',t:'Payment details bharna (remark, received date, receipt days)',hours:48},
+  GR1:{n:'GR 1',t:'Goods Return: Connect with customer & mention decision',mins:540,biz:true},
+  GR2A:{n:'GR 2',t:'Goods Return ACCEPT: Share Credit Note to customer',hours:48},
+  GR2R:{n:'GR 2',t:'Goods Return REJECT: Same pieces customer ko wapas bhejna',hours:48},
+  GR2P:{n:'GR 2',t:'Goods Return REPLACE: Pieces replace karke dena',hours:48}
+};
+const YN=['Yes','No'], DN=['Done','Not Done'];
+const FIELDS = {
+  FILL:[
+    {k:'order_category',l:'Order Category',type:'combo',list:'order_category',hint:'List se chunein ya khud likhein'},
+    {k:'order_source',l:'Order Source',type:'combo',list:'order_source',hint:'List se chunein ya khud likhein'},
+    {k:'sales_coordinator',l:'Sales Coordinator',type:'list',list:'sales_coordinator'},
+    {k:'payment_category',l:'Payment Category',type:'select',opts:['Cash','Credit'],noNA:true,hint:'Cash = 7 din me delivery, Credit = usi din (9 business hours)'},
+    {k:'customer_category',l:'Customer Category',type:'list',list:'customer_category'},
+    {k:'pdc_token_status',l:'PDC / Token Status',type:'combo',list:'pdc_token_status',hint:'List se chunein ya khud likhein'},
+    {k:'payment_datetime',l:'Cash / Credit Payment Date & Time',type:'datetime',hint:'Calendar aur ghadi se chunein'},
+    {k:'order_confirmation',l:'Order Confirmation',type:'select',opts:DN},
+    {k:'remark',l:'Remark',type:'text'},
+    {k:'crm_name',l:'CRM Name',type:'list',list:'crm_name',def:'Doli Patel'},
+    {k:'golden_circle_crm',l:'Golden Circle Assign CRM',type:'list',list:'golden_circle_crm',def:'Doli Patel'}],
+  P1:[{k:'shared',l:'Confirmed order "Stree Office" group me share kiya?',type:'select',opts:DN,noNA:true},
+      {k:'stock_person',l:'Stock check kaun karega? (Process 2 isi ko assign hoga)',type:'list',list:'task_people',noNA:true},
+      {k:'remark',l:'Remark',type:'text'}],
+  P2:[{k:'stock_status',l:'Stock details mil gayi?',type:'select',opts:DN,noNA:true},
+      {k:'shortfall_remark',l:'Shortfall ka solution / remark',type:'text',hint:'Shortfall nahi hai to NA dabayein'}],
+  P3:[{k:'dc',l:'DC share ki?',type:'select',opts:DN},{k:'invoice',l:'Invoice share kiya?',type:'select',opts:DN},
+      {k:'photos',l:'Product photos share ki?',type:'select',opts:DN},{k:'remark',l:'Remark',type:'text'}],
+  P4:[{k:'lr_no',l:'LR Number',type:'text'},{k:'remark',l:'Remark',type:'text'}],
+  P5:[{k:'delivered',l:'Customer ne delivery confirm ki?',type:'select',opts:YN,noNA:true},
+      {k:'feedback_sent',l:'Feedback form bheja?',type:'select',opts:YN},
+      {k:'payment_person',l:'Payment details kaun bharega? (Process 6 isi ko assign hoga)',type:'list',list:'task_people',def:'Devanand Kanjani',noNA:true},
+      {k:'remark',l:'Remark',type:'text'}],
+  P6:[{k:'payment_remark',l:'Payment Remark',type:'text'},{k:'payment_received_date',l:'Payment Received Date',type:'date'},
+      {k:'payment_receipt_days',l:'Payment Receipt Days',type:'number',hint:'Date chunte hi Bill/Order date se apne aap bhar jaata hai'}],
+  GR1:[{k:'decision',l:'Decision',type:'select',opts:['Accept','Reject','Replace'],noNA:true,hint:'Accept → Rahul Jain (Credit Note) · Reject → Anita Shah (wapas bhejna) · Replace → Anita Shah (replace)'},
+       {k:'remark',l:'Customer se kya baat hui (remark)',type:'text',noNA:true}],
+  GR2A:[{k:'credit_note_no',l:'Credit Note Number',type:'text'},{k:'remark',l:'Remark',type:'text'}],
+  GR2R:[{k:'returned',l:'Same pieces wapas bhej diye?',type:'select',opts:DN,noNA:true},{k:'remark',l:'Remark',type:'text'}],
+  GR2P:[{k:'replaced',l:'Replacement de diya?',type:'select',opts:DN,noNA:true},{k:'remark',l:'Remark',type:'text'}]
+};
+const NEXT = {P1:'P2',P2:'P3',P3:'P4',P4:'P5',P5:'P6'};
+
+/* ===================== 5. TIME + SCORING ===================== */
+function addBiz(from, mins){
+  let d=new Date(from), B=CFG.BIZ, left=mins;
+  for(let guard=0; guard<5000; guard++){
+    const s=new Date(d); s.setHours(B.start,0,0,0); const e=new Date(d); e.setHours(B.end,0,0,0);
+    if(!B.days.includes(d.getDay()) || d>=e){ d.setDate(d.getDate()+1); d.setHours(B.start,0,0,0); continue; }
+    if(d<s) d=s;
+    const room=(e-d)/60000;
+    if(left<=room) return new Date(d.getTime()+left*60000);
+    left-=room; d=new Date(e);
+  }
+  return d;
+}
+function plan(step,start){
+  const S=STEPS[step], b=CFG.STEP_BUFFER;
+  if(S.biz) return [addBiz(start,S.mins), addBiz(start,S.mins*(1+b))];
+  const ms=S.hours*3600e3, t=new Date(start).getTime();
+  return [new Date(t+ms), new Date(t+ms*(1+b))];
+}
+function deliveryDeadline(o,det){
+  if(!det||!det.data.payment_category) return null;
+  const D=CFG.DELIVERY, k=new Date(o.kickstart_at), halfDayBiz=(CFG.BIZ.end-CFG.BIZ.start)*60*D.bufferDays;
+  if(det.data.payment_category==='Credit'){const p=addBiz(k,D.creditBizHours*60);return [p,addBiz(p,halfDayBiz)]}
+  const p=new Date(k.getTime()+D.cashDays*864e5); return [p,new Date(p.getTime()+D.bufferDays*864e5)];
+}
+// 'ontime' = planned se pehle, 'buffer' = planned ke baad par buffer ke andar, 'late' = buffer ke bhi baad
+function timing(t){
+  const at=new Date(t.done_at||Date.now());
+  return at<=new Date(t.planned_at)?'ontime':at<=new Date(t.buffer_at)?'buffer':'late';
+}
+function scoreTask(t){
+  // TODO(human): task poora hone par kitne number milenge?
+  // timing(t) deta hai 'ontime' | 'buffer' | 'late'. Number return karein.
+  return 0;
+}
+
+/* ===================== 6. STATE ===================== */
+// ROLE: admin = sab kuch + Settings · crm = poora CRM Desk (Settings nahi) · staff = sirf apne tasks
+const S={}; let me=localStorage.getItem('scd_me')||'Doli Patel', role='staff', tab='tasks', showAll=false;
+const $=s=>document.querySelector(s);
+const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dt=v=>v?new Date(v).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+const d0=v=>v?new Date(v).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'—';
+const rs=v=>v==null||v===''?'—':'₹'+Number(v).toLocaleString('en-IN');
+const list=k=>(S.settings_lists.find(l=>l.id===k)||{items:[]}).items;
+const det=id=>S.order_details.find(d=>d.id===id);
+const crmOf=id=>{const d=det(id);return d&&d.data.crm_name&&d.data.crm_name!=='NA'?d.data.crm_name:(list('crm_name')[0]||'Doli Patel')};
+const CH={ontime:['ok','On time'],buffer:['warn','Buffer me'],late:['bad','Late']};
+const chip=t=>{const [c,l]=CH[timing(t)];return `<span class="chip ${c}">${t.done_at?'Done · ':''}${l}</span>`};
+
+async function mkTask(orderNo,step,assignee,start,grId){
+  const [p,b]=plan(step,start);
+  await db.upsert('tasks',{id:(grId||orderNo)+'|'+step,order_no:orderNo,gr_id:grId||null,step,title:STEPS[step].t,assignee,
+    start_at:new Date(start).toISOString(),planned_at:p.toISOString(),buffer_at:b.toISOString(),done_at:null,done_by:null,score:null,data:{}});
+}
+async function load(){
+  for(const t of TABLES) S[t]=await db.all(t);
+  let changed=false;
+  for(const [id,label,applies_to,items] of LIST_DEFS) if(!S.settings_lists.some(l=>l.id===id)){await db.upsert('settings_lists',{id,label,applies_to,items});changed=true}
+  if(changed) S.settings_lists=await db.all('settings_lists');
+  // KICKSTART: Vastra se naya order aate hi Data + Process 1 ke task apne aap bante hain
+  for(const o of S.orders) if(!S.tasks.some(t=>t.id===o.id+'|FILL')){
+    await mkTask(o.id,'FILL',crmOf(o.id),o.kickstart_at); await mkTask(o.id,'P1',crmOf(o.id),o.kickstart_at); changed=true;
+  }
+  if(changed) S.tasks=await db.all('tasks');
+}
+async function refresh(){ await load(); render(); }
+
+/* ===================== 7. COMPLETE A TASK ===================== */
+async function completeTask(t,vals){
+  const now=new Date().toISOString();
+  Object.assign(t,{done_at:now,done_by:me,data:vals}); t.score=scoreTask(t);
+  await db.upsert('tasks',t);
+  const crm=vals.crm_name&&vals.crm_name!=='NA'?vals.crm_name:crmOf(t.order_no);
+  if(t.step==='FILL') await db.upsert('order_details',{id:t.order_no,data:vals,filled_by:me,filled_at:now});
+  if(NEXT[t.step]) await mkTask(t.order_no,NEXT[t.step],t.step==='P1'?vals.stock_person:t.step==='P5'?vals.payment_person:crm,now);
+  if(t.step==='GR1'){
+    const g=S.goods_returns.find(x=>x.id===t.gr_id), [step,who]=GR_OWNER[vals.decision];
+    g.decision=vals.decision; g.remarks.push({at:now,by:me,text:'Decision: '+vals.decision+' — '+vals.remark});
+    await db.upsert('goods_returns',g); await mkTask(t.order_no,step,who,now,g.id);
+  }
+  if(t.gr_id&&t.step!=='GR1'&&vals.remark&&vals.remark!=='NA'){
+    const g=S.goods_returns.find(x=>x.id===t.gr_id); g.remarks.push({at:now,by:me,text:STEPS[t.step].n+': '+vals.remark}); await db.upsert('goods_returns',g);
+  }
+}
+
+/* ===================== 8. FORM (mandatory + NA) ===================== */
+function fieldHtml(f,val){
+  const v=val??f.def??''; let inp;
+  const opt=a=>'<option value="">— chunein —</option>'+a.map(x=>`<option ${x===v?'selected':''}>${h(x)}</option>`).join('');
+  if(f.type==='select') inp=`<select data-k="${f.k}">${opt(f.opts)}</select>`;
+  else if(f.type==='list') inp=`<select data-k="${f.k}">${opt(list(f.list))}</select>`;
+  else if(f.type==='combo') inp=`<input data-k="${f.k}" list="dl_${f.k}" value="${h(v)}" placeholder="chunein ya likhein"><datalist id="dl_${f.k}">${list(f.list).map(x=>`<option value="${h(x)}">`).join('')}</datalist>`;
+  else inp=`<input data-k="${f.k}" type="${f.type==='datetime'?'datetime-local':f.type}" value="${h(v)}">`;
+  const empty=f.type==='list'&&!list(f.list).length?`<div class="hint">⚠ Is dropdown me abhi kuch nahi hai. Settings → "${h(LIST_DEFS.find(l=>l[0]===f.list)[1])}" me bharein, ya NA dabayein.</div>`:'';
+  return `<div class="f" data-f="${f.k}"><label>${h(f.l)} *</label><div class="row">${inp}${f.noNA?'':'<button type="button" class="nabtn" title="Applicable nahi hai">NA</button>'}</div>${f.hint?`<div class="hint">${h(f.hint)}</div>`:''}${empty}</div>`;
+}
+function openForm(title,sub,fields,onSave,extraHtml=''){
+  $('#layer').innerHTML=`<div class="overlay" style="justify-content:center"><form class="modal"><h2>${h(title)}</h2><div class="hint" style="margin-bottom:10px">${h(sub)}</div>${extraHtml}
+    <div id="fmsg"></div>${fields.map(f=>fieldHtml(f)).join('')}
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="b ghost" id="fcancel">Cancel</button><button class="b">Save &amp; Complete</button></div></form></div>`;
+  const form=$('#layer form');
+  form.querySelectorAll('.nabtn').forEach(b=>b.onclick=()=>{const w=b.closest('.f');w.classList.toggle('na');w.querySelector('[data-k]').disabled=w.classList.contains('na')});
+  $('#fcancel').onclick=closeLayer;
+  form.onsubmit=async e=>{
+    e.preventDefault(); const vals={}; let bad=0;
+    form.querySelectorAll('.f').forEach(w=>{const i=w.querySelector('[data-k]');const v=w.classList.contains('na')?'NA':i.value.trim();w.classList.toggle('err',!v);if(!v)bad++;vals[i.dataset.k]=v});
+    if(bad){$('#fmsg').innerHTML=`<div class="msg">${bad} field khali hai. Har field bharein — applicable nahi hai to NA dabayein.</div>`;return}
+    try{await onSave(vals);closeLayer();await refresh()}catch(err){$('#fmsg').innerHTML=`<div class="msg">Save nahi hua: ${h(err.message||err)}</div>`}
+  };
+  return form;
+}
+function closeLayer(){ $('#layer').innerHTML=''; }
+
+function stockHtml(orderNo){
+  const items=S.order_items.filter(i=>i.order_no===orderNo);
+  if(!items.length) return '<div class="lockbar">Vastra se is order ki design-wise stock detail abhi nahi aayi.</div>';
+  let sq=0,sa=0;
+  const rows=items.map(i=>{const sh=Math.max(0,i.qty-i.stock);sq+=sh;sa+=sh*i.rate;return `<tr><td>${h(i.design)}</td><td class="num">${i.qty}</td><td class="num">${i.stock}</td><td class="num ${sh?'short':''}">${sh||'—'}</td><td class="num ${sh?'short':''}">${sh?rs(sh*i.rate):'—'}</td></tr>`}).join('');
+  return `<div class="scroll"><table><tr><th>Design</th><th class="num">Order Qty</th><th class="num">Stock (Vastra)</th><th class="num">Shortfall Qty</th><th class="num">Shortfall Amount</th></tr>${rows}
+    <tr><th colspan="3">Total Shortfall</th><th class="num ${sq?'short':''}">${sq}</th><th class="num ${sq?'short':''}">${rs(sa)}</th></tr></table></div>`;
+}
+function doTask(id){
+  const t=S.tasks.find(x=>x.id===id), o=S.orders.find(x=>x.id===t.order_no);
+  if(t.step==='P1'&&!det(t.order_no)) return alert('Pehle "Order Details" bharein — uske bina Process 1 aage nahi badhega.');
+  const form=openForm(STEPS[t.step].n+' — '+o.order_no+' · '+o.customer, t.title, FIELDS[t.step], v=>completeTask(t,v), t.step==='P2'?stockHtml(o.id):'');
+  if(t.step==='P6'){const d=form.querySelector('[data-k=payment_received_date]'),n=form.querySelector('[data-k=payment_receipt_days]');
+    d.onchange=()=>{const base=o.bill_date||o.order_date;if(d.value&&base)n.value=Math.max(0,Math.round((new Date(d.value)-new Date(String(base).slice(0,10)))/864e5))}}
+}
+async function reassign(id,who){const t=S.tasks.find(x=>x.id===id);t.assignee=who;await db.upsert('tasks',t);await refresh()}
+
+/* ===================== 9. VIEWS ===================== */
+const TABS=[['tasks','My Tasks'],['orders','Orders (Kickstart)'],['gr','Goods Return'],['customers','Customers'],['score','Scoreboard'],['settings','Settings (Admin)']];
+function taskRow(t,withOrder=true){
+  const o=S.orders.find(x=>x.id===t.order_no)||{};
+  const people=[...new Set([...list('task_people'),...list('crm_name'),t.assignee])];
+  return `<tr><td><b>${STEPS[t.step].n}</b></td><td>${h(t.title)}${withOrder?`<br><a href="#" data-order="${h(o.id)}">${h(o.order_no)}</a> · ${h(o.customer)}`:''}</td>
+    <td>${t.done_at||role==='staff'?h(t.assignee):`<select data-assign="${h(t.id)}">${people.map(p=>`<option ${p===t.assignee?'selected':''}>${h(p)}</option>`).join('')}</select>`}</td>
+    <td>${dt(t.planned_at)}<br><small>Buffer: ${dt(t.buffer_at)}</small></td><td>${t.done_at?dt(t.done_at):'—'}</td><td>${chip(t)}</td>
+    <td>${t.done_at?`<b>${t.score??0}</b>`:`<button class="b sm" data-do="${h(t.id)}">Karein ✓</button>`}</td></tr>`;
+}
+const taskHead='<tr><th>Step</th><th>Kaam</th><th>Kiska kaam</th><th>Planned</th><th>Actual</th><th>Status</th><th>Action / Score</th></tr>';
+function vTasks(){
+  const all=showAll&&role!=='staff';
+  const open=S.tasks.filter(t=>!t.done_at&&(all||t.assignee===me)).sort((a,b)=>new Date(a.planned_at)-new Date(b.planned_at));
+  return `<div class="card"><div class="filters"><h2 style="flex:1;margin:0">${all?'Sabke':h(me)+' ke'} pending tasks (${open.length})</h2>
+    ${role==='staff'?'':`<label style="flex-direction:row;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="allp" ${showAll?'checked':''}> Sabke tasks dikhayein</label>`}</div>
+    ${open.length?`<div class="scroll"><table>${taskHead}${open.map(t=>taskRow(t)).join('')}</table></div>`:'<div class="empty">Koi pending task nahi. 🎉</div>'}</div>`;
+}
+let F={q:'',pay:'',from:'',to:'',st:''};
+function orderStatus(o){const ts=S.tasks.filter(t=>t.order_no===o.id&&!t.gr_id);const open=ts.filter(t=>!t.done_at);
+  if(!open.length&&ts.some(t=>t.step==='P6')) return ['ok','Complete']; if(open.some(t=>timing(t)==='late')) return ['bad','Late']; return ['gray',open.map(t=>STEPS[t.step].n).join(', ')||'—']}
+function vOrders(){
+  const rows=S.orders.filter(o=>{const d=det(o.id),s=orderStatus(o);
+    return (!F.q||[o.order_no,o.customer,o.phone,o.haste,o.salesperson].join(' ').toLowerCase().includes(F.q.toLowerCase()))
+      &&(!F.pay||(d&&d.data.payment_category===F.pay))&&(!F.from||o.order_date>=F.from)&&(!F.to||String(o.order_date).slice(0,10)<=F.to)
+      &&(!F.st||(F.st==='done'?s[1]==='Complete':s[1]!=='Complete'))}).sort((a,b)=>new Date(b.kickstart_at)-new Date(a.kickstart_at));
+  return `<div class="card"><h2>Orders — Vastra Order Form se apne aap (Kickstart)</h2>
+    <div class="lockbar">🔒 Ye data sirf dekhne ke liye hai. Kuch badalna ho to Vastra ke Order Form me badlein — yahan apne aap sync hoga.</div>
+    <div class="filters"><label>Search<input id="fq" value="${h(F.q)}" placeholder="naam, number, order no…"></label>
+      <label>Payment<select id="fpay"><option value="">Sab</option>${['Cash','Credit'].map(x=>`<option ${F.pay===x?'selected':''}>${x}</option>`).join('')}</select></label>
+      <label>Order date se<input type="date" id="ffrom" value="${F.from}"></label><label>tak<input type="date" id="fto" value="${F.to}"></label>
+      <label>Status<select id="fst"><option value="">Sab</option><option value="open" ${F.st==='open'?'selected':''}>Chal raha</option><option value="done" ${F.st==='done'?'selected':''}>Complete</option></select></label></div>
+    <div class="scroll"><table><tr><th>Kickstart Timestamp</th><th>Order No</th><th>Order Date</th><th>Name</th><th>Number</th><th>Haste</th><th class="num">Amount</th><th class="num">Qty</th><th>Sales Person</th><th>SP Contact</th><th>Payment</th><th>Status</th></tr>
+    ${rows.map(o=>{const d=det(o.id),s=orderStatus(o);return `<tr class="click" data-order="${h(o.id)}"><td>${dt(o.kickstart_at)}</td><td><b>${h(o.order_no)}</b></td><td>${d0(o.order_date)}</td><td>${h(o.customer)}</td><td>${h(o.phone)}</td><td>${h(o.haste||'—')}</td><td class="num">${rs(o.amount)}</td><td class="num">${o.qty??'—'}</td><td>${h(o.salesperson||'—')}</td><td>${h(o.salesperson_phone||'—')}</td><td>${d?h(d.data.payment_category):'—'}</td><td><span class="chip ${s[0]}">${h(s[1])}</span></td></tr>`}).join('')||'<tr><td colspan="12" class="empty">Koi order nahi mila.</td></tr>'}</table></div></div>`;
+}
+function grCard(g){
+  const ts=S.tasks.filter(t=>t.gr_id===g.id);
+  return `<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0;flex:1">${h(g.id)} · ${h(g.customer)}</h2><span class="chip ${g.decision?'ok':'warn'}">${h(g.decision||'Decision pending')}</span></div>
+    <div class="kv" style="margin:8px 0"><div><small>Order</small>${h(g.order_no)}</div><div><small>GR Date</small>${dt(g.created_at)}</div><div><small>GR Qty</small>${h(g.qty)}</div><div><small>GR Amount</small>${rs(g.amount)}</div><div><small>Reason</small>${h(g.reason)}</div></div>
+    <div class="scroll"><table>${taskHead}${ts.map(t=>taskRow(t,false)).join('')}</table></div>
+    <h3>Remarks (purane remark mit-te nahi)</h3>${g.remarks.map(r=>`<div class="lockbar"><b>${h(r.by)}</b> · ${dt(r.at)}<br>${h(r.text)}</div>`).join('')||'<div class="hint">Abhi koi remark nahi.</div>'}
+    <div class="f"><div class="row"><input id="rm_${h(g.id)}" placeholder="Naya remark likhein…"><button class="b sm" data-grremark="${h(g.id)}">Remark jodein</button></div></div></div>`;
+}
+function vGR(){
+  const gs=[...S.goods_returns].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  return `<div class="card"><div class="filters"><h2 style="flex:1;margin:0">Goods Return (${gs.length})</h2><button class="b" id="newgr">+ Naya Goods Return</button></div>
+    <div class="hint">Decision chunte hi task apne aap sahi vyakti ko chala jaata hai: Accept → Rahul Jain · Reject / Replace → Anita Shah</div></div>${gs.map(grCard).join('')||'<div class="empty">Abhi koi Goods Return nahi.</div>'}`;
+}
+function custStats(){const m={};S.orders.forEach(o=>{const c=m[o.customer]||(m[o.customer]={name:o.customer,phone:o.phone,orders:0,amount:0,grs:0,grQty:0,grAmt:0});c.orders++;c.amount+=+o.amount||0});
+  S.goods_returns.forEach(g=>{const c=m[g.customer];if(c){c.grs++;c.grQty+=+g.qty||0;c.grAmt+=+g.amount||0}});return Object.values(m)}
+let custOpen=null;
+function vCustomers(){
+  return `<div class="card"><h2>Customers — click karein, poora Goods Return itihaas dikhega</h2><div class="scroll"><table><tr><th>Customer</th><th>Number</th><th class="num">Orders</th><th class="num">Order Amount</th><th class="num">GR Count</th><th class="num">GR Qty</th><th class="num">GR Amount</th></tr>
+    ${custStats().map(c=>`<tr class="click" data-cust="${h(c.name)}"><td><b>${h(c.name)}</b></td><td>${h(c.phone)}</td><td class="num">${c.orders}</td><td class="num">${rs(c.amount)}</td><td class="num">${c.grs}</td><td class="num">${c.grQty}</td><td class="num ${c.grAmt?'short':''}">${rs(c.grAmt)}</td></tr>`).join('')}</table></div></div>
+    ${custOpen?`<h3>${h(custOpen)} ke Goods Returns</h3>`+(S.goods_returns.filter(g=>g.customer===custOpen).map(grCard).join('')||'<div class="empty">Is customer ka koi Goods Return nahi.</div>'):''}`;
+}
+function vScore(){
+  const m={};S.tasks.filter(t=>t.done_at).forEach(t=>{const p=m[t.done_by]||(m[t.done_by]={n:t.done_by,ontime:0,buffer:0,late:0,score:0});p[timing(t)]++;p.score+=+t.score||0});
+  const pend={};S.tasks.filter(t=>!t.done_at).forEach(t=>pend[t.assignee]=(pend[t.assignee]||0)+1);
+  Object.keys(pend).forEach(n=>m[n]||(m[n]={n,ontime:0,buffer:0,late:0,score:0}));
+  return `<div class="card"><h2>Scoreboard</h2><div class="scroll"><table><tr><th>Person</th><th class="num">On time</th><th class="num">Buffer me</th><th class="num">Late</th><th class="num">Pending</th><th class="num">Total Score</th></tr>
+    ${Object.values(m).sort((a,b)=>b.score-a.score).map(p=>`<tr><td><b>${h(p.n)}</b></td><td class="num">${p.ontime}</td><td class="num">${p.buffer}</td><td class="num">${p.late}</td><td class="num">${pend[p.n]||0}</td><td class="num"><b>${p.score}</b></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Abhi koi task poora nahi hua.</td></tr>'}</table></div></div>`;
+}
+function vSettings(){
+  return `<div class="card"><h2>Settings — Dropdown Lists</h2><div class="hint">Har box ek alag dropdown hai. Peeli patti batati hai ki wo dropdown kahan dikhega — galat jagah bharne ka chance nahi.</div></div>
+  <div class="grid2">${S.settings_lists.map(l=>`<div class="card"><h2>${h(l.label)}</h2><div class="where">📍 Ye kahan dikhega: ${h(l.applies_to)}</div>
+    <div class="vals">${l.items.map((v,i)=>`<span>${h(v)}<button title="Hatayein" data-del="${h(l.id)}|${i}">×</button></span>`).join('')||'<span style="background:none;color:var(--mute);padding-left:0">Abhi khali hai</span>'}</div>
+    <div class="f" style="margin:8px 0 0"><div class="row"><input id="add_${h(l.id)}" placeholder="Naya option likhein…" aria-label="${h(l.label)} me naya option"><button class="b sm" data-add="${h(l.id)}">+ Jodein</button></div></div></div>`).join('')}</div>`;
+}
+function openOrder(id){
+  const o=S.orders.find(x=>x.id===id), d=det(id), dl=deliveryDeadline(o,d), ts=S.tasks.filter(t=>t.order_no===id&&!t.gr_id).sort((a,b)=>new Date(a.start_at)-new Date(b.start_at));
+  const kv=a=>`<div class="kv">${a.map(([k,v])=>`<div><small>${k}</small>${h(v??'—')||'—'}</div>`).join('')}</div>`;
+  $('#layer').innerHTML=`<div class="overlay" id="ov"><div class="drawer"><div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0">${h(o.order_no)} · ${h(o.customer)}</h2><button class="b ghost" id="dclose">Band karein ✕</button></div>
+    <h3>Kickstart — Vastra se (🔒 edit sirf Vastra me)</h3>${kv([['Kickstart Timestamp',dt(o.kickstart_at)],['Order Date',d0(o.order_date)],['Name',o.customer],['Number',o.phone],['Haste Name',o.haste],['Amount',rs(o.amount)],['Order Qty',o.qty],['Sales Person',o.salesperson],['Sales Person Contact',o.salesperson_phone]])}
+    <h3>DC &amp; Bill — Vastra se</h3>${kv([['DC Number',o.dc_no],['DC Date',o.dc_date&&d0(o.dc_date)],['DC Qty',o.dc_qty],['Bill Number',o.bill_no],['Bill Date',o.bill_date&&d0(o.bill_date)],['Bill Amount',o.bill_amount&&rs(o.bill_amount)]])}
+    <h3>Delivery Deadline</h3>${dl?`<div class="lockbar"><b>${h(d.data.payment_category)}</b> order → Deliver by <b>${dt(dl[0])}</b> · Buffer ke saath <b>${dt(dl[1])}</b></div>`:'<div class="lockbar">Order Details me Payment Category bharte hi deadline ban jaayegi.</div>'}
+    <h3>Order Details — CRM ne bhara</h3>${d?kv(FIELDS.FILL.map(f=>[f.l,f.type==='datetime'&&d.data[f.k]!=='NA'?dt(d.data[f.k]):d.data[f.k]])):'<div class="lockbar">Abhi bhara nahi gaya. Neeche "Data" task se bharein.</div>'}
+    <h3>Stock &amp; Shortfall — Vastra se</h3>${stockHtml(id)}
+    <h3>Process Tasks</h3><div class="scroll"><table>${taskHead}${ts.map(t=>taskRow(t,false)).join('')}</table></div>
+    <h3>Goods Return</h3><button class="b sm" data-newgr="${h(id)}">+ Is order ka Goods Return</button>${S.goods_returns.filter(g=>g.order_no===id).map(grCard).join('')}</div></div>`;
+  $('#dclose').onclick=closeLayer; $('#ov').onclick=e=>{if(e.target.id==='ov')closeLayer()};
+}
+function newGR(orderNo){
+  const fields=[{k:'order_no',l:'Kis order ka return hai?',type:'select',opts:S.orders.map(o=>o.id),def:orderNo,noNA:true},
+    {k:'qty',l:'Return Qty (pieces)',type:'number',noNA:true},{k:'amount',l:'Return Amount (₹)',type:'number'},{k:'reason',l:'Return ka kaaran',type:'text',noNA:true},{k:'remark',l:'Remark',type:'text'}];
+  openForm('Naya Goods Return','Save karte hi "Connect with customer & mention decision" task CRM ko chala jaayega.',fields,async v=>{
+    const o=S.orders.find(x=>x.id===v.order_no), now=new Date().toISOString(), id='GR-'+String(S.goods_returns.length+1).padStart(4,'0');
+    await db.upsert('goods_returns',{id,order_no:o.id,customer:o.customer,created_at:now,created_by:me,qty:+v.qty,amount:v.amount==='NA'?null:+v.amount,reason:v.reason,decision:null,remarks:v.remark==='NA'?[]:[{at:now,by:me,text:v.remark}]});
+    await mkTask(o.id,'GR1',crmOf(o.id),now,id);
+  });
+}
+
+/* ===================== 10. RENDER + EVENTS ===================== */
+function render(){
+  $('#mode').textContent=sb?'LIVE · Supabase':'DEMO · sirf is browser me';
+  if(sb) $('#who').innerHTML=`<b>${h(me)}</b><button class="b ghost sm" id="logout">Logout</button>`;
+  else{ // DEMO: login ki jagah naam chunein, taaki har role ka view dekh sakein
+    role=me==='Admin'?'admin':list('crm_name').includes(me)?'crm':'staff';
+    const people=[...new Set(['Admin',...list('crm_name'),...list('task_people'),me])];
+    $('#who').innerHTML=`<label for="me">Demo login:</label><select id="me">${people.map(p=>`<option ${p===me?'selected':''}>${h(p)}</option>`).join('')}</select>`;
+  }
+  const tabs=TABS.filter(([k])=>role==='admin'||(role==='crm'&&k!=='settings')||k==='tasks');
+  if(!tabs.some(([k])=>k===tab)) tab='tasks';
+  $('#nav').innerHTML=tabs.map(([k,l])=>`<button class="${k===tab?'on':''}" data-tab="${k}">${l}</button>`).join('');
+  $('#main').innerHTML={tasks:vTasks,orders:vOrders,gr:vGR,customers:vCustomers,score:vScore,settings:vSettings}[tab]();
+}
+function showLogin(msg=''){
+  $('#nav').innerHTML=''; $('#who').innerHTML='';
+  $('#main').innerHTML=`<form class="card" id="login" style="max-width:380px;margin:40px auto"><h2>Login</h2>${msg?`<div class="msg">${h(msg)}</div>`:''}
+    <div class="f"><label for="lem">${CFG.BRIDGE_URL?'Employee code (jaise SL05)':'Email'}</label><div class="row"><input id="lem" required autocomplete="username"></div>
+      ${CFG.BRIDGE_URL?'<div class="hint">Wahi code aur password jo ERP me chalta hai.</div>':''}</div>
+    <div class="f"><label for="lpw">Password</label><div class="row"><input id="lpw" type="password" required autocomplete="current-password"></div></div>
+    <button class="b" style="width:100%" id="lbtn">Login karein</button></form>`;
+  $('#login').onsubmit=async e=>{e.preventDefault(); $('#lbtn').disabled=true; $('#lbtn').textContent='Login ho raha hai…';
+    try{ await signIn($('#lem').value.trim(),$('#lpw').value); start(); }catch(err){ showLogin(err.message) }};
+}
+// Employee code -> ERP Login Bridge (ERP khud password jaanchta hai) -> Supabase ka ek-baar ka token.
+// '@' wala email -> seedha Supabase (jaise aaj Stree Lifestyle's Systems me hota hai).
+async function signIn(id,password){
+  if(id.includes('@')||!CFG.BRIDGE_URL){
+    const {error}=await sb.auth.signInWithPassword({email:id,password}); if(error) throw Error('Email ya password galat hai.'); return;
+  }
+  // text/plain isliye ki Apps Script browser ka "preflight" sawaal nahi sambhalta
+  const r=await fetch(CFG.BRIDGE_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({code:id,password})}).then(x=>x.json());
+  if(!r.ok) throw Error(r.locked?'Bahut baar galat password. 15 minute baad koshish karein.':r.error||'Employee code ya password galat hai.');
+  const {error}=await sb.auth.verifyOtp({token_hash:r.token_hash,type:'email'}); if(error) throw Error('Login poora nahi hua. Dobara koshish karein.');
+}
+async function start(){
+  try{
+    if(sb){
+      const {data:{session}}=await sb.auth.getSession(); if(!session) return location.replace("../");   // ek hi login: dashboard par
+      // Naam, department aur role ERP se aate hain (Login Bridge inhe Supabase user par likhta hai)
+      const m=session.user.app_metadata||{};
+      me=m.erp_name||session.user.email; role=m.role==='admin'?'admin':/^crm$/i.test(m.erp_department||'')?'crm':'staff';
+      // Access: Admin ne Access page par 'CRM FMS' tick kiya ho tabhi andar aa sakte hain
+      if(role!=='admin'){
+        const {data:a}=m.erp_code?await sb.from('portal_access').select('systems').eq('code',String(m.erp_code).toLowerCase()).maybeSingle():{data:null};
+        if(!(a&&a.systems.includes('crm'))){ $('#nav').innerHTML=''; $('#who').innerHTML=''; $('#main').innerHTML='<div class="msg">CRM FMS ka access aapko nahi mila hai. Admin se access maangein. <a href="../">← Dashboard</a></div>'; return; }
+      }
+    } else seedDemo();
+    await refresh();
+  }catch(err){
+    const miss=/crm_|PGRST205|does not exist/i.test((err.code||'')+(err.message||''));
+    $('#main').innerHTML=`<div class="msg">${miss?'CRM Desk ki tables abhi Supabase me bani nahi hain. Supabase > SQL Editor me "supabase-schema.sql" ek baar chalayein.':'Data load nahi hua: '+h(err.message||err)}</div>`;
+  }
+}
+document.addEventListener('click',async e=>{
+  if(e.target.id==='logout'){await sb.auth.signOut();return location.replace("../")}
+  const g=k=>{const el=e.target.closest('['+k+']');return el&&el.getAttribute(k)};let v;
+  if(e.target.closest('.modal')&&!g('data-do')) return;
+  if(v=g('data-tab')){tab=v;custOpen=null;render()}
+  else if(v=g('data-do')) doTask(v);
+  else if(v=g('data-grremark')){const i=document.getElementById('rm_'+v);if(!i.value.trim())return i.focus();const gr=S.goods_returns.find(x=>x.id===v);gr.remarks.push({at:new Date().toISOString(),by:me,text:i.value.trim()});await db.upsert('goods_returns',gr);closeLayer();await refresh()}
+  else if(v=g('data-newgr')) newGR(v);
+  else if(e.target.id==='newgr') newGR('');
+  else if(v=g('data-add')){const i=document.getElementById('add_'+v),l=S.settings_lists.find(x=>x.id===v),val=i.value.trim();if(!val)return i.focus();if(l.items.includes(val))return alert('"'+val+'" pehle se hai.');l.items.push(val);await db.upsert('settings_lists',l);await refresh()}
+  else if(v=g('data-del')){const [id,i]=v.split('|'),l=S.settings_lists.find(x=>x.id===id);if(!confirm('"'+l.items[i]+'" ko "'+l.label+'" se hatayein?'))return;l.items.splice(+i,1);await db.upsert('settings_lists',l);await refresh()}
+  else if(v=g('data-order')){e.preventDefault();openOrder(v)}
+  else if(v=g('data-cust')){custOpen=v;render()}
+});
+document.addEventListener('change',e=>{
+  const a=e.target.getAttribute&&e.target.getAttribute('data-assign'); if(a) return reassign(a,e.target.value);
+  if(e.target.id==='me'){me=e.target.value;localStorage.setItem('scd_me',me);showAll=false;render()}
+  if(e.target.id==='allp'){showAll=e.target.checked;render()}
+  const m={fpay:'pay',ffrom:'from',fto:'to',fst:'st'}[e.target.id]; if(m){F[m]=e.target.value;render()}
+});
+document.addEventListener('input',e=>{if(e.target.id==='fq'){F.q=e.target.value;render();const i=$('#fq');i.focus();i.setSelectionRange(F.q.length,F.q.length)}});
+
+/* ===================== 11. DEMO DATA (sirf jab Supabase juda na ho) ===================== */
+function seedDemo(){
+  if(localStorage.getItem('scd_orders')) return;
+  const now=Date.now(), k=m=>new Date(now-m*60000).toISOString();
+  const O=(no,c,p,ha,amt,q,min)=>({id:no,order_no:no,kickstart_at:k(min),order_date:k(min+2),customer:c,phone:p,haste:ha,amount:amt,qty:q,salesperson:null,salesperson_phone:null,dc_no:null,dc_date:null,dc_qty:null,bill_no:null,bill_date:null,bill_amount:null});
+  localStorage.setItem('scd_orders',JSON.stringify([O('SO-DEMO-001','Demo Textile','9000000001','Demo Agency',74920,76,10),O('SO-DEMO-002','Sample Collection','9000000002',null,51600,148,25),O('SO-DEMO-003','Test Marketing','9000000003','Demo Haste',130460,216,300)]));
+  localStorage.setItem('scd_order_items',JSON.stringify([{id:'SO-DEMO-001|A',order_no:'SO-DEMO-001',design:'DESIGN-A',qty:60,rate:1090,stock:25},{id:'SO-DEMO-001|B',order_no:'SO-DEMO-001',design:'DESIGN-B',qty:16,rate:595,stock:141}]));
+}
+db.init().then(start,err=>{$('#main').innerHTML=`<div class="msg">Supabase se judaav nahi hua: ${h(err.message||err)}</div>`});
+</script>
+</body>
+</html>

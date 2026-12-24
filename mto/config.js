@@ -11,6 +11,10 @@ window.MTO_CONFIG = {
   // Google Apps Script web app (photo → Drive, founder email)
   APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzq3A7bGvQk2hwzoHzMOyhHRh1-FzC8v28ytqij2y-Vef4Vg1X338OxB-278lqF4Ssc/exec",       // e.g. "https://script.google.com/macros/s/XXXX/exec"
 
+  // "ERP Login Bridge" Apps Script ka Web app URL (Deploy > Manage deployments, ant me /exec).
+  // Bharte hi sab log ERP wale Employee code + password se login kar payenge.
+  LOGIN_BRIDGE_URL: "",
+
   COMPANY_NAME: "Stree Lifestyle",
   USER_LABEL: "Komal Shah",
 };

@@ -21,18 +21,28 @@ a.tile .tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1
 a.tile h2{font-family:"DM Serif Display",serif;font-weight:400;font-size:25px;margin:12px 0 6px}
 a.tile p{margin:0;color:var(--muted);font-size:14px}
 a.tile .go{display:block;margin-top:16px;font-weight:600;color:var(--brand)}
+
+#login .doors{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--gold-pale);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:16px}
+#login .doors button{border:0;background:none;border-radius:9px;padding:8px 6px;font-weight:600;color:var(--muted);cursor:pointer}
+#login .doors button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(90,60,20,.15)}
+#lBtn{border:0;color:#fff;background:linear-gradient(90deg,#86602f,#b08648);padding:12px;border-radius:10px}
+.empty{color:var(--muted);padding:26px;text-align:center}
 </style>
 </head>
 <body>
 
 <div id="login" class="card" hidden>
   <h2>Stree Lifestyle's Systems</h2>
-  <p>One login for every system.</p>
+  <p id="lSub">Sign in with your ERP code</p>
+  <div class="doors" role="tablist" aria-label="Login type">
+    <button type="button" role="tab" id="doorEmp" aria-selected="true">Employee Login</button>
+    <button type="button" role="tab" id="doorErp" aria-selected="false">ERP Login (Admin)</button>
+  </div>
   <form id="loginForm">
-    <label>Email<input id="lEmail" type="email" autocomplete="username" required></label>
+    <label>Employee code<input id="lEmail" autocomplete="username" required placeholder="e.g. SL05"></label>
     <label>Password<input id="lPass" type="password" autocomplete="current-password" required></label>
     <p id="loginErr" role="alert" hidden></p>
-    <button class="btn pri" type="submit" id="lBtn">Login</button>
+    <button class="btn pri" type="submit" id="lBtn">Sign in</button>
   </form>
 </div>
 
@@ -44,28 +54,9 @@ a.tile .go{display:block;margin-top:16px;font-weight:600;color:var(--brand)}
     <button class="btn sm" id="btnLogout">Logout</button>
   </header>
   <main>
-    <h1 class="ptitle">Dashboard</h1>
-    <p class="psub">Choose a system. You stay signed in across all of them.</p>
-    <div class="tiles">
-      <a class="tile" href="mto/">
-        <span class="tag">Orders</span>
-        <h2>MTO FMS</h2>
-        <p>Made-to-order entries, deadlines, dispatch and reports.</p>
-        <span class="go">Open MTO FMS →</span>
-      </a>
-      <a class="tile" href="ims/" id="tileIMS">
-        <span class="tag">Warehouse</span>
-        <h2>Warehouse IMS</h2>
-        <p>Design-wise stock, sales, and fast, slow and dead movement.</p>
-        <span class="go">Open Warehouse IMS →</span>
-      </a>
-      <a class="tile" href="tools.html">
-        <span class="tag">Tools</span>
-        <h2>Studio &amp; Tools</h2>
-        <p>Barcode studio, fabric codes, chat cleaner and link library.</p>
-        <span class="go">Open tools →</span>
-      </a>
-    </div>
+    <h1 class="ptitle" id="pTitle">Dashboard</h1>
+    <p class="psub" id="pSub"></p>
+    <div class="tiles" id="tiles"></div>
   </main>
 </div>
 
@@ -74,11 +65,26 @@ a.tile .go{display:block;margin-top:16px;font-weight:600;color:var(--brand)}
 <script src="portal.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-function showApp(sess){
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let door = 'emp';   // 'emp' = Employee Login, 'erp' = ERP Login (admin only)
+function setDoor(d){
+  door = d;
+  $('doorEmp').setAttribute('aria-selected', d === 'emp'); $('doorErp').setAttribute('aria-selected', d === 'erp');
+  $('lSub').textContent = d === 'erp' ? 'Admin: every system, settings and access.' : 'Sign in with your ERP code';
+}
+$('doorEmp').onclick = () => setDoor('emp'); $('doorErp').onclick = () => setDoor('erp');
+
+async function showApp(sess){
+  const admin = Portal.isAdmin(sess), w = Portal.who(sess), list = await Portal.access(sess);
   $('login').hidden = true; $('app').hidden = false;
-  const email = sess.user && sess.user.email || '';
-  $('whoami').textContent = (Portal.isAdmin(sess) ? 'Admin' : 'Employee') + ' · ' + email;
-  $('tileIMS').hidden = !Portal.canSeeIMS(sess);
+  $('whoami').textContent = (admin ? 'Admin' : 'Employee') + ' · ' + w.name + (w.code && !admin ? ' (' + w.code + ')' : '');
+  $('pTitle').textContent = admin ? 'ERP Dashboard' : 'My Systems';
+  $('pSub').textContent = admin ? 'Every system, and who can open what.' : 'Only the systems the admin has given you.';
+  const tiles = Portal.SYSTEMS.filter(s => list.includes(s.key));
+  if (admin) tiles.push({ key:'access', name:'Access', tag:'Admin', href:'access.html', text:'Choose which employee can open which system.' });
+  $('tiles').innerHTML = tiles.map(s =>
+    '<a class="tile" href="' + s.href + '"><span class="tag">' + esc(s.tag) + '</span><h2>' + esc(s.name) + '</h2><p>' + esc(s.text) + '</p><span class="go">Open ' + esc(s.name) + ' →</span></a>'
+  ).join('') || '<div class="card empty">Abhi aapko koi system nahi diya gaya hai. Admin se access maangein.</div>';
 }
 function showLogin(msg){
   $('app').hidden = true; $('login').hidden = false;
@@ -88,13 +94,15 @@ $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   $('lBtn').disabled = true; $('lBtn').textContent = 'Signing in…';
   try {
-    await Portal.signIn($('lEmail').value.trim(), $('lPass').value);
-    showApp(await Portal.session());
+    await Portal.signIn($('lEmail').value, $('lPass').value);
+    const sess = await Portal.session();
+    if (door === 'erp' && !Portal.isAdmin(sess)) { await Portal.signOut(); throw new Error('ERP Login sirf Admin ke liye hai. "Employee Login" chunein.'); }
+    await showApp(sess);
   } catch (err) {
-    showLogin(/invalid login/i.test(err.message || '') ? 'Email or password is not correct.' : 'Could not sign in: ' + (err.message || err));
+    showLogin(err.message || String(err));
     $('lPass').value = '';
   }
-  $('lBtn').disabled = false; $('lBtn').textContent = 'Login';
+  $('lBtn').disabled = false; $('lBtn').textContent = 'Sign in';
 });
 $('btnLogout').addEventListener('click', async () => { await Portal.signOut(); showLogin(''); });
 (async () => {
