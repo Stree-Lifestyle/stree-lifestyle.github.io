@@ -205,9 +205,10 @@ function timing(t){
   return at<=new Date(t.planned_at)?'ontime':at<=new Date(t.buffer_at)?'buffer':'late';
 }
 function scoreTask(t){
-  // TODO(human): task poora hone par kitne number milenge?
-  // timing(t) deta hai 'ontime' | 'buffer' | 'late'. Number return karein.
-  return 0;
+  // Samay par = poore number, buffer ke andar = aadhe, late = 0.
+  // Order Details bharna chhota kaam hai (1 number); baaki har process 10 number ka.
+  const full = t.step==='FILL' ? 1 : 10;
+  return {ontime:full, buffer:full/2, late:0}[timing(t)];
 }
 
 /* ===================== 6. STATE ===================== */
