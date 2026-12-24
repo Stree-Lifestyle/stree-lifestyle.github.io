@@ -78,12 +78,12 @@ img.ims-ph{width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px 
       <div class="card"><h2>Movement</h2><div class="ims-chips" id="imsMoveChips"></div></div>
     </div>
     <div class="toolbar">
-      <input id="imsSearch" placeholder="Search design or category…" oninput="renderIMS()" autocomplete="off">
+      <input id="imsSearch" placeholder="Search design, brand or category…" oninput="renderIMS()" autocomplete="off">
       <button class="btn" onclick="loadIMS(true)">↻ Refresh</button>
       <span id="imsCount"></span>
     </div>
     <div class="tbl-wrap">
-      <table><thead><tr><th>Design</th><th>Category</th><th class="num">Produced</th><th class="num">Sold</th><th class="num">Stock</th><th>Last sale</th><th class="num">Stock %</th><th>Stock level</th><th class="num">Sell-through</th><th class="num">Days since sale</th><th>Movement</th></tr></thead>
+      <table><thead><tr><th>Design</th><th>Brand</th><th>Category</th><th class="num">Produced</th><th class="num">Sold</th><th class="num">Stock</th><th>Last sale</th><th class="num">Stock %</th><th>Stock level</th><th class="num">Sell-through</th><th class="num">Days since sale</th><th>Movement</th></tr></thead>
       <tbody id="imsBody"></tbody></table>
     </div>
   </main>
@@ -98,8 +98,6 @@ img.ims-ph{width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px 
 function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),3200); }
 /* ================= WAREHOUSE IMS ================= */
 /* Reads the IMS sheet (tab "Warehouse") that is filled from Vastra ERP. The sheet must be shared "Anyone with link -> Viewer". */
-const IMS_SHEET_ID = '13UqezoOSjrhsTWVsASlOGJz-Fs_PWVqzkhgtgU6jNMA';
-const IMS_TAB = 'Warehouse';
 const IMS_LEVELS = [['Excess stock','lv-excess'],['Normal Stock','lv-normal'],['Avg Stock','lv-avg'],['Below 33%','lv-low'],['Negative Stock','lv-neg']];
 const IMS_MOVES = [['Fast Moving','lv-normal'],['Slow Moving','lv-avg'],['Dead Stock','lv-low'],['No Sale Yet','lv-none']];
 const IMS_CLS = Object.fromEntries(IMS_LEVELS.concat(IMS_MOVES));
@@ -124,25 +122,22 @@ function imsZoomMove(e){
   z.style.left=x+'px'; z.style.top=y+'px';
 }
 function setImsBadge(cls,txt){ const b=document.getElementById('imsBadge'); b.className='src-badge '+cls; b.textContent=txt; }
+let imsAsOf='';
 async function loadIMS(manual){
   setImsBadge('loading','Loading…');
   try{
-    const url='https://docs.google.com/spreadsheets/d/'+IMS_SHEET_ID+'/gviz/tq?tqx=out:json&sheet='+encodeURIComponent(IMS_TAB)+'&range=A2:L&headers=1&t='+Date.now();
-    const res=await fetch(url);
-    if(!res.ok) throw new Error('HTTP '+res.status);
-    const text=await res.text();
-    const json=JSON.parse(text.substring(text.indexOf('{'), text.lastIndexOf('}')+1));
-    const val=c=>c==null||c.v==null?'':c.v;
-    const fmtd=c=>c==null?'':(c.f!=null?c.f:(c.v==null?'':c.v));
-    const n=c=>{const v=val(c); return v===''||isNaN(Number(v))?null:Number(v);};
-    const pct=c=>{const v=n(c); return v==null?null:Math.round(v*100);};
-    const rows=(json.table.rows||[]).map(r=>r.c||[]).filter(c=>val(c[0])!=='').map(c=>({
-      design:String(fmtd(c[0])), category:String(val(c[1])), produced:n(c[2]), sold:n(c[3]), stock:n(c[4]),
-      lastSale:String(fmtd(c[5])), stockPct:pct(c[6]), level:String(val(c[7])), sellThru:pct(c[8]), days:n(c[9]), move:String(val(c[10])), photo:imsPhoto(val(c[11]))
+    // Data lives in Supabase (table ims_designs). Only an admin login can read it.
+    const { data, error } = await Portal.db.from('ims_designs').select('*').order('stock',{ascending:false}).range(0,4999);
+    if(error) throw new Error(error.message);
+    const pc=v=>v==null?null:Math.round(Number(v)*100);
+    const rows=(data||[]).map(d=>({
+      design:String(d.design||''), category:String(d.category||''), brand:String(d.brand||''), produced:d.produced, sold:d.sold, stock:d.stock,
+      lastSale:d.last_sale||'', stockPct:pc(d.stock_pct), level:String(d.stock_level||''), sellThru:pc(d.sell_through), days:d.days_since_sale, move:String(d.movement||''), photo:imsPhoto(d.photo_url||'')
     }));
+    imsAsOf=(data&&data[0]&&data[0].as_of)||'';
     if(!rows.length) throw new Error('No data rows');
     ims=rows;
-    setImsBadge('live','● Live ('+rows.length.toLocaleString('en-IN')+' designs)');
+    setImsBadge('live','● '+rows.length.toLocaleString('en-IN')+' designs'+(imsAsOf?' · Vastra data as of '+imsAsOf:''));
     if(manual) toast('IMS refreshed — '+rows.length+' designs loaded');
   }catch(e){
     console.error('IMS load failed:', e);
@@ -173,14 +168,14 @@ function renderIMS(){
   imsChips('imsLevelChips',IMS_LEVELS,imsLevel,'level');
   imsChips('imsMoveChips',IMS_MOVES,imsMove,'move');
   const q=(document.getElementById('imsSearch').value||'').toLowerCase();
-  const rows=ims.filter(r=>(!imsLevel||r.level===imsLevel)&&(!imsMove||r.move===imsMove)&&(!q||(r.design+' '+r.category).toLowerCase().includes(q)))
+  const rows=ims.filter(r=>(!imsLevel||r.level===imsLevel)&&(!imsMove||r.move===imsMove)&&(!q||(r.design+' '+r.category+' '+r.brand).toLowerCase().includes(q)))
                 .sort((a,b)=>(b.stock||0)-(a.stock||0));
   document.getElementById('imsCount').textContent=rows.length.toLocaleString('en-IN')+' designs · '+rows.reduce((a,b)=>a+(b.stock||0),0).toLocaleString('en-IN')+' pcs';
   const chip=v=>'<span class="chip '+(IMS_CLS[v]||'lv-none')+'">'+esc(v)+'</span>';
   document.getElementById('imsBody').innerHTML=rows.slice(0,900).map(r=>
-    '<tr><td><div class="ims-des">'+(r.photo?'<img class="ims-ph" loading="lazy" alt="" src="'+esc(r.photo)+'" onerror="this.outerHTML=\'<span class=ims-noph>Photo not found</span>\'">':'<span class="ims-noph">Photo not found</span>')+'<strong>'+esc(r.design)+'</strong></div></td><td style="color:var(--muted)">'+esc(r.category)+'</td><td class="num">'+num(r.produced)+'</td><td class="num">'+num(r.sold)+'</td><td class="num"><strong>'+num(r.stock)+'</strong></td>'+
+    '<tr><td><div class="ims-des">'+(r.photo?'<img class="ims-ph" loading="lazy" alt="" src="'+esc(r.photo)+'" onerror="this.outerHTML=\'<span class=ims-noph>Photo not found</span>\'">':'<span class="ims-noph">Photo not found</span>')+'<strong>'+esc(r.design)+'</strong></div></td><td>'+esc(r.brand)+'</td><td style="color:var(--muted)">'+esc(r.category)+'</td><td class="num">'+num(r.produced)+'</td><td class="num">'+num(r.sold)+'</td><td class="num"><strong>'+num(r.stock)+'</strong></td>'+
     '<td>'+esc(r.lastSale)+'</td><td class="num">'+(r.stockPct==null?'':r.stockPct+'%')+'</td><td>'+chip(r.level)+'</td><td class="num">'+(r.sellThru==null?'':r.sellThru+'%')+'</td><td class="num">'+num(r.days)+'</td><td>'+chip(r.move)+'</td></tr>'
-  ).join('')||'<tr><td colspan="11" style="color:var(--muted)">'+(ims.length?'No matching designs.':'IMS data could not be loaded. Press Refresh to try again.')+'</td></tr>';
+  ).join('')||'<tr><td colspan="12" style="color:var(--muted)">'+(ims.length?'No matching designs.':'IMS data could not be loaded. Press Refresh to try again.')+'</td></tr>';
 }
 
 

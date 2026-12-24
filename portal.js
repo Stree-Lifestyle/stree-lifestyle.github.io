@@ -30,5 +30,5 @@
   }
   function canSeeIMS(sess) { return isAdmin(sess); }
 
-  window.Portal = { ready, session, signIn, signOut, isAdmin, canSeeIMS, company: C.COMPANY_NAME || "Stree Lifestyle" };
+  window.Portal = { ready, db: sb, session, signIn, signOut, isAdmin, canSeeIMS, company: C.COMPANY_NAME || "Stree Lifestyle" };
 })();
