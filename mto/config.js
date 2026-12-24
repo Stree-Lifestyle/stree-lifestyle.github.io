@@ -13,7 +13,7 @@ window.MTO_CONFIG = {
 
   // "ERP Login Bridge" Apps Script ka Web app URL (Deploy > Manage deployments, ant me /exec).
   // Bharte hi sab log ERP wale Employee code + password se login kar payenge.
-  LOGIN_BRIDGE_URL: "",
+  LOGIN_BRIDGE_URL: "https://script.google.com/macros/s/AKfycbxSx-qbRWTgblnFlFvqiL2I9uu5sspJkQfI4XxXk7lJ082vJIPnY_xyumAfP_uYoxj7gA/exec",
 
   COMPANY_NAME: "Stree Lifestyle",
   USER_LABEL: "Komal Shah",
