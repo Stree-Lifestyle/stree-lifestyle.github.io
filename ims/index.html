@@ -169,12 +169,22 @@ function imsZoomMove(e){
 }
 function setImsBadge(cls,txt){ const b=document.getElementById('imsBadge'); b.className='src-badge '+cls; b.textContent=txt; }
 let imsAsOf='';
+/* View-only link: stree-lifestyle.github.io/ims/#view=<key>. No login; the key is checked by Supabase
+   (function ims_shared), which returns the data only for a key that exists and is not revoked. */
+const IMS_SHARE=(location.hash.match(/[#&]view=([A-Za-z0-9]{20,})/)||[])[1]||'';
+async function imsShared(){
+  const { data, error } = await Portal.db.rpc('ims_shared',{ p_token: IMS_SHARE });
+  if(error) throw new Error(error.message);
+  if(!data) throw new Error('This view link is not valid any more');
+  return data;
+}
 async function loadIMS(manual){
   setImsBadge('loading','Loading…');
   try{
     // Data lives in Supabase (table ims_designs). Only an admin login can read it.
-    const { data, error } = await Portal.db.from('ims_designs').select('*').order('stock',{ascending:false}).range(0,4999);
-    if(error) throw new Error(error.message);
+    let data;
+    if(IMS_SHARE){ const sh=await imsShared(); data=sh.designs||[]; riz=sh.riz||[]; rizLoaded=true; renderRiz(); }
+    else { const r=await Portal.db.from('ims_designs').select('*').order('stock',{ascending:false}).range(0,4999); if(r.error) throw new Error(r.error.message); data=r.data; }
     const pc=v=>v==null?null:Math.round(Number(v)*100);
     const rows=(data||[]).map(d=>({
       design:String(d.design||''), category:String(d.category||''), brand:String(d.brand||''), produced:d.produced, sold:d.sold, stock:d.stock,
@@ -188,7 +198,7 @@ async function loadIMS(manual){
   }catch(e){
     console.error('IMS load failed:', e);
     ims=[];
-    setImsBadge('demo','Data not reachable');
+    setImsBadge('demo',IMS_SHARE&&/not valid/.test(e.message)?'This view link is not valid any more':'Data not reachable');
     if(manual) toast('Could not load IMS data');
   }
   renderIMS();
@@ -236,9 +246,9 @@ function imsTab(t){
 }
 async function loadRiz(manual){
   try{
-    const { data, error } = await Portal.db.from('ims_rizabella_stock').select('*').order('line_no').range(0,9999);
-    if(error) throw new Error(error.message);
-    riz=data||[]; rizLoaded=true;
+    if(IMS_SHARE){ riz=(await imsShared()).riz||[]; }
+    else { const { data, error } = await Portal.db.from('ims_rizabella_stock').select('*').order('line_no').range(0,9999); if(error) throw new Error(error.message); riz=data||[]; }
+    rizLoaded=true;
     if(manual) toast('Rizabella stock refreshed — '+riz.length+' lines');
   }catch(e){ console.error('Rizabella load failed:',e); riz=[]; if(manual) toast('Could not load Rizabella stock'); }
   renderRiz();
@@ -335,6 +345,16 @@ function rizPdf(){
 
 /* Signed-in users only: anyone else goes back to the dashboard login. */
 (async () => {
+  if (IMS_SHARE) {
+    document.getElementById('app').hidden = false;
+    document.getElementById('whoami').textContent = 'View only';
+    document.getElementById('btnLogout').hidden = true;
+    document.querySelector('header.top a.btn').hidden = true;
+    document.getElementById('imsBody').addEventListener('mousemove', imsZoomMove);
+    document.getElementById('imsBody').addEventListener('mouseleave', () => { document.getElementById('imsZoom').style.display = 'none'; });
+    loadIMS(false);
+    return;
+  }
   const sess = await Portal.session();
   if (!sess) { location.replace('../'); return; }
   const email = sess.user && sess.user.email || '';
