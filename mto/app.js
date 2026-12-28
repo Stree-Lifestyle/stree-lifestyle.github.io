@@ -163,7 +163,7 @@ function makeDemoApi() {
     async updateItem(id, patch) {
       const it = db.items.find(i => i.id === id);
       Object.keys(patch).forEach(k => { if (txt(it[k]) !== txt(patch[k])) elog("line", it, k, it[k], patch[k]); });
-      Object.assign(it, patch); save(db);
+      Object.assign(it, patch); if ("is_manual" in patch) it.verified = !patch.is_manual; save(db);
     },
     async updateOrder(id, p) {
       const o = db.orders.find(x => x.id === id), oldC = db.clients.find(c => c.id === o.client_id);
@@ -365,6 +365,12 @@ const seriesBlock = dn => {
 };
 const REG_LABEL = "Registered in MTO · Production check pending";
 const isManualNo = dn => !!norm(dn) && !S.designMap.has(norm(dn));
+/* A line may be saved WITHOUT a Style No. It is then "pending": the system makes an
+   auto-generated delegation task for it, and the Style No. is added later from Edit. */
+const PENDING = "STYLE NO. PENDING";
+const dnShow = dn => norm(dn) || PENDING;
+const rowUsed = r => !!(r.design_no.trim() || r.colors.length || r.photos.length || String(r.note || "").trim() || r.size || r.sets !== "");
+const PENDING_BADGE = '<span class="badge bad" title="Saved without a Style No. Add it from Edit.">● Style No. pending</span>';
 
 function rowState(r) {
   const dn = norm(r.design_no);
@@ -398,12 +404,12 @@ function renderEntryRows() {
 }
 
 function updateTotals() {
-  const used = entryRows.filter(r => r.design_no.trim());
+  const used = entryRows.filter(rowUsed);
   const qty = used.reduce((s, r) => s + (+r.qty || 0), 0);
   const sets = used.reduce((s, r) => s + (+r.sets || 0), 0);
   const val = used.reduce((s, r) => s + (+r.qty || 0) * (+r.rate || 0), 0);
-  const manual = used.filter(r => isManualNo(r.design_no)).length;
-  $("#enTotals").innerHTML = `${used.length} designs · ${sets} sets · ${qty} pcs · ₹${inr(val)}${manual ? ` · <span class="badge bad">${manual} manual</span>` : ""}`;
+  const manual = used.filter(r => isManualNo(r.design_no)).length, pend = used.filter(r => !r.design_no.trim()).length;
+  $("#enTotals").innerHTML = `${used.length} designs · ${sets} sets · ${qty} pcs · ₹${inr(val)}${manual ? ` · <span class="badge bad">${manual} manual</span>` : ""}${pend ? ` · <span class="badge bad">${pend} without Style No.</span>` : ""}`;
 }
 
 function syncDeadlineField(reset) {
@@ -443,7 +449,7 @@ function wireEntry() {
     if (e.target.closest("[data-pickdesign]")) pickRowDesign(i);
     if (e.target.closest("[data-color]")) pickColors(entryRows[i].colors, c => { entryRows[i].colors = c; renderEntryRows(); });
   });
-  $("#btnAddRow").onclick = () => { if (entryRows[entryRows.length - 1].design_no.trim()) { entryRows.push(blankRow()); renderEntryRows(); } pickRowDesign(entryRows.length - 1); };
+  $("#btnAddRow").onclick = () => { if (rowUsed(entryRows[entryRows.length - 1])) { entryRows.push(blankRow()); renderEntryRows(); } pickRowDesign(entryRows.length - 1); };
   $("#btnColorAll").onclick = () => pickColors([], c => { entryRows.forEach(r => (r.colors = [...c])); renderEntryRows(); }, "Colours for all lines");
   $("#btnBulk").onclick = bulkAdd;
   $("#btnClear").onclick = clearEntry;
@@ -554,7 +560,7 @@ const usedDesigns = skip => new Set(entryRows.filter((r, i) => i !== skip).map(r
 
 function bulkAdd() {
   designPicker({ exclude: usedDesigns(-1), onDone: (list, qty) => {
-    entryRows = entryRows.filter(r => r.design_no.trim());
+    entryRows = entryRows.filter(rowUsed);
     list.forEach(d => entryRows.push({ ...blankRow(), design_no: d.design_no, qty, rate: d.price ?? "", _autoRate: true }));
     renderEntryRows(); toast(`${list.length} designs added`);
   } });
@@ -602,8 +608,8 @@ function clearEntry() {
 async function saveEntry(e) {
   e.preventDefault();
   const msg = $("#enMsg"); msg.className = "err";
-  const items = entryRows.filter(r => r.design_no.trim());
-  if (!items.length) { msg.textContent = "Select at least one style"; return; }
+  const items = entryRows.filter(rowUsed);
+  if (!items.length) { msg.textContent = "Fill at least one line (a Style No., or colours / a photo / a note if the Style No. is not known yet)"; return; }
   if (items.some(r => !(+r.qty > 0))) { msg.textContent = "Qty must be 1 or more on every line"; return; }
   if (items.some(r => r.sets !== "" && !(Number.isInteger(+r.sets) && +r.sets > 0))) { msg.textContent = "Sets must be a whole number (1, 2, 3 …) or left empty"; return; }
   const od = $("#enDate").value, dl = $("#enDeadline").value;
@@ -626,7 +632,7 @@ async function saveEntry(e) {
       const photos = [];
       for (const p of r.photos) {
         tick();
-        photos.push({ url: DEMO ? "" : await uploadPhoto(p.file, client, od, norm(r.design_no)), thumb: await imageData(p.file, 360, 0.72) });
+        photos.push({ url: DEMO ? "" : await uploadPhoto(p.file, client, od, norm(r.design_no) || "PENDING"), thumb: await imageData(p.file, 360, 0.72) });
       }
       payloadItems.push({ design_no: norm(r.design_no), is_manual: isManualNo(r.design_no), colors: r.colors, size: r.size || "",
         sets: r.sets === "" ? "" : +r.sets, qty: +r.qty, rate: r.rate === "" ? "" : +r.rate, note: r.note.trim(), photos });
@@ -708,10 +714,10 @@ function renderCustomers() {
 }
 
 /* एक लाइन = एक विज़िट: तारीख · डिज़ाइन (कलर ×qty), … · स्टेटस */
-const lineText = i => `${norm(i.design_no)}${i.is_manual && !i.verified ? " [MANUAL]" : ""}${i.colors?.length ? " (" + i.colors.join("/") + ")" : ""}${i.size ? " " + i.size : ""}${i.sets ? " · " + i.sets + " set" : ""} ×${i.qty}`;
+const lineText = i => `${dnShow(i.design_no)}${i.is_manual && !i.verified ? " [MANUAL]" : ""}${i.colors?.length ? " (" + i.colors.join("/") + ")" : ""}${i.size ? " " + i.size : ""}${i.sets ? " · " + i.sets + " set" : ""} ×${i.qty}`;
 const visitLine = o => (o.items || []).map(lineText).join(", ");
 const itemRate = i => i.rate ?? S.designMap.get(norm(i.design_no))?.price ?? null;
-const styleCell = i => norm(i.design_no) + (i.is_manual ? (i.verified ? "\nVerified" : "\nMANUAL") : "");
+const styleCell = i => dnShow(i.design_no) + (i.is_manual ? (i.verified ? "\nVerified" : "\nMANUAL") : "");
 const statusCell = i => { const z = deadlineZone(i); return i.status + (z.label && z.zone !== "none" ? "\n" + z.label : ""); };
 
 function timelineReport(cid) {
@@ -782,6 +788,7 @@ function showTimeline(cid) {
    ORDERS / DISPATCH
    ===================================================================== */
 function manualBadge(r) {
+  if (!norm(r.design_no)) return PENDING_BADGE;
   if (!r.is_manual) return "";
   return r.verified ? `<span class="badge ok" title="Manual — verified">● Verified</span>`
     : `<span class="badge bad" title="Typed by hand. Turns green when Production has this number in its list.">● Manual</span>`;
@@ -816,7 +823,7 @@ function renderOrders() {
   $("#ordBody").innerHTML = rows.map((r, k) => `
     <tr class="${zones[k] === "red" ? "zred" : ""}">
       <td>${fmtD(r.order_date)}</td><td><a href="#" data-cid="${r.client_id}">${esc(r.client_name)}</a></td>
-      <td><b>${esc(r.design_no)}</b> ${manualBadge(r)}</td>
+      <td><b>${esc(dnShow(r.design_no))}</b> ${manualBadge(r)}</td>
       <td><div class="phrow">${photoImgs(r.photos)}</div></td>
       <td><span class="chips">${(r.colors || []).map(c => `<span class="chip"><i class="dot" style="background:${colorHex(c)}"></i>${esc(c)}</span>`).join("")}</span></td>
       <td>${esc(r.size || "")}</td><td class="n">${r.sets ?? ""}</td>
@@ -845,7 +852,7 @@ function deadlineDialog(id) {
   const max = first ? addDays(o.order_date, MAX_DEADLINE_DAYS) : revisedDeadlineLimit(it);
   const start = first ? max : (it.deadline > min ? it.deadline : min);
   openDialog(first ? "Set deadline" : "Revise deadline", `
-    <p style="margin:0 0 10px"><b>${esc(norm(it.design_no))}</b> · ${esc(o.client?.name || "")} · ordered ${fmtD(o.order_date)}</p>
+    <p style="margin:0 0 10px"><b>${esc(dnShow(it.design_no))}</b> · ${esc(o.client?.name || "")} · ordered ${fmtD(o.order_date)}</p>
     ${first ? "" : `<div class="disclaimer">⚠ Current deadline <b>${fmtD(it.deadline)}</b> (first deadline ${fmtD(it.deadline_original)}). A revised deadline puts this line in the <b>RED zone</b> and it stays red.</div>`}
     <label class="f" style="max-width:240px;margin-top:10px">${first ? "Deadline" : "New deadline"}<input type="date" id="ddDate" min="${min}" max="${max}" value="${start}"></label>
     <div class="hint" id="ddInfo"></div>`,
@@ -908,10 +915,11 @@ function editItemDialog(id) {
   const st = { design_no: norm(it.design_no), colors: [...(it.colors || [])], size: it.size || "", sets: it.sets ?? "", qty: it.qty, rate: it.rate ?? "", note: it.note || "",
     keep: [...(it.photos || [])], removed: [], added: [] };
   const sizes = [...S.sizes, ...(st.size && !S.sizes.includes(st.size) ? [st.size] : [])];
-  openDialog(`Edit line: ${norm(it.design_no)}`, `
+  const pending = !norm(it.design_no);
+  openDialog(`Edit line: ${dnShow(it.design_no)}`, `
     <p class="muted" style="margin:0 0 10px">${esc(o.client?.name || "")} · ordered ${fmtD(o.order_date)}. Every change is saved in the Edit History with your login and the time.</p>
     <div class="grid">
-      <label class="f">Style No. 🔒<input id="edDesign" value="${esc(st.design_no)}" readonly disabled><span id="edDesignSt" class="small"></span></label>
+      <label class="f">Style No. ${pending ? "" : "🔒"}${pending ? `<input id="edDesign" list="dlDesigns" autocomplete="off" placeholder="Type or pick the Style No. (or leave empty)">` : `<input id="edDesign" value="${esc(st.design_no)}" readonly disabled>`}<span id="edDesignSt" class="small"></span></label>
       <label class="f">Size<select id="edSize"><option value="">Select…</option>${sizes.map(z => `<option ${z === st.size ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></label>
       <label class="f">Sets<input id="edSets" type="number" min="1" step="1" value="${esc(st.sets)}"></label>
       <label class="f">Qty (pcs)<input id="edQty" type="number" min="1" value="${esc(st.qty)}"></label>
@@ -925,11 +933,12 @@ function editItemDialog(id) {
       <div class="phrow" id="edPhotos"></div></div>
     <div class="disclaimer">⚠ ${DISCLAIMER}<br>A saved Style No. cannot be changed here. If it is wrong, only the Production department can correct it (or delete this line and add it again with the right number).</div>`,
     [["Cancel", "", closeDialog], ["Save changes", "pri", async btn => {
-      const dn = norm(it.design_no), qty = +$("#edQty").value, sets = $("#edSets").value, rate = $("#edRate").value;
-      if (!dn) { toast("Style No. cannot be empty"); return; }
+      const dn = norm(st.design_no), qty = +$("#edQty").value, sets = $("#edSets").value, rate = $("#edRate").value;
+      if (seriesBlock(dn)) { toast("❌ " + seriesBlock(dn), 7000); return; }
       if (!(qty > 0)) { toast("Qty must be 1 or more"); return; }
       if (sets !== "" && !(Number.isInteger(+sets) && +sets > 0)) { toast("Sets must be a whole number or empty"); return; }
       const patch = {};
+      if (pending && dn) { patch.design_no = dn; patch.is_manual = isManualNo(dn); }
       if (st.colors.join("|") !== (it.colors || []).join("|")) patch.colors = st.colors;
       if (($("#edSize").value || null) !== (it.size || null)) patch.size = $("#edSize").value || null;
       if ((sets === "" ? null : +sets) !== (it.sets ?? null)) patch.sets = sets === "" ? null : +sets;
@@ -941,7 +950,7 @@ function editItemDialog(id) {
       try {
         if (st.added.length && !DEMO && !C.APPS_SCRIPT_URL) throw new Error("Photo upload needs APPS_SCRIPT_URL in config.js");
         const photos = [];
-        for (const p of st.added) photos.push({ url: DEMO ? "" : await uploadPhoto(p.file, o.client?.name || "", o.order_date, dn), thumb: await imageData(p.file, 360, 0.72) });
+        for (const p of st.added) photos.push({ url: DEMO ? "" : await uploadPhoto(p.file, o.client?.name || "", o.order_date, dn || "PENDING"), thumb: await imageData(p.file, 360, 0.72) });
         if (Object.keys(patch).length) await api.updateItem(id, patch);
         for (const pid of st.removed) await api.removePhoto(pid);
         if (photos.length) await api.addPhotos(id, photos, st.keep.length);
@@ -966,7 +975,8 @@ function editItemDialog(id) {
     hydrateThumbs($("#edPhotos"));
     $("#edPhotoAdd").onchange = e => { [...e.target.files].filter(f => f.type.startsWith("image/")).forEach(file => st.added.push({ file, url: URL.createObjectURL(file) })); drawPhotos(); };
   };
-  const drawDesignSt = () => { $("#edDesignSt").innerHTML = it.is_manual && !it.verified ? `<span class="badge bad">● Manual · not verified</span>` : `<span class="badge ok">● In the FMS list</span>`; };
+  const drawDesignSt = () => { if (pending) { $("#edDesignSt").innerHTML = st.design_no ? `<b>${esc(st.design_no)}</b> ${isManualNo(st.design_no) ? '<span class="badge bad">● Manual</span>' : '<span class="badge ok">● In the FMS list</span>'} · cannot be changed after saving` : PENDING_BADGE; return; } $("#edDesignSt").innerHTML = it.is_manual && !it.verified ? `<span class="badge bad">● Manual · not verified</span>` : `<span class="badge ok">● In the FMS list</span>`; };
+  if (pending) $("#edDesign").oninput = e => { st.design_no = norm(e.target.value); drawDesignSt(); };
   $("#edColorBtn").onclick = addColor;
   $("#edColorAdd").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); addColor(); } };
   $("#edColorAdd").onchange = addColor;
@@ -1015,8 +1025,8 @@ const historyTable = rep => `<div class="tbl-wrap"><table><thead><tr>${rep.colum
 async function showItemHistory(id) {
   const it = findItem(id); if (!it) return;
   try { S.editlog = await api.editLog(); } catch (e) { toast("❌ " + e.message, 5000); return; }
-  const rep = historyReport(S.editlog.filter(r => r.item_id === id), `Edit History ${norm(it.design_no)}`);
-  openDialog(`Edit history of ${norm(it.design_no)}: ${rep.rows.length} changes`, historyTable(rep), [["⬇ PDF", "", () => exportPdf(rep)], ["⬇ Excel", "", () => exportXlsx(rep)]]);
+  const rep = historyReport(S.editlog.filter(r => r.item_id === id), `Edit History ${dnShow(it.design_no)}`);
+  openDialog(`Edit history of ${dnShow(it.design_no)}: ${rep.rows.length} changes`, historyTable(rep), [["⬇ PDF", "", () => exportPdf(rep)], ["⬇ Excel", "", () => exportXlsx(rep)]]);
 }
 
 function historyRows() {
@@ -1047,7 +1057,7 @@ function wireOrders() {
     const eo = q("[data-editorder]"); if (eo) return editOrderDialog(+eo.dataset.editorder);
     const di = q("[data-delitem]"); if (di) {
       const it = findItem(+di.dataset.delitem), o = orderOfItem(+di.dataset.delitem); if (!it || !o) return;
-      return confirmDelete(`Order line <b>${esc(norm(it.design_no))}</b> × ${it.qty} of <b>${esc(o.client?.name || "")}</b> (${fmtD(o.order_date)}).`, () => api.deleteItem(it.id));
+      return confirmDelete(`Order line <b>${esc(dnShow(it.design_no))}</b> × ${it.qty} of <b>${esc(o.client?.name || "")}</b> (${fmtD(o.order_date)}).`, () => api.deleteItem(it.id));
     }
     const dv = q("[data-delorder]"); if (dv) {
       const o = S.orders.find(x => x.id === +dv.dataset.delorder); if (!o) return;
@@ -1070,7 +1080,7 @@ function wireOrders() {
 function computeDemand(rows) {
   const m = new Map();
   for (const r of rows) {
-    if (r.status === "Cancelled") continue;
+    if (r.status === "Cancelled" || !r.design_no) continue;   // a line without a Style No. is not a design yet
     const d = m.get(r.design_no) || { design_no: r.design_no, name: S.designMap.get(r.design_no)?.design_name || "", is_manual: false, unverified: false, total_sets: 0,
       orders: new Set(), clients: new Set(), total_qty: 0, total_value: 0, rateQty: 0, rateSum: 0, dispatched: 0, pending: 0, last: "" };
     d.orders.add(r.order_id); d.clients.add(r.client_id);
