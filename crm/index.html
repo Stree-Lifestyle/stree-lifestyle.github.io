@@ -207,10 +207,8 @@ function timing(t){
   return at<=new Date(t.planned_at)?'ontime':at<=new Date(t.buffer_at)?'buffer':'late';
 }
 function scoreTask(t){
-  // Samay par = poore number, buffer ke andar = aadhe, late = 0.
-  // Order Details bharna chhota kaam hai (1 number); baaki har process 10 number ka.
-  const full = t.step==='FILL' ? 1 : 10;
-  return {ontime:full, buffer:full/2, late:0}[timing(t)];
+  // Stree ka niyam: score minus me. Buffer ke baad poora hua kaam = late (-1), warna 0.
+  return timing(t)==='late' ? -1 : 0;
 }
 
 /* ===================== 6. STATE ===================== */
@@ -316,9 +314,9 @@ function taskRow(t,withOrder=true){
   return `<tr><td><b>${STEPS[t.step].n}</b></td><td>${h(t.title)}${withOrder?`<br><a href="#" data-order="${h(o.id)}">${h(o.order_no)}</a> · ${h(o.customer)}`:''}</td>
     <td>${t.done_at||role==='staff'?h(t.assignee):`<select data-assign="${h(t.id)}">${people.map(p=>`<option ${p===t.assignee?'selected':''}>${h(p)}</option>`).join('')}</select>`}</td>
     <td>${dt(t.planned_at)}<br><small>Buffer: ${dt(t.buffer_at)}</small></td><td>${t.done_at?dt(t.done_at):'—'}</td><td>${chip(t)}</td>
-    <td>${t.done_at?`<b>${t.score??0}</b>`:`<button class="b sm" data-do="${h(t.id)}">Karein ✓</button>`}</td></tr>`;
+    <td>${t.done_at?(timing(t)==='late'?'<b class="short">Late hua</b>':'<b>Samay par ✓</b>'):`<button class="b sm" data-do="${h(t.id)}">Karein ✓</button>`}</td></tr>`;
 }
-const taskHead='<tr><th>Step</th><th>Kaam</th><th>Kiska kaam</th><th>Planned</th><th>Actual</th><th>Status</th><th>Action / Score</th></tr>';
+const taskHead='<tr><th>Step</th><th>Kaam</th><th>Kiska kaam</th><th>Planned</th><th>Actual</th><th>Status</th><th>Action</th></tr>';
 function vTasks(){
   if(showAll===null) showAll=role==='admin';   // Admin ko shuru se sabke tasks dikhein
   const all=showAll&&role!=='staff';
@@ -345,7 +343,7 @@ function vFlow(){
   const head='<tr><th>Step</th><th>Kaam</th><th>Kaun karega</th><th>Kab khulta hai</th><th>Samay</th><th>Kya bharna hai (sab mandatory, na ho to NA)</th></tr>';
   return `<div class="card"><h2>Stree CRM Desk ka Flow</h2>
     <div class="where">Kickstart apne aap: Vastra me Order Form bante hi order yahan aata hai (har ghante), timestamp lagta hai, aur "Data" + "Process 1" ke task CRM ko mil jaate hain.</div>
-    <div class="hint" style="margin-bottom:8px">Har step poora hote hi agla step apne aap sahi vyakti ke "My Tasks" me khul jaata hai. Samay par = 10 number, buffer (10% zyada) ke andar = 5, uske baad = 0. Data bharne ke 1 / 0.5 / 0.</div>
+    <div class="hint" style="margin-bottom:8px">Har step poora hote hi agla step apne aap sahi vyakti ke "My Tasks" me khul jaata hai. Har step ko 10% zyada samay (buffer) milta hai. Buffer ke baad kiya = "late", buffer nikal gaya aur kiya hi nahi = "nahi hua". Score minus pratishat me Scoreboard par dikhta hai.</div>
     <div class="scroll"><table>${head}${FLOW.map(row).join('')}</table></div></div>
   <div class="card"><h2>Delivery Deadline</h2><div class="lockbar">Cash order: Kickstart se <b>7 din</b> (+ aadha din buffer) · Credit order: usi din, yaani <b>9 kaam ke ghante</b> (+ aadha din buffer). Kaam ke ghante: 10 se 7, Somvar se Shanivar.</div></div>
   <div class="card"><h2>Goods Return ka Flow</h2><div class="hint" style="margin-bottom:8px">"Goods Return" tab se, ya kisi order ke andar "+ Is order ka Goods Return" se bharein. Decision chunte hi task apne aap sahi vyakti ko chala jaata hai.</div>
@@ -390,12 +388,28 @@ function vCustomers(){
     ${custStats().map(c=>`<tr class="click" data-cust="${h(c.name)}"><td><b>${h(c.name)}</b></td><td>${h(c.phone)}</td><td class="num">${c.orders}</td><td class="num">${rs(c.amount)}</td><td class="num">${c.grs}</td><td class="num">${c.grQty}</td><td class="num ${c.grAmt?'short':''}">${rs(c.grAmt)}</td></tr>`).join('')}</table></div></div>
     ${custOpen?`<h3>${h(custOpen)} ke Goods Returns</h3>`+(S.goods_returns.filter(g=>g.customer===custOpen).map(grCard).join('')||'<div class="empty">Is customer ka koi Goods Return nahi.</div>'):''}`;
 }
+// SCORE (Stree ka tareeka): hamesha minus pratishat. 0 sabse achha, -100 sabse kharab.
+//  - Gine jaate hain sirf woh task jinka samay (buffer ke saath) nikal chuka hai, ya jo poore ho chuke hain.
+//  - "Kaam nahi hua %"  = samay nikal gaya aur abhi tak nahi kiya
+//  - "Kaam late hua %"  = kiya, par buffer ke baad
+//  - Jis task ka samay abhi baaki hai woh score me nahi aata.
+function scoreRows(){
+  const m={}, now=Date.now();
+  const row=n=>m[n]||(m[n]={n,due:0,ontime:0,late:0,notdone:0,coming:0});
+  S.tasks.forEach(t=>{
+    if(t.done_at){const p=row(t.assignee);p.due++;timing(t)==='late'?p.late++:p.ontime++}
+    else if(now>new Date(t.buffer_at)){const p=row(t.assignee);p.due++;p.notdone++}
+    else row(t.assignee).coming++;
+  });
+  return Object.values(m).map(p=>Object.assign(p,{pNot:p.due?-Math.round(p.notdone*100/p.due):0,pLate:p.due?-Math.round(p.late*100/p.due):0}));
+}
 function vScore(){
-  const m={};S.tasks.filter(t=>t.done_at).forEach(t=>{const p=m[t.done_by]||(m[t.done_by]={n:t.done_by,ontime:0,buffer:0,late:0,score:0});p[timing(t)]++;p.score+=+t.score||0});
-  const pend={};S.tasks.filter(t=>!t.done_at).forEach(t=>pend[t.assignee]=(pend[t.assignee]||0)+1);
-  Object.keys(pend).forEach(n=>m[n]||(m[n]={n,ontime:0,buffer:0,late:0,score:0}));
-  return `<div class="card"><h2>Scoreboard</h2><div class="scroll"><table><tr><th>Person</th><th class="num">On time</th><th class="num">Buffer me</th><th class="num">Late</th><th class="num">Pending</th><th class="num">Total Score</th></tr>
-    ${Object.values(m).sort((a,b)=>b.score-a.score).map(p=>`<tr><td><b>${h(p.n)}</b></td><td class="num">${p.ontime}</td><td class="num">${p.buffer}</td><td class="num">${p.late}</td><td class="num">${pend[p.n]||0}</td><td class="num"><b>${p.score}</b></td></tr>`).join('')||'<tr><td colspan="6" class="empty">Abhi koi task poora nahi hua.</td></tr>'}</table></div></div>`;
+  const pc=v=>`<b class="${v<0?'short':''}">${v}%</b>`;
+  return `<div class="card"><h2>Scoreboard</h2>
+    <div class="where">Score minus pratishat me hai: 0% sabse achha, -100% sabse kharab.</div>
+    <div class="hint" style="margin-bottom:8px">"Kaam nahi hua" = samay (buffer ke saath) nikal gaya aur abhi tak nahi kiya. "Kaam late hua" = kiya, par buffer ke baad. Jis task ka samay abhi baaki hai woh score me nahi ginta.</div>
+    <div class="scroll"><table><tr><th>Person</th><th class="num">Kaam nahi hua %</th><th class="num">Kaam late hua %</th><th class="num">Gine gaye task</th><th class="num">Samay par kiye</th><th class="num">Late kiye</th><th class="num">Abhi tak nahi kiye</th><th class="num">Aane wale (samay baaki)</th></tr>
+    ${scoreRows().sort((a,b)=>(a.pNot+a.pLate)-(b.pNot+b.pLate)).map(p=>`<tr><td><b>${h(p.n)}</b></td><td class="num">${pc(p.pNot)}</td><td class="num">${pc(p.pLate)}</td><td class="num">${p.due}</td><td class="num">${p.ontime}</td><td class="num">${p.late}</td><td class="num">${p.notdone}</td><td class="num">${p.coming}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">Abhi koi task nahi.</td></tr>'}</table></div></div>`;
 }
 function vSettings(){
   return `<div class="card"><h2>Settings — Dropdown Lists</h2><div class="hint">Har box ek alag dropdown hai. Peeli patti batati hai ki wo dropdown kahan dikhega — galat jagah bharne ka chance nahi.</div></div>
