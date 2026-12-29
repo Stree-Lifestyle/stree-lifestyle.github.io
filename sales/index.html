@@ -316,7 +316,7 @@ function finishMeeting(m) {
     { k: 'order_value', label: 'Order ki rakam (₹)', type: 'number', must: 1, show: 'outcome=order' },
     { k: 'qty', label: 'Kitne piece', type: 'number', show: 'outcome=order' },
     { k: 'price_range', label: 'Price range', type: 'select', show: 'outcome=order', opts: S('price_ranges').map(p => p.name) },
-    { k: 'proof_link', label: 'Order ka proof (photo / file ka link)', show: 'outcome=order', must: 1, hint: 'Proof ke bina order done nahi hoga' },
+    { k: 'vastra_no', label: 'Vastra order form ka number (ho to)', show: 'outcome=order', hint: 'Order ka proof Vastra ka order form hai. Number abhi na ho to khali chhodein: Vastra me form bante hi yeh order apne aap jud jayega.' },
     { k: 'no_reason', label: 'Order kyun nahi mila', type: 'select', must: 1, show: 'outcome=no_order', opts: S('lost_reasons') },
     { k: 'next_date', label: 'Agla follow-up', type: 'date', must: 1, show: 'outcome=followup' },
     { k: 'record_link', label: 'Recording ka link (video call / table)' },
@@ -324,9 +324,9 @@ function finishMeeting(m) {
     { k: 'mistakes', label: 'Kya behtar ho sakta tha (galtiyan jo dobara nahi karni)', type: 'area' } ],
     onSave: async v => {
       const now = new Date().toISOString(), e = D.enquiries.find(x => x.id === m.enquiry_id), c = clientOf(m.client_id);
-      await save('meetings', { id: m.id, status: 'done', ended_at: now, started_at: m.started_at || now, outcome: v.outcome, order_value: v.outcome === 'order' ? v.order_value : 0, no_reason: v.no_reason || '', summary: v.summary, mistakes: v.mistakes, record_link: v.record_link, proof_link: v.proof_link || '' });
+      await save('meetings', { id: m.id, status: 'done', ended_at: now, started_at: m.started_at || now, outcome: v.outcome, order_value: v.outcome === 'order' ? v.order_value : 0, no_reason: v.no_reason || '', summary: v.summary, mistakes: v.mistakes, record_link: v.record_link });
       if (v.outcome === 'order') {
-        await save('orders', { client_id: m.client_id, meeting_id: m.id, company: m.company, vertical: m.vertical, channel: m.mode, amount: v.order_value, qty: v.qty || 0, price_range: v.price_range || '', proof_link: v.proof_link, exec_code: m.exec_code, exec_name: m.exec_name, is_test: m.is_test });
+        await save('orders', { client_id: m.client_id, meeting_id: m.id, company: m.company, vertical: m.vertical, channel: m.mode, amount: v.order_value, qty: v.qty || 0, price_range: v.price_range || '', vastra_no: v.vastra_no || null, exec_code: m.exec_code, exec_name: m.exec_name, is_test: m.is_test });
         if (c) await save('clients', { id: c.id, kind: 'client', last_order_date: today() });
       }
       if (e) await setStage(e, v.outcome === 'order' ? 'order' : v.outcome === 'no_order' ? 'lost' : 'meeting', v.outcome === 'no_order' ? { lost_reason: v.no_reason } : v.outcome === 'followup' ? { next_date: v.next_date } : {});
@@ -339,9 +339,10 @@ function repeatOrder(c) {
     { k: 'channel', label: 'Order kaise aaya', type: 'select', blank: false, opts: [['whatsapp', 'WhatsApp'], ['video', 'Video call'], ['live', 'Office me']] },
     { k: 'amount', label: 'Order ki rakam (₹)', type: 'number', must: 1 }, { k: 'qty', label: 'Kitne piece', type: 'number' },
     { k: 'price_range', label: 'Price range', type: 'select', opts: S('price_ranges').map(p => p.name) },
-    { k: 'proof_link', label: 'Order ka proof (WhatsApp screenshot ka link)', must: 1, hint: 'Proof ke bina order done nahi hoga' },
+    { k: 'vastra_no', label: 'Vastra order form ka number (ho to)',  hint: 'Order ka proof Vastra ka order form hai. Number abhi na ho to khali chhodein: Vastra me form bante hi yeh order apne aap jud jayega.' },
     { k: 'note', label: 'Note', type: 'area' } ],
     onSave: async v => {
+      v.vastra_no = v.vastra_no || null;
       await save('orders', Object.assign(v, { client_id: c.id, company: c.company, vertical: 'CRR', exec_code: ME.code.toUpperCase(), exec_name: ME.name, is_test: c.is_test }));
       await save('clients', { id: c.id, kind: 'client', last_order_date: v.order_date });
       toast('Repeat order save ho gaya');
@@ -427,6 +428,8 @@ function vDay() {
   if (fol.length || fresh.length) h += '<div class="card"><h2>Follow-up jo lena hai (' + (fol.length + fresh.length) + ')</h2><div class="scroll"><table><tr><th>Enquiry</th><th>Client</th><th>Stage</th><th>Follow-up</th><th></th></tr>' +
     fol.concat(fresh).map(e => '<tr><td>' + esc(e.enq_no) + '</td><td><b>' + esc(e.company) + '</b><div class="muted">' + esc(e.requirement) + '</div></td><td><span class="chip ' + STAGE_CL[e.stage] + '">' + STAGE_HI[e.stage] + '</span></td><td>' + (e.next_date ? fmtD(e.next_date) + (e.next_date < t ? ' <span class="chip bad">follow-up baaki</span>' : '') : '<span class="chip warn">nayi</span>') + '</td><td><button class="b sm" data-eopen="' + e.id + '">Kholein</button></td></tr>').join('') + '</table></div></div>';
   if (sc.length) h += '<div class="card"><h2>Repeat order ka time (' + sc.length + ')</h2><p class="muted">Tab "Repeat order (SCOT)" me poori list hai.</p>' + sc.slice(0, 8).map(x => '<div class="mt"><div class="top"><b>' + esc(x.c.company) + '</b><span class="chip ' + (x.s.state === 'overdue' ? 'bad' : 'warn') + '">' + (x.s.state === 'overdue' ? x.s.late + ' din upar' : 'order ' + fmtD(x.s.due) + ' tak') + '</span></div><div class="act"><button class="b sm ghost" data-call="' + x.c.id + '" data-kind="scot">Call ki entry</button><button class="b sm" data-rep="' + x.c.id + '">Repeat order</button></div></div>').join('') + '</div>';
+  const noForm = live(D.orders).filter(o => !o.vastra_no && String(o.exec_code).toLowerCase() === code);
+  if (noForm.length) h += '<div class="card"><h2>Order jinka Vastra order form baaki hai (' + noForm.length + ')</h2><p class="muted">Order ka proof Vastra ka order form hai. Form bante hi yeh apne aap jud jayega.</p>' + noForm.map(o => '<div class="mt"><div class="top"><b>' + esc(o.company) + '</b><span>' + rs(o.amount) + '</span><span class="muted">' + fmtD(o.order_date) + '</span><span class="chip warn">form baaki</span></div></div>').join('') + '</div>';
   if (tasks.length) h += '<div class="card"><h2>Aaj ke task</h2>' + taskRows(tasks, t, code) + '</div>';
   return h;
 }
@@ -535,6 +538,10 @@ function vRep() {
   // wallet share
   const ws = cur.filter(c => c.total_scope > 0);
   if (ws.length) h += '<div class="card"><h2>Wallet share</h2><div class="scroll"><table><tr><th>Client</th><th class="n">Client ka poora business</th><th class="n">Hamari billing (avg)</th><th class="n">Wallet share</th><th class="n">Aur kitna mil sakta hai</th></tr>' + ws.map(c => '<tr><td><b>' + esc(c.company) + '</b></td><td class="n">' + rs(c.total_scope) + '</td><td class="n">' + rs(c.avg_order) + '</td><td class="n">' + pct(c.avg_order / c.total_scope * 100) + '</td><td class="n">' + rs(c.total_scope - c.avg_order) + '</td></tr>').join('') + '</table></div></div>';
+  // orders of the month and their proof (Vastra order form)
+  const wait = md.orders.filter(o => !o.vastra_no).length;
+  h += '<div class="card"><h2>Is mahine ke order (' + md.orders.length + ')</h2>' + (wait ? '<div class="note">' + wait + ' order ka Vastra order form abhi nahi mila. Proof Vastra ka order form hi hai.</div>' : '') + '<div class="scroll"><table><tr><th>Date</th><th>Client</th><th>NBD / CRR</th><th>Sales person</th><th class="n">Rakam</th><th class="n">Piece</th><th>Proof (Vastra order form)</th></tr>' +
+    md.orders.slice().sort((a, b) => a.order_date < b.order_date ? 1 : -1).map(o => '<tr><td>' + fmtD(o.order_date) + '</td><td><b>' + esc(o.company) + '</b></td><td>' + esc(o.vertical) + '</td><td>' + (esc(o.exec_name) || '<span class="muted">naam nahi</span>') + '</td><td class="n">' + rs(o.amount) + '</td><td class="n">' + (o.qty || '') + '</td><td>' + (o.vastra_no ? '<span class="chip ok">' + esc(o.vastra_no) + '</span>' + (o.bill_no ? ' <span class="muted">bill ' + esc(o.bill_no) + '</span>' : '') : '<span class="chip warn">form baaki</span>') + '</td></tr>').join('') + '</table></div></div>';
   // cost entry (money right)
   if (ME.money) h += '<div class="card noprint"><h2>Order ki cost (sirf jinhe paise wala right mila hai)</h2><div class="scroll"><table><tr><th>Date</th><th>Client</th><th>Sales person</th><th class="n">Sale</th><th class="n">Cost</th><th class="n">Margin</th><th></th></tr>' +
     md.orders.map(o => { const c = D.costs.find(x => x.order_id === o.id); return '<tr><td>' + fmtD(o.order_date) + '</td><td>' + esc(o.company) + '</td><td>' + esc(o.exec_name) + '</td><td class="n">' + rs(o.amount) + '</td><td class="n">' + (c ? rs(c.cost) : '<span class="muted">nahi bhari</span>') + '</td><td class="n">' + (c && o.amount ? pct((o.amount - c.cost) / o.amount * 100) : '') + '</td><td><button class="b sm ghost" data-cost="' + o.id + '">Cost bharein</button></td></tr>'; }).join('') + '</table></div></div>';
