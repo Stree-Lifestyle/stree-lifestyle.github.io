@@ -30,15 +30,10 @@ td.c input{width:20px;height:20px;accent-color:var(--brand);cursor:pointer}
   </header>
   <main>
     <h1 class="ptitle">Access</h1>
-    <p class="psub">Kis employee ko kaun sa system khulega. Tick lagate hi save ho jaata hai.</p>
-    <p class="note">Tick = us employee ko wo system dashboard par dikhega aur khulega. Tick hatate hi access band. Admin ko hamesha sab dikhta hai, isliye admin is list me nahi hai.</p>
+    <p class="psub">Kis employee ko kaun sa system khulega. Yeh page sirf dekhne ke liye hai.</p>
+    <p class="note"><strong>Access ab ERP se badalta hai:</strong> ERP &gt; Employee Master &gt; Manage &gt; department Company &gt; section "Website systems (stree-lifestyle.github.io)". Wahan tick lagane ya hatane ke 5 minute ke andar yahan dikh jaata hai. ERP me employee ko inactive karte hi uska access band ho jaata hai. Admin ko hamesha sab dikhta hai, isliye admin is list me nahi hai.</p>
     <div class="card">
       <div class="scroll"><table id="grid"></table></div>
-      <form class="add" id="addForm">
-        <label>Employee code<input id="aCode" required placeholder="SL25" pattern="[A-Za-z0-9._-]{1,40}"></label>
-        <label>Name<input id="aName" required placeholder="Employee name"></label>
-        <button class="btn pri" type="submit">+ Employee jodein</button>
-      </form>
       <p id="msg" role="status"></p>
     </div>
   </main>
@@ -60,34 +55,15 @@ function draw(){
   const S = Portal.SYSTEMS;
   $('grid').innerHTML = '<tr><th>Code</th><th>Employee</th>' + S.map(s => '<th class="c">' + esc(s.name) + '</th>').join('') + '</tr>' +
     (rows.map(r => '<tr><td><strong>' + esc(r.code.toUpperCase()) + '</strong></td><td>' + esc(r.name) + '</td>' +
-      S.map(s => '<td class="c"><input type="checkbox" data-code="' + esc(r.code) + '" data-sys="' + s.key + '" ' + (r.systems.includes(s.key) ? 'checked' : '') +
+      S.map(s => '<td class="c"><input type="checkbox" data-code="' + esc(r.code) + '" data-sys="' + s.key + '" ' + (r.systems.includes(s.key) ? 'checked' : '') + ' disabled' +
         ' aria-label="' + esc(r.name + ' — ' + s.name) + '"></td>').join('') + '</tr>').join('') ||
-     '<tr><td colspan="' + (S.length + 2) + '" style="color:var(--muted)">Abhi koi employee nahi juda. Neeche se jodein.</td></tr>');
+     '<tr><td colspan="' + (S.length + 2) + '" style="color:var(--muted)">Abhi kisi employee ko koi system nahi mila.</td></tr>');
 }
 async function load(){
   const { data, error } = await Portal.db.from('portal_access').select('*').order('code');
   if (error) return say(/portal_access|does not exist|PGRST205/i.test(error.code + error.message) ? 'Access ki table abhi Supabase me bani nahi hai. SQL file ek baar chalayein.' : 'Load nahi hua: ' + error.message, true);
   rows = data; draw();
 }
-$('grid').addEventListener('change', async e => {
-  const box = e.target; if (!box.dataset.code) return;
-  const r = rows.find(x => x.code === box.dataset.code);
-  const next = box.checked ? [...new Set([...r.systems, box.dataset.sys])] : r.systems.filter(k => k !== box.dataset.sys);
-  box.disabled = true;
-  const { error } = await Portal.db.from('portal_access').update({ systems: next, updated_at: new Date().toISOString() }).eq('code', r.code);
-  box.disabled = false;
-  if (error) { box.checked = !box.checked; return say('Save nahi hua: ' + error.message, true); }
-  r.systems = next;
-  say(r.name + ': ' + Portal.SYSTEMS.find(s => s.key === box.dataset.sys).name + (box.checked ? ' ka access de diya.' : ' ka access hata diya.'));
-});
-$('addForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const code = $('aCode').value.trim().toLowerCase(), name = $('aName').value.trim();
-  if (rows.some(r => r.code === code)) return say(code.toUpperCase() + ' pehle se list me hai.', true);
-  const { error } = await Portal.db.from('portal_access').insert({ code, name, systems: [] });
-  if (error) return say('Jud nahi paya: ' + error.message, true);
-  $('addForm').reset(); say(name + ' jud gaye. Ab tick lagakar access dein.'); load();
-});
 (async () => {
   const sess = await Portal.session();
   if (!sess) return location.replace('./');
