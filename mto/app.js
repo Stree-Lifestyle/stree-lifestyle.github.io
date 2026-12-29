@@ -127,7 +127,7 @@ function makeDemoApi() {
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || seed(); } catch { return seed(); } };
   const save = db => localStorage.setItem(KEY, JSON.stringify(db));
   let db = load(); save(db);
-  const txt = v => (v == null ? null : Array.isArray(v) ? v.join(", ") : String(v));
+  const txt = v => (v == null ? null : Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v));
   const elogRaw = row => db.editlog.unshift({ id: db.seq++, edited_at: new Date().toISOString(), edited_by: "demo@local", ...row });
   const elog = (entity, it, field, a, b) => { const o = db.orders.find(x => x.id === it.order_id);
     elogRaw({ entity, order_id: it.order_id, item_id: it.id, client_name: db.clients.find(c => c.id === o.client_id)?.name, order_date: o.order_date, design_no: it.design_no, field, old_value: txt(a), new_value: txt(b) }); };
@@ -154,7 +154,7 @@ function makeDemoApi() {
       p.items.forEach(x => {
         const iid = db.seq++;
         db.items.push({ id: iid, order_id: oid, design_no: norm(x.design_no), is_manual: x.is_manual, verified: !x.is_manual,
-          colors: x.colors, qty: Math.max(1, +x.qty || 1), sets: +x.sets || null, size: x.size || null, rate: x.rate === "" ? null : +x.rate, status: "Pending", dispatched_on: null, note: x.note,
+          colors: x.colors, color_qty: x.color_qty || null, qty: Math.max(1, +x.qty || 1), sets: +x.sets || null, size: x.size || null, rate: x.rate === "" ? null : +x.rate, status: "Pending", dispatched_on: null, note: x.note,
           deadline: p.deadline || null, deadline_original: p.deadline || null, deadline_revisions: 0 });
         (x.photos || []).forEach((ph, k) => db.photos.push({ id: db.seq++, item_id: iid, pos: k, drive_url: ph.url || null, thumb: ph.thumb }));
       });
@@ -353,7 +353,23 @@ function filterInfo(rows) {
    ENTRY FORM
    ===================================================================== */
 let entryRows = [];
-const blankRow = () => ({ design_no: "", colors: [], size: "", sets: "", qty: 1, rate: "", note: "", photos: [] });
+const blankRow = () => ({ design_no: "", colors: [], cq: {}, size: "", sets: "", qty: 1, rate: "", note: "", photos: [] });
+/* Size: several can be chosen. They are kept in the one "size" text as "S TO XL, L TO 5XL". */
+const sizeList = s => String(s || "").split(/\s*,\s*/).filter(Boolean);
+const sizeChips = s => sizeList(s).map(z => `<span class="chip">${esc(z)}</span>`).join("");
+/* Colour-wise sets / pcs of one line: color_qty = { "BLACK": { sets: 5, qty: 10 }, … }.
+   Only colours of the line that have a number are kept. */
+const cqNum = v => (v === "" || v == null ? 0 : +v);
+const cqClean = (cq, colors) => {
+  const o = {};
+  (colors || []).forEach(c => { const st = cqNum(cq?.[c]?.sets), q = cqNum(cq?.[c]?.qty); if (st || q) o[c] = { ...(st ? { sets: st } : {}), ...(q ? { qty: q } : {}) }; });
+  return Object.keys(o).length ? o : null;
+};
+const cqSum = (cq, k) => Object.values(cq || {}).reduce((t, v) => t + (+v?.[k] || 0), 0);
+const cqPart = (i, c) => { const v = i.color_qty?.[c]; return v ? [v.sets ? v.sets + " set" : "", v.qty ? v.qty + " pcs" : ""].filter(Boolean).join(" · ") : ""; };
+const colorsText = (i, sep = ", ") => (i.colors || []).map(c => { const p = cqPart(i, c); return p ? `${c}: ${p}` : c; }).join(sep);
+const colorChips = i => `<span class="chips">${(i.colors || []).map(c => { const p = cqPart(i, c);
+  return `<span class="chip"><i class="dot" style="background:${colorHex(c)}"></i>${esc(c)}${p ? ` <b>${esc(p)}</b>` : ""}</span>`; }).join("")}</span>`;
 /* The Production series started at 5900: from there on only Production issues numbers.
    A Style No. typed by hand must therefore be an OLD one (running number below 5900). */
 const SERIES_START = 5900;
@@ -381,25 +397,24 @@ function rowState(r) {
 }
 
 function renderEntryRows() {
-  $("#itemsBody").innerHTML = entryRows.map((r, i) => `
+  $("#itemsBody").innerHTML = entryRows.map((r, i) => { const cq = cqClean(r.cq, r.colors), aS = cqSum(cq, "sets") > 0, aQ = cqSum(cq, "qty") > 0; return `
     <tr data-i="${i}" class="${isManualNo(r.design_no) ? "manualrow" : ""}">
       <td data-label="Style No." class="wide"><button type="button" class="btn sm designbtn" data-pickdesign>${r.design_no
           ? `<b>${esc(r.design_no)}</b> <span class="muted small">${esc(S.designMap.get(norm(r.design_no))?.design_name || "")}</span>`
           : `<span class="muted">Select style…</span>`}</button>
           <div class="small" data-st style="margin-top:3px">${rowState(r)}</div></td>
       <td data-label="Colours" class="wide"><button type="button" class="btn sm colorbtn" data-color>${r.colors.length
-          ? `<span class="chips">${r.colors.map(c => `<span class="chip"><i class="dot" style="background:${colorHex(c)}"></i>${esc(c)}</span>`).join("")}</span>`
+          ? colorChips({ colors: r.colors, color_qty: cq })
           : `<span class="muted">Select colours…</span>`}</button></td>
-      <td data-label="Size"><select data-k="size"><option value="">Select…</option>${[...S.sizes, ...(r.size && !S.sizes.includes(r.size) ? [r.size] : [])]
-          .map(z => `<option ${z === r.size ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></td>
-      <td data-label="Sets"><input data-k="sets" type="number" min="1" step="1" value="${esc(r.sets)}" placeholder="e.g. 2" style="text-align:right"></td>
-      <td data-label="Qty (pcs)"><input data-k="qty" type="number" min="1" value="${esc(r.qty)}" style="text-align:right"></td>
+      <td data-label="Size"><button type="button" class="btn sm colorbtn" data-size>${sizeList(r.size).length ? `<span class="chips">${sizeChips(r.size)}</span>` : `<span class="muted">Select sizes…</span>`}</button></td>
+      <td data-label="Sets"><input data-k="sets" type="number" min="1" step="1" value="${esc(r.sets)}" placeholder="e.g. 2" style="text-align:right" ${aS ? 'readonly title="Total of the colour-wise sets. Change it from Colours."' : ""}></td>
+      <td data-label="Qty (pcs)"><input data-k="qty" type="number" min="1" value="${esc(r.qty)}" style="text-align:right" ${aQ ? 'readonly title="Total of the colour-wise pcs. Change it from Colours."' : ""}></td>
       <td data-label="Rate ₹"><input data-k="rate" type="number" min="0" step="0.01" value="${esc(r.rate)}" style="text-align:right"></td>
       <td data-label="Photos" class="wide"><div class="phrow">${r.photos.map((p, j) => `<span class="phbox"><img class="ph" src="${p.url}" alt="photo"><button type="button" data-rmphoto="${j}" title="Remove photo">✕</button></span>`).join("")}
           <label class="btn sm phadd">📷 Add<input type="file" accept="image/*" multiple data-photo hidden></label></div></td>
       <td data-label="Note" class="wide"><input data-k="note" value="${esc(r.note)}"></td>
       <td class="wide delcell"><button type="button" class="btn sm" data-del title="Remove">✕<span class="dellabel"> Remove this line</span></button></td>
-    </tr>`).join("");
+    </tr>`; }).join("");
   updateTotals();
 }
 
@@ -447,10 +462,11 @@ function wireEntry() {
     const rm = e.target.closest("[data-rmphoto]"); if (rm) { entryRows[i].photos.splice(+rm.dataset.rmphoto, 1); renderEntryRows(); return; }
     if (e.target.closest("[data-del]")) { entryRows.splice(i, 1); if (!entryRows.length) entryRows.push(blankRow()); renderEntryRows(); }
     if (e.target.closest("[data-pickdesign]")) pickRowDesign(i);
-    if (e.target.closest("[data-color]")) pickColors(entryRows[i].colors, c => { entryRows[i].colors = c; renderEntryRows(); });
+    if (e.target.closest("[data-color]")) pickColors(entryRows[i].colors, (c, cq) => { const r = entryRows[i]; r.colors = c; r.cq = cq || {}; applyCq(r); renderEntryRows(); }, undefined, entryRows[i].cq || {});
+    if (e.target.closest("[data-size]")) pickSizes(entryRows[i].size, v => { entryRows[i].size = v; renderEntryRows(); });
   });
   $("#btnAddRow").onclick = () => { if (rowUsed(entryRows[entryRows.length - 1])) { entryRows.push(blankRow()); renderEntryRows(); } pickRowDesign(entryRows.length - 1); };
-  $("#btnColorAll").onclick = () => pickColors([], c => { entryRows.forEach(r => (r.colors = [...c])); renderEntryRows(); }, "Colours for all lines");
+  $("#btnColorAll").onclick = () => pickColors([], c => { entryRows.forEach(r => { r.colors = [...c]; r.cq = cqClean(r.cq, r.colors) || {}; }); renderEntryRows(); }, "Colours for all lines");
   $("#btnBulk").onclick = bulkAdd;
   $("#btnClear").onclick = clearEntry;
 
@@ -576,7 +592,32 @@ function pickRowDesign(i) {
 }
 
 /* Colours come from the Production FMS colour list (prod_lists → mto_color_options): pick only, never typed. */
-function pickColors(current, done, title = "Select colours (one or more)") {
+/* When colour-wise numbers are given, the line's Sets / Qty are their totals. */
+function applyCq(r) {
+  const cq = cqClean(r.cq, r.colors);
+  if (cqSum(cq, "sets") > 0) r.sets = cqSum(cq, "sets");
+  if (cqSum(cq, "qty") > 0) r.qty = cqSum(cq, "qty");
+}
+const cqBad = cq => Object.values(cq || {}).some(v => ["sets", "qty"].some(k => v?.[k] !== "" && v?.[k] != null && !(Number.isInteger(+v[k]) && +v[k] >= 0)));
+
+/* Sizes come from the Production FMS size list: one or more can be ticked. */
+function pickSizes(current, done) {
+  const cur = sizeList(current), sel = new Set(cur), all = [...S.sizes, ...cur.filter(z => !S.sizes.includes(z))];
+  openDialog("Select sizes (one or more)", `
+    <b id="spCount" class="small"></b>
+    <div class="colorgrid" id="spGrid" style="margin-top:10px">${all.map(z => `<label><input type="checkbox" value="${esc(z)}" ${sel.has(z) ? "checked" : ""}>${esc(z)}</label>`).join("")
+      || `<div class="muted">The Production FMS size list is empty</div>`}</div>
+    <div class="hint">Sizes come from the Production FMS size list.</div>`,
+    [["Clear", "", () => { sel.clear(); $$("#spGrid input").forEach(x => (x.checked = false)); sync(); }, true],
+     ["OK", "pri", () => { done(all.filter(z => sel.has(z)).join(", ")); closeDialog(); }]]);
+  const sync = () => ($("#spCount").textContent = `${sel.size} selected`);
+  $("#spGrid").onchange = e => { e.target.checked ? sel.add(e.target.value) : sel.delete(e.target.value); sync(); };
+  sync();
+}
+
+/* cq given (an object) = also ask the sets / pcs of each chosen colour; done(colours, cq). */
+function pickColors(current, done, title = "Select colours (one or more)", cq) {
+  const vals = cq ? JSON.parse(JSON.stringify(cq)) : null;
   const sel = new Set(current);
   const all = [...S.colors, ...current.filter(c => !S.colors.includes(c))];   // old entries may hold a colour no longer in the list
   openDialog(title, `
@@ -584,16 +625,26 @@ function pickColors(current, done, title = "Select colours (one or more)") {
       <input id="cpSearch" placeholder="🔍 Search colour (e.g. pink, navy, off-white)" autocomplete="off" style="flex:1">
       <b id="cpCount" class="small"></b>
     </div>
-    <div class="chips" id="cpSel" style="margin-top:8px"></div>
+    <div class="${vals ? "" : "chips"}" id="cpSel" style="margin-top:8px"></div>
     <div class="colorgrid" id="cpGrid" style="margin-top:10px">${all.map(n => `<label data-n="${esc(n.toLowerCase())}"><input type="checkbox" value="${esc(n)}" ${sel.has(n) ? "checked" : ""}><i class="dot" style="background:${colorHex(n)}"></i>${esc(n)}</label>`).join("")
       || `<div class="muted">The Production FMS colour list is empty</div>`}</div>
     <div class="hint">Colours come from the Production FMS colour list. If one is missing, add it there, then refresh this page.</div>`,
     [["Clear", "", () => { sel.clear(); $$("#cpGrid input").forEach(x => (x.checked = false)); sync(); }, true],
-     ["OK", "pri", () => { done(all.filter(n => sel.has(n))); closeDialog(); }]]);
+     ["OK", "pri", () => {
+       const picked = all.filter(n => sel.has(n));
+       if (vals && cqBad(vals)) { toast("Sets / pcs of a colour must be a whole number or empty", 4000); return; }
+       done(picked, vals ? cqClean(vals, picked) || {} : undefined); closeDialog(); }]]);
   const sync = () => {
     $("#cpCount").textContent = `${sel.size} selected`;
-    $("#cpSel").innerHTML = all.filter(n => sel.has(n)).map(n => `<span class="chip"><i class="dot" style="background:${colorHex(n)}"></i>${esc(n)}</span>`).join("");
+    const picked = all.filter(n => sel.has(n)), chip = n => `<span class="chip"><i class="dot" style="background:${colorHex(n)}"></i>${esc(n)}</span>`;
+    $("#cpSel").innerHTML = !vals ? picked.map(chip).join("") : !picked.length ? "" :
+      `<div class="small muted">Sets / pcs of each colour (optional). When filled, the line's Sets and Qty become their total.</div>`
+      + picked.map(n => `<div class="cqrow">${chip(n)}<input type="number" min="0" step="1" data-cq="sets" data-c="${esc(n)}" value="${esc(vals[n]?.sets ?? "")}" placeholder="Sets"><input type="number" min="0" step="1" data-cq="qty" data-c="${esc(n)}" value="${esc(vals[n]?.qty ?? "")}" placeholder="Pcs"></div>`).join("")
+      + `<div class="small" id="cpTot"></div>`;
+    tot();
   };
+  const tot = () => { if (vals && $("#cpTot")) { const c = cqClean(vals, all.filter(n => sel.has(n))); $("#cpTot").innerHTML = c ? `Total: <b>${cqSum(c, "sets")} sets · ${cqSum(c, "qty")} pcs</b>` : ""; } };
+  $("#cpSel").oninput = e => { const k = e.target.dataset.cq; if (!k) return; (vals[e.target.dataset.c] ||= {})[k] = e.target.value; tot(); };
   $("#cpSearch").oninput = () => { const q = $("#cpSearch").value.trim().toLowerCase(); $$("#cpGrid label").forEach(l => (l.hidden = !!q && !l.dataset.n.includes(q))); };
   $("#cpGrid").onchange = e => { e.target.checked ? sel.add(e.target.value) : sel.delete(e.target.value); sync(); };
   sync(); $("#cpSearch").focus();
@@ -634,7 +685,7 @@ async function saveEntry(e) {
         tick();
         photos.push({ url: DEMO ? "" : await uploadPhoto(p.file, client, od, norm(r.design_no) || "PENDING"), thumb: await imageData(p.file, 360, 0.72) });
       }
-      payloadItems.push({ design_no: norm(r.design_no), is_manual: isManualNo(r.design_no), colors: r.colors, size: r.size || "",
+      payloadItems.push({ design_no: norm(r.design_no), is_manual: isManualNo(r.design_no), colors: r.colors, color_qty: cqClean(r.cq, r.colors), size: r.size || "",
         sets: r.sets === "" ? "" : +r.sets, qty: +r.qty, rate: r.rate === "" ? "" : +r.rate, note: r.note.trim(), photos });
     }
     msg.className = "muted"; msg.textContent = "Saving…";
@@ -714,7 +765,8 @@ function renderCustomers() {
 }
 
 /* एक लाइन = एक विज़िट: तारीख · डिज़ाइन (कलर ×qty), … · स्टेटस */
-const lineText = i => `${dnShow(i.design_no)}${i.is_manual && !i.verified ? " [MANUAL]" : ""}${i.colors?.length ? " (" + i.colors.join("/") + ")" : ""}${i.size ? " " + i.size : ""}${i.sets ? " · " + i.sets + " set" : ""} ×${i.qty}`;
+const lineText = i => `${dnShow(i.design_no)}${i.is_manual && !i.verified ? " [MANUAL]" : ""}${i.colors?.length ? " (" + colorsText(i, " / ") + ")" : ""}${i.size ? " " + i.size : ""}${i.sets ? " · " + i.sets + " set" : ""} ×${i.qty}`;
+const noteText = r => [r.note || "", r.order?.remarks ? "Visit: " + r.order.remarks : ""].filter(Boolean).join("\n");
 const visitLine = o => (o.items || []).map(lineText).join(", ");
 const itemRate = i => i.rate ?? S.designMap.get(norm(i.design_no))?.price ?? null;
 const styleCell = i => dnShow(i.design_no) + (i.is_manual ? (i.verified ? "\nVerified" : "\nMANUAL") : "");
@@ -755,7 +807,7 @@ function orderReport(o) {
     section: "Order details",
     columns: [{ h: "#", w: 5, n: 1 }, { h: "Photo", w: 13, img: 1 }, { h: "Style No.", w: 16 }, { h: "Colours", w: 26 }, { h: "Size", w: 13 }, { h: "Sets", w: 7, n: 1 },
       { h: "Qty", w: 7, n: 1 }, { h: "Rate ₹", w: 10, n: 1 }, { h: "Amount ₹", w: 12, n: 1 }, { h: "Note", w: 20 }],
-    rows: it.map((i, k) => [k + 1, i.photos?.[0]?.id ?? null, styleCell(i), (i.colors || []).join(", "), i.size || "", i.sets ?? "", i.qty, itemRate(i) ?? "",
+    rows: it.map((i, k) => [k + 1, i.photos?.[0]?.id ?? null, styleCell(i), colorsText(i, "\n"), i.size || "", i.sets ?? "", i.qty, itemRate(i) ?? "",
       itemRate(i) == null ? "" : i.qty * itemRate(i), i.note || ""]),
     notes: [o.remarks ? "Remarks: " + o.remarks : "", DISCLAIMER,
       it.some(i => i.is_manual && !i.verified) ? "Style numbers marked MANUAL were typed by hand and are not yet verified by Production." : ""].filter(Boolean),
@@ -825,14 +877,15 @@ function renderOrders() {
       <td>${fmtD(r.order_date)}</td><td><a href="#" data-cid="${r.client_id}">${esc(r.client_name)}</a></td>
       <td><b>${esc(dnShow(r.design_no))}</b> ${manualBadge(r)}</td>
       <td><div class="phrow">${photoImgs(r.photos)}</div></td>
-      <td><span class="chips">${(r.colors || []).map(c => `<span class="chip"><i class="dot" style="background:${colorHex(c)}"></i>${esc(c)}</span>`).join("")}</span></td>
-      <td>${esc(r.size || "")}</td><td class="n">${r.sets ?? ""}</td>
+      <td>${colorChips(r)}</td>
+      <td><span class="chips">${sizeChips(r.size)}</span></td><td class="n">${r.sets ?? ""}</td>
       <td class="n">${r.qty}</td><td class="n">${inr(r.rate)}</td>
+      <td class="notecell">${r.note ? esc(r.note) : ""}${r.order?.remarks ? `<div class="small muted" title="Remarks of the whole visit">📝 ${esc(r.order.remarks)}</div>` : ""}</td>
       <td><select data-status="${r.id}">${STATUSES.map(s => `<option ${s === r.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
       <td>${deadlineCell(r)}</td>
       <td><input type="date" data-disp="${r.id}" value="${esc(r.dispatched_on || "")}"></td>
       <td class="acts"><button class="btn sm" data-edititem="${r.id}" title="Edit this line">✏️</button><button class="btn sm" data-histitem="${r.id}" title="Edit history of this line">🕘</button><button class="btn sm danger" data-delitem="${r.id}" title="Delete this line">🗑</button></td>
-    </tr>`).join("") || `<tr><td colspan="13" class="muted">No data</td></tr>`;
+    </tr>`).join("") || `<tr><td colspan="14" class="muted">No data</td></tr>`;
   hydrateThumbs($("#ordBody"));
 }
 
@@ -903,16 +956,17 @@ function showDeleteLog() {
    The app only changes the rows. The history itself is written by database triggers
    (mto_edit_log), so nothing can be edited without leaving a line there.
    ===================================================================== */
-const FIELD_LABEL = { design_no: "Style No.", is_manual: "Manual", verified: "Verified", colors: "Colours", size: "Size", sets: "Sets", qty: "Qty", rate: "Rate",
+const FIELD_LABEL = { design_no: "Style No.", is_manual: "Manual", verified: "Verified", colors: "Colours", color_qty: "Colour-wise sets / pcs", size: "Size", sets: "Sets", qty: "Qty", rate: "Rate",
   status: "Status", dispatched_on: "Dispatch date", note: "Note", deadline: "Deadline", client: "Client", order_date: "Order date", remarks: "Remarks",
   name: "Client name", phone: "Phone", city: "City", photo: "Photo" };
 const isDateField = f => ["deadline", "dispatched_on", "order_date"].includes(f);
-const histVal = (f, v) => (v == null || v === "" ? "—" : isDateField(f) ? fmtD(v) : v === "true" ? "Yes" : v === "false" ? "No" : v);
+const cqHist = v => { try { const o = JSON.parse(v); return Object.keys(o).map(c => `${c}: ${cqPart({ color_qty: o }, c)}`).join(", ") || "—"; } catch { return v; } };
+const histVal = (f, v) => (v == null || v === "" ? "—" : f === "color_qty" ? cqHist(v) : isDateField(f) ? fmtD(v) : v === "true" ? "Yes" : v === "false" ? "No" : v);
 const histWhen = t => new Date(t).toLocaleString("en-IN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 function editItemDialog(id) {
   const it = findItem(id), o = orderOfItem(id); if (!it || !o) return;
-  const st = { design_no: norm(it.design_no), colors: [...(it.colors || [])], size: it.size || "", sets: it.sets ?? "", qty: it.qty, rate: it.rate ?? "", note: it.note || "",
+  const st = { design_no: norm(it.design_no), colors: [...(it.colors || [])], size: it.size || "", cq: JSON.parse(JSON.stringify(it.color_qty || {})), sets: it.sets ?? "", qty: it.qty, rate: it.rate ?? "", note: it.note || "",
     keep: [...(it.photos || [])], removed: [], added: [] };
   const sizes = [...S.sizes, ...(st.size && !S.sizes.includes(st.size) ? [st.size] : [])];
   const pending = !norm(it.design_no);
@@ -920,13 +974,14 @@ function editItemDialog(id) {
     <p class="muted" style="margin:0 0 10px">${esc(o.client?.name || "")} · ordered ${fmtD(o.order_date)}. Every change is saved in the Edit History with your login and the time.</p>
     <div class="grid">
       <label class="f">Style No. ${pending ? "" : "🔒"}${pending ? `<input id="edDesign" list="dlDesigns" autocomplete="off" placeholder="Type or pick the Style No. (or leave empty)">` : `<input id="edDesign" value="${esc(st.design_no)}" readonly disabled>`}<span id="edDesignSt" class="small"></span></label>
-      <label class="f">Size<select id="edSize"><option value="">Select…</option>${sizes.map(z => `<option ${z === st.size ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></label>
+      <label class="f">Size (one or more)<button type="button" class="btn sm colorbtn" id="edSizeBtn"></button></label>
       <label class="f">Sets<input id="edSets" type="number" min="1" step="1" value="${esc(st.sets)}"></label>
       <label class="f">Qty (pcs)<input id="edQty" type="number" min="1" value="${esc(st.qty)}"></label>
       <label class="f">Rate ₹<input id="edRate" type="number" min="0" step="0.01" value="${esc(st.rate)}"></label>
     </div>
-    <label class="f" style="margin-top:12px">Colours
-      <div class="chips" id="edColors"></div>
+    <div class="colorgrid" id="edSizeBox" hidden style="margin-top:8px"></div>
+    <label class="f" style="margin-top:12px">Colours, with the sets / pcs of each colour (optional; when filled, Sets and Qty above become their total)
+      <div id="edColors"></div>
       <div class="row"><input id="edColorAdd" list="dlColors" placeholder="Type or pick a colour, then Enter" autocomplete="off" style="flex:1"><button type="button" class="btn sm" id="edColorBtn">+ Add</button></div></label>
     <label class="f" style="margin-top:12px">Note<input id="edNote" value="${esc(st.note)}"></label>
     <div class="f" style="margin-top:12px">Photos
@@ -937,10 +992,12 @@ function editItemDialog(id) {
       if (seriesBlock(dn)) { toast("❌ " + seriesBlock(dn), 7000); return; }
       if (!(qty > 0)) { toast("Qty must be 1 or more"); return; }
       if (sets !== "" && !(Number.isInteger(+sets) && +sets > 0)) { toast("Sets must be a whole number or empty"); return; }
-      const patch = {};
+      if (cqBad(st.cq)) { toast("Sets / pcs of a colour must be a whole number or empty", 4000); return; }
+      const patch = {}, ncq = cqClean(st.cq, st.colors);
+      if (JSON.stringify(ncq) !== JSON.stringify(cqClean(it.color_qty, it.colors || []))) patch.color_qty = ncq;
       if (pending && dn) { patch.design_no = dn; patch.is_manual = isManualNo(dn); }
       if (st.colors.join("|") !== (it.colors || []).join("|")) patch.colors = st.colors;
-      if (($("#edSize").value || null) !== (it.size || null)) patch.size = $("#edSize").value || null;
+      if ((st.size || null) !== (it.size || null)) patch.size = st.size || null;
       if ((sets === "" ? null : +sets) !== (it.sets ?? null)) patch.sets = sets === "" ? null : +sets;
       if (qty !== it.qty) patch.qty = qty;
       if ((rate === "" ? null : +rate) !== (it.rate == null ? null : +it.rate)) patch.rate = rate === "" ? null : +rate;
@@ -960,7 +1017,21 @@ function editItemDialog(id) {
       } catch (e) { btn.disabled = false; btn.textContent = "Save changes"; toast("❌ " + e.message, 5000); }
     }]]);
 
-  const drawColors = () => ($("#edColors").innerHTML = st.colors.map((c, i) => `<span class="chip"><i class="dot" style="background:${colorHex(c)}"></i>${esc(c)} <button type="button" class="chipx" data-rmcolor="${i}" title="Remove">✕</button></span>`).join("") || `<span class="muted small">No colour</span>`);
+  const drawColors = () => { $("#edColors").innerHTML = st.colors.map((c, i) => `<div class="cqrow"><span class="chip"><i class="dot" style="background:${colorHex(c)}"></i>${esc(c)} <button type="button" class="chipx" data-rmcolor="${i}" title="Remove">✕</button></span><input type="number" min="0" step="1" data-edcq="sets" data-c="${esc(c)}" value="${esc(st.cq[c]?.sets ?? "")}" placeholder="Sets"><input type="number" min="0" step="1" data-edcq="qty" data-c="${esc(c)}" value="${esc(st.cq[c]?.qty ?? "")}" placeholder="Pcs"></div>`).join("") || `<span class="muted small">No colour</span>`; cqTotals(); };
+  const cqTotals = () => { const c = cqClean(st.cq, st.colors), a = cqSum(c, "sets"), b = cqSum(c, "qty");
+    if (a > 0) $("#edSets").value = a; if (b > 0) $("#edQty").value = b;
+    $("#edSets").readOnly = a > 0; $("#edQty").readOnly = b > 0; };
+  const drawSize = () => ($("#edSizeBtn").innerHTML = sizeList(st.size).length ? `<span class="chips">${sizeChips(st.size)}</span>` : `<span class="muted">Select sizes…</span>`);
+  $("#edSizeBtn").onclick = e => { e.preventDefault(); sizeInline(); };
+  /* The edit dialog is the only dialog, so the sizes are ticked inside it. */
+  const sizeInline = () => {
+    const all = [...S.sizes, ...sizeList(st.size).filter(z => !S.sizes.includes(z))], box = $("#edSizeBox");
+    if (!box.hidden) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = all.map(z => `<label><input type="checkbox" value="${esc(z)}" ${sizeList(st.size).includes(z) ? "checked" : ""}>${esc(z)}</label>`).join("") || `<div class="muted">The Production FMS size list is empty</div>`;
+    box.onchange = () => { st.size = all.filter(z => box.querySelector(`input[value="${CSS.escape(z)}"]`)?.checked).join(", "); drawSize(); };
+  };
+  $("#edColors").oninput = e => { const k = e.target.dataset.edcq; if (!k) return; (st.cq[e.target.dataset.c] ||= {})[k] = e.target.value; cqTotals(); };
   const addColor = () => {
     const v = $("#edColorAdd").value.trim(); if (!v) return;
     const hit = S.colors.find(c => c.toLowerCase() === v.toLowerCase());
@@ -985,7 +1056,7 @@ function editItemDialog(id) {
     const k = e.target.closest("[data-rmkeep]"); if (k) { e.stopPropagation(); st.removed.push(+k.dataset.rmkeep); st.keep = st.keep.filter(p => p.id !== +k.dataset.rmkeep); drawPhotos(); return; }
     const a = e.target.closest("[data-rmadded]"); if (a) { st.added.splice(+a.dataset.rmadded, 1); drawPhotos(); }
   };
-  drawColors(); drawPhotos(); drawDesignSt();
+  drawColors(); drawSize(); drawPhotos(); drawDesignSt();
 }
 
 function editOrderDialog(oid) {
@@ -1151,7 +1222,7 @@ function designReport(dn) {
     summary: [["Customers", new Set(rows.map(r => r.client_id)).size], ["Sets", rows.reduce((s, r) => s + (r.sets || 0), 0)], ["Pieces", rows.reduce((s, r) => s + r.qty, 0)]],
     section: "Who ordered it",
     columns: [{ h: "Date", w: 12 }, { h: "Customer", w: 26 }, { h: "Photo", w: 13, img: 1 }, { h: "Colours", w: 26 }, { h: "Size", w: 13 }, { h: "Sets", w: 7, n: 1 }, { h: "Qty", w: 7, n: 1 }, { h: "Rate ₹", w: 10, n: 1 }, { h: "Status", w: 20 }, { h: "Deadline", w: 12 }],
-    rows: rows.map(r => [fmtD(r.order_date), r.client_name, r.photos?.[0]?.id ?? null, (r.colors || []).join(", "), r.size || "", r.sets ?? "", r.qty, r.rate ?? "", statusCell(r), fmtD(r.deadline)]),
+    rows: rows.map(r => [fmtD(r.order_date), r.client_name, r.photos?.[0]?.id ?? null, colorsText(r, "\n"), r.size || "", r.sets ?? "", r.qty, r.rate ?? "", statusCell(r), fmtD(r.deadline)]),
     notes: [DISCLAIMER],
   };
 }
@@ -1182,8 +1253,8 @@ const REPORTS = {
     const rows = filtered();
     return { title: "Order & Dispatch Report", subtitle: periodText(), section: "Order lines",
       summary: [["Lines", rows.length], ["Pieces", rows.reduce((s, r) => s + r.qty, 0)], ["Red zone lines", rows.filter(r => deadlineZone(r).zone === "red").length], ["Unverified manual", rows.filter(r => r.is_manual && !r.verified).length]],
-      columns: [{ h: "Date", w: 12 }, { h: "Customer", w: 24 }, { h: "Photo", w: 13, img: 1 }, { h: "Style No.", w: 15 }, { h: "Colours", w: 24 }, { h: "Size", w: 13 }, { h: "Sets", w: 7, n: 1 }, { h: "Qty", w: 7, n: 1 }, { h: "Rate ₹", w: 10, n: 1 }, { h: "Status", w: 20 }, { h: "Deadline", w: 12 }],
-      rows: rows.map(r => [fmtD(r.order_date), r.client_name, r.photos?.[0]?.id ?? null, styleCell(r), (r.colors || []).join(", "), r.size || "", r.sets ?? "", r.qty, r.rate ?? "", statusCell(r) + (r.dispatched_on ? "\n" + fmtD(r.dispatched_on) : ""), fmtD(r.deadline)]),
+      columns: [{ h: "Date", w: 12 }, { h: "Customer", w: 24 }, { h: "Photo", w: 13, img: 1 }, { h: "Style No.", w: 15 }, { h: "Colours", w: 24 }, { h: "Size", w: 13 }, { h: "Sets", w: 7, n: 1 }, { h: "Qty", w: 7, n: 1 }, { h: "Rate ₹", w: 10, n: 1 }, { h: "Status", w: 18 }, { h: "Deadline", w: 12 }, { h: "Notes", w: 22 }],
+      rows: rows.map(r => [fmtD(r.order_date), r.client_name, r.photos?.[0]?.id ?? null, styleCell(r), colorsText(r, "\n"), r.size || "", r.sets ?? "", r.qty, r.rate ?? "", statusCell(r) + (r.dispatched_on ? "\n" + fmtD(r.dispatched_on) : ""), fmtD(r.deadline), noteText(r)]),
       notes: [DISCLAIMER] };
   },
   designs(limit) {
