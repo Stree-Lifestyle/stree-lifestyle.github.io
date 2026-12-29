@@ -400,7 +400,7 @@ function meetCard(m) {
     (m.mistakes ? '<div class="muted">Sudhaar: ' + esc(m.mistakes) + '</div>' : '') + (act ? '<div class="act">' + act + '</div>' : '') + '</div>';
 }
 function vDay() {
-  const t = today(), code = AS || ME.code, who = AS ? personName(AS) : ME.name, mon = t.slice(0, 7);
+  const t = today(), code = AS || ME.code, who = AS ? personName(AS) : (ME.code ? ME.name : 'Poori team'), mon = t.slice(0, 7);
   const my = x => !code || mineBy(x, 'exec_code', 'by_code', 'coord_code', 'caller_code', 'owner_code');
   const meets = live(D.meetings).filter(m => (!AS && ME.seesAll && !ME.roles.includes('executive') ? true : String(m.exec_code).toLowerCase() === code || String(m.by_code).toLowerCase() === code));
   const todayM = meets.filter(m => dOf(m.planned_at) === t || (['arrived', 'running'].includes(m.status))).sort((a, b) => a.planned_at < b.planned_at ? -1 : 1);
