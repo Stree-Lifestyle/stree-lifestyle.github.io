@@ -24,6 +24,7 @@
   const SYSTEMS = [
     { key: "mto",   name: "MTO FMS",        tag: "Orders",    href: "mto/",       text: "Made-to-order entries, deadlines, dispatch and reports." },
     { key: "crm",   name: "CRM FMS",        tag: "CRM",       href: "crm/",       text: "Stree CRM Desk: order follow-up, stock check, goods return." },
+    { key: "sales", name: "Sales Desk",     tag: "Sales",     href: "sales/",     text: "Data center, enquiry, appointment, repeat order and MeCA report." },
     { key: "ims",   name: "Warehouse IMS",  tag: "Warehouse", href: "ims/",       text: "Design-wise stock, sales, and fast, slow and dead movement." },
     { key: "tools", name: "Other Tools",    tag: "Tools",     href: "tools.html", text: "Barcode studio, fabric codes, chat cleaner and link library." },
   ];

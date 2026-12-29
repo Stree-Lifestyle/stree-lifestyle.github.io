@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stree Sales Desk</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- Login aur access: wahi ek login jo poori site ka hai (gate.js + portal.js). Right ka naam: sales -->
+<script src="../gate.js" data-need="sales" data-root="../"></script>
+<style>
+/* STREE THEME: wahi palette jo Stree Lifestyle's Systems (portal.css) me hai. */
+:root{--ink:#2a2017;--mute:#7b6b56;--line:#e8d9bb;--bg:#f6efe2;--card:#fffdf9;--brand:#8c6b3a;--brand2:#faf2e0;--gold:#f1dfb8;
+--ok:#4d6b3c;--okbg:#e9edd9;--warn:#8a6420;--warnbg:#faf2e0;--bad:#a32a24;--badbg:#f6e2da;--lock:#faf2e0}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 "Open Sans","Noto Sans Devanagari",system-ui,sans-serif;color:var(--ink);min-height:100vh;
+  background:linear-gradient(120deg,#fbf7ef 0%,#f6efe2 45%,#efe0c4 100%) fixed}
+header{background:#fff;border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:20px;font-weight:600;margin:0;letter-spacing:1.6px}
+header .sp{flex:1}
+header a{color:var(--brand);font-weight:600;text-decoration:none}
+nav{display:flex;gap:2px;padding:8px 14px 0;border-bottom:1px solid var(--line);background:var(--card);flex-wrap:wrap}
+nav button{border:0;background:none;padding:10px 13px;font:inherit;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;cursor:pointer}
+nav button.on{color:var(--brand);border-color:var(--brand)}
+main{padding:16px;max-width:1400px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+h2{font-size:18px;margin:0 0 10px} h3{font-size:14px;margin:14px 0 6px;color:var(--brand);text-transform:uppercase;letter-spacing:.5px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.click{cursor:pointer} tr.click:hover{background:var(--brand2)}
+.scroll{overflow-x:auto}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap}
+.ok{background:var(--okbg);color:var(--ok)} .warn{background:var(--warnbg);color:var(--warn)} .bad{background:var(--badbg);color:var(--bad)} .gray{background:var(--lock);color:var(--mute)}
+button.b{background:var(--gold);color:#4b3516;border:1px solid #e3cb96;border-radius:10px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+button.b:hover{border-color:#b9975b}
+button.b.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button.b.sm{padding:4px 10px;font-size:13px}
+button.b:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;padding:8px 9px;border:1px solid #d3c6ab;border-radius:8px;background:#fff;color:var(--ink);max-width:100%}
+textarea{width:100%;min-height:70px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #d9c59c;outline-offset:1px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:end}
+.filters label{font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.kv div{background:var(--lock);border-radius:10px;padding:8px 11px}
+.kv small{display:block;color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.kv b{font-size:20px}
+.overlay{position:fixed;inset:0;background:rgba(43,29,42,.45);display:flex;z-index:10;padding:10px}
+.modal{background:var(--card);width:min(680px,100%);max-height:94vh;overflow:auto;margin:auto;border-radius:16px;padding:18px}
+.f{margin-bottom:12px}
+.f>label{display:block;font-weight:600;margin-bottom:4px}
+.f input,.f select{width:100%}
+.f .hint{font-size:12px;color:var(--mute);margin-top:3px}
+.f.err>label{color:var(--bad)} .f.err input,.f.err select,.f.err textarea{border-color:var(--bad)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.note{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:8px 11px;font-size:14px;margin-bottom:10px}
+.note.red{background:var(--badbg);color:var(--bad)}
+.mt{border:1px solid var(--line);border-radius:14px;padding:11px 13px;margin-bottom:9px;background:#fff}
+.mt .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mt .top b{font-size:16px}
+.mt .act{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.muted{color:var(--mute);font-size:13px}
+.neg{color:var(--bad);font-weight:700} .pos{color:var(--ok);font-weight:700}
+.script{white-space:pre-wrap;background:var(--lock);border-radius:10px;padding:9px 11px;font-size:14px;margin-bottom:10px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:99px;font-size:14px;z-index:30;display:none}
+@media(max-width:640px){.two{grid-template-columns:1fr} main{padding:10px}}
+@media print{
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  header,nav,.filters,.noprint,button{display:none !important}
+  body{background:#fff;font-size:12pt} .card{border:0;padding:0} table{font-size:12pt}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>STREE SALES DESK</h1>
+  <span class="chip gray" id="roleChip"></span>
+  <span class="sp"></span>
+  <label class="muted" id="asWrap" hidden>Kiska kaam: <select id="asSel"></select></label>
+  <span class="muted" id="who"></span>
+  <a href="../">← Dashboard</a>
+</header>
+<nav id="nav"></nav>
+<main id="main"><div class="card">Load ho raha hai…</div></main>
+<div id="pop"></div>
+<div id="toast"></div>
+
+<script>
+/* ====================================================================
+   Stree Sales Desk. Data: Supabase tables sales_*. Rules (who sees what)
+   are in the database (STREE-Supabase/11_sales_desk.sql), not here.
+   Data ek baar load hota hai; filter aur search browser me.
+   ==================================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rs = n => '₹' + Math.round(+n || 0).toLocaleString('en-IN');
+const pct = n => (isFinite(n) ? Math.round(n) : 0) + '%';
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const today = () => ymd(new Date());
+const dOf = iso => iso ? ymd(new Date(iso)) : '';
+const fmtD = s => { if (!s) return ''; const d = new Date(String(s).length <= 10 ? s + 'T00:00:00' : s); return pad(d.getDate()) + '-' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()] + '-' + String(d.getFullYear()).slice(2); };
+const fmtT = iso => { if (!iso) return ''; const d = new Date(iso); let h = d.getHours(), a = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return h + ':' + pad(d.getMinutes()) + ' ' + a; };
+const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+const daysSince = s => Math.floor((new Date(today() + 'T00:00:00') - new Date(s + 'T00:00:00')) / 864e5);
+const localDT = d => ymd(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 2600); }
+
+let sb, ME = {}, AS = '';           // AS = whose work is shown ('' = everybody)
+const D = { people: [], settings: {}, clients: [], enquiries: [], calls: [], meetings: [], orders: [], costs: [], targets: [], tasks: [], done: [] };
+const TABLES = { people: 'sales_people', clients: 'sales_clients', enquiries: 'sales_enquiries', calls: 'sales_calls', meetings: 'sales_meetings', orders: 'sales_orders', costs: 'sales_order_cost', targets: 'sales_targets', tasks: 'sales_tasks', done: 'sales_task_done' };
+const ROLES = ['head', 'coordinator', 'telecaller', 'executive', 'crm', 'reception'];
+const ROLE_HI = { head: 'Sales head', coordinator: 'Sales coordinator', telecaller: 'Telecaller', executive: 'Sales executive', crm: 'CRM (repeat order)', reception: 'Reception' };
+const STAGES = ['inquiry', 'lead', 'appointment', 'meeting', 'order', 'lost'];
+const STAGE_HI = { inquiry: 'Inquiry', lead: 'Lead', appointment: 'Appointment booked', meeting: 'Meeting ho gayi', order: 'Order', lost: 'Lost' };
+const STAGE_CL = { inquiry: 'gray', lead: 'warn', appointment: 'warn', meeting: 'warn', order: 'ok', lost: 'bad' };
+const MSTAT_HI = { booked: 'Booked', confirmed: 'Confirmed', arrived: 'Client aa gaya', running: 'Meeting chal rahi hai', done: 'Ho gayi', no_show: 'Client nahi aaya', cancelled: 'Cancel' };
+const MSTAT_CL = { booked: 'gray', confirmed: 'warn', arrived: 'warn', running: 'warn', done: 'ok', no_show: 'bad', cancelled: 'bad' };
+const BUCKETS = ['Current', 'Lost', 'Blacklisted', 'Office visit prospect', 'Exhibition prospect', 'Other enquiry'];
+const BUCKET_CL = { Current: 'ok', Lost: 'bad', Blacklisted: 'bad', 'Office visit prospect': 'warn', 'Exhibition prospect': 'warn', 'Other enquiry': 'gray' };
+
+const S = k => D.settings[k] || (k === 'benchmarks' || k === 'scripts' || k === 'training' ? {} : []);
+const B = () => Object.assign({ live_conv: 80, video_conv: 50, current_days: 180, cycle_days: 30, remind_before: 10, visits_per_day: 100, training_minutes: 15 }, S('benchmarks'));
+
+/* ---------- data ---------- */
+async function readAll(table) {
+  let out = [], from = 0;
+  for (;;) {
+    const { data, error } = await sb.from(table).select('*').range(from, from + 999);
+    if (error) throw error;
+    out = out.concat(data);
+    if (data.length < 1000) return out;
+    from += 1000;
+  }
+}
+async function loadAll() {
+  const keys = Object.keys(TABLES);
+  const res = await Promise.all(keys.map(k => readAll(TABLES[k]).catch(e => { console.warn(k, e.message); return []; })));
+  keys.forEach((k, i) => D[k] = res[i]);
+  const set = await readAll('sales_settings');
+  D.settings = {}; D.settingLabels = {};
+  set.forEach(r => { D.settings[r.key] = r.value; D.settingLabels[r.key] = r.label; });
+}
+async function save(key, row) {           // insert (no id) or update; keeps the local list fresh
+  const t = TABLES[key];
+  let q = row.id ? sb.from(t).update(row).eq('id', row.id) : sb.from(t).insert(row);
+  const { data, error } = await q.select().single();
+  if (error) throw error;
+  const i = D[key].findIndex(x => x.id === data.id);
+  if (i >= 0) D[key][i] = data; else D[key].push(data);
+  return data;
+}
+const live = list => ME.admin ? list : list.filter(x => !x.is_test);          // test entries: only the administrator sees them
+const scored = list => list.filter(x => !x.is_test);                           // never counted in a report
+const mineBy = (x, ...f) => !AS || f.some(k => String(x[k] || '').toLowerCase() === AS);
+const clientOf = id => D.clients.find(c => c.id === id);
+const personName = code => { const p = D.people.find(p => p.code === String(code || '').toLowerCase()); return p ? p.name : (code || ''); };
+const peopleWith = role => D.people.filter(p => p.active && p.roles.includes(role));
+
+function lastBuy(c) { return [c.last_bill_date, c.last_order_date].filter(Boolean).sort().pop() || ''; }
+function bucket(c) {
+  if (c.blacklisted) return 'Blacklisted';
+  const l = lastBuy(c);
+  if (l) return daysSince(l) <= B().current_days ? 'Current' : 'Lost';
+  if (c.source === 'Office visit') return 'Office visit prospect';
+  if (c.source === 'Exhibition') return 'Exhibition prospect';
+  return 'Other enquiry';
+}
+function scot(c) {                         // repeat order cycle of a current client
+  const last = c.last_order_date || c.last_bill_date; if (!last) return null;
+  const cyc = c.cycle_days || B().cycle_days, due = addDays(last, cyc), from = addDays(due, -B().remind_before), t = today();
+  return { last, due, from, state: t > due ? 'overdue' : t >= from ? 'due' : 'later', late: daysSince(due) };
+}
+
+/* ---------- small form builder ---------- */
+function field(f, v) {
+  v = v == null ? (f.def == null ? '' : f.def) : v;
+  let inp;
+  if (f.type === 'select') inp = '<select name="' + f.k + '">' + (f.blank === false ? '' : '<option value="">Chunein…</option>') + f.opts.map(o => { const val = Array.isArray(o) ? o[0] : o, lab = Array.isArray(o) ? o[1] : o; return '<option value="' + esc(val) + '"' + (String(val) === String(v) ? ' selected' : '') + '>' + esc(lab) + '</option>'; }).join('') + '</select>';
+  else if (f.type === 'area') inp = '<textarea name="' + f.k + '">' + esc(v) + '</textarea>';
+  else if (f.type === 'check') inp = '<label style="font-weight:400"><input type="checkbox" name="' + f.k + '"' + (v ? ' checked' : '') + ' style="width:auto"> ' + esc(f.text || '') + '</label>';
+  else inp = '<input name="' + f.k + '" type="' + (f.type || 'text') + '" value="' + esc(v) + '"' + (f.type === 'number' ? ' inputmode="decimal" min="0" step="any"' : '') + (f.type === 'tel' ? ' inputmode="numeric"' : '') + '>';
+  return '<div class="f" data-k="' + f.k + '"' + (f.show ? ' data-show="' + esc(f.show) + '"' : '') + '><label>' + esc(f.label) + (f.must ? ' *' : '') + '</label>' + inp + (f.hint ? '<div class="hint">' + esc(f.hint) + '</div>' : '') + '</div>';
+}
+/* opts: {title, fields, row, top (html), okText, onSave(values)}; a field with show:'k=v' is hidden unless field k has value v */
+function form(o) {
+  const row = o.row || {};
+  $('pop').innerHTML = '<div class="overlay"><div class="modal"><h2>' + esc(o.title) + '</h2>' + (o.top || '') + '<form id="fm"><div class="two">' +
+    o.fields.map(f => field(f, row[f.k])).join('') + '</div><p id="fmErr" class="neg" hidden></p><div style="display:flex;gap:8px;justify-content:flex-end">' +
+    '<button type="button" class="b ghost" id="fmNo">Band karein</button><button class="b" id="fmOk">' + esc(o.okText || 'Save karein') + '</button></div></form></div></div>';
+  const fm = $('fm');
+  const shown = () => fm.querySelectorAll('[data-show]').forEach(el => { const [k, v] = el.dataset.show.split('='); const cur = fm.elements[k]; const val = cur.type === 'checkbox' ? String(cur.checked) : cur.value; el.hidden = !v.split('|').includes(val); });
+  fm.addEventListener('change', shown); shown();
+  $('fmNo').onclick = closePop;
+  fm.onsubmit = async ev => {
+    ev.preventDefault();
+    const val = {}; let bad = null;
+    o.fields.forEach(f => {
+      const el = fm.elements[f.k], box = fm.querySelector('[data-k="' + f.k + '"]');
+      let v = f.type === 'check' ? el.checked : el.value.trim();
+      if (f.type === 'number') v = v === '' ? 0 : +v;
+      if ((f.type === 'date' || f.type === 'datetime-local') && v === '') v = null;
+      const miss = f.must && !box.hidden && (v === '' || v == null || (f.type === 'number' && !v));
+      box.classList.toggle('err', !!miss);
+      if (miss && !bad) bad = el;
+      if (!box.hidden || f.keep) val[f.k] = v;
+    });
+    if (bad) { bad.focus(); bad.scrollIntoView({ block: 'center' }); return; }
+    $('fmOk').disabled = true;
+    try { await o.onSave(val); closePop(); render(); }
+    catch (e) { $('fmErr').hidden = false; $('fmErr').textContent = 'Save nahi hua: ' + (e.message || e); $('fmOk').disabled = false; }
+  };
+}
+function closePop() { $('pop').innerHTML = ''; }
+const testField = () => ME.admin ? [{ k: 'is_test', type: 'check', label: 'Test entry', text: 'Yeh sirf test hai (report aur score me nahi ginegi)' }] : [];
+const execOpts = () => peopleWith('executive').map(p => [p.code.toUpperCase(), p.name]);
+
+/* ---------- actions ---------- */
+function editClient(c) {
+  c = c || {};
+  form({ title: c.id ? 'Client badlein' : 'Naya client / prospect', row: c, fields: [
+    { k: 'company', label: 'Company / dukaan ka naam', must: 1 }, { k: 'contact', label: 'Contact person' },
+    { k: 'phone', label: 'Mobile', type: 'tel', must: 1 }, { k: 'phone2', label: 'Doosra number', type: 'tel' },
+    { k: 'city', label: 'Sheher' }, { k: 'email', label: 'E-mail' },
+    { k: 'source', label: 'Kahan se aaya', type: 'select', opts: S('sources') },
+    { k: 'source_detail', label: 'Kaun si exhibition / agent / reference' , hint: S('exhibitions').join(', ') },
+    { k: 'price_range', label: 'Price range', type: 'select', opts: S('price_ranges').map(p => [p.name, p.name + ' (₹' + p.from + ' – ₹' + p.to + ')']) },
+    { k: 'last_bill_date', label: 'Aakhri bill ki date', type: 'date', hint: B().current_days + ' din ke andar = Current, zyada = Lost' },
+    { k: 'avg_order', label: 'Average order (₹)', type: 'number' }, { k: 'cycle_days', label: 'Kitne din me dobara order', type: 'number', def: B().cycle_days },
+    { k: 'owner_code', label: 'Is client ko kaun dekhega', type: 'select', opts: D.people.filter(p => p.active).map(p => [p.code.toUpperCase(), p.name]) },
+    { k: 'total_scope', label: 'Client ka poora business (₹ / mahina)', type: 'number', hint: 'Wallet share ke liye' },
+    { k: 'blacklisted', type: 'check', label: 'Blacklist', text: 'Blacklisted client' },
+    { k: 'cash_only', type: 'check', label: 'Cash', text: 'Sirf cash me kaam', show: 'blacklisted=true' },
+    { k: 'black_note', label: 'Blacklist ka kaaran', show: 'blacklisted=true' },
+    { k: 'note', label: 'Note', type: 'area' }, ...testField() ],
+    onSave: async v => { v.kind = v.last_bill_date || c.last_order_date ? 'client' : 'prospect'; v.owner_name = personName(v.owner_code); if (c.id) v.id = c.id; await save('clients', v); toast('Client save ho gaya'); } });
+}
+function logCall(c, enq, kind) {
+  const b = c ? bucket(c) : 'Other enquiry', sp = (S('scripts') || {})[b];
+  form({ title: 'Call ki entry: ' + (c ? c.company : enq.company), okText: 'Call save karein',
+    top: (sp ? '<h3>' + esc(b) + ' ki speech</h3><div class="script">' + esc(sp) + '</div>' : '') + (c && c.blacklisted ? '<div class="note red">Blacklisted' + (c.cash_only ? ': sirf cash me kaam' : '') + '. ' + esc(c.black_note) + '</div>' : ''),
+    fields: [
+      { k: 'connected', type: 'select', label: 'Call lagi?', must: 1, blank: false, opts: [['true', 'Haan, baat hui'], ['false', 'Nahi lagi']] },
+      { k: 'result', type: 'select', label: 'Nateeja', must: 1, opts: S('call_results') },
+      { k: 'next_date', type: 'date', label: 'Agli call ki date' },
+      { k: 'record_link', label: 'Recording ka link (ho to)' },
+      { k: 'note', type: 'area', label: 'Kya baat hui' } ],
+    onSave: async v => {
+      v.connected = v.connected === 'true'; v.kind = kind || (b === 'Lost' ? 'recovery' : 'telecall');
+      v.client_id = c ? c.id : enq.client_id; v.enquiry_id = enq ? enq.id : null; v.is_test = !!((c && c.is_test) || (enq && enq.is_test));
+      await save('calls', v);
+      if (c && v.next_date) await save('clients', { id: c.id, next_call_date: v.next_date });
+      if (enq && v.next_date) await save('enquiries', { id: enq.id, next_date: v.next_date });
+      toast('Call save ho gayi');
+    } });
+}
+function editEnquiry(e, c) {
+  e = e || {}; c = c || (e.client_id && clientOf(e.client_id));
+  const row = Object.assign({ company: c ? c.company : '', contact: c ? c.contact : '', phone: c ? c.phone : '', source: c ? c.source : '', coord_code: ME.roles.includes('coordinator') ? ME.code.toUpperCase() : '' }, e);
+  form({ title: e.id ? 'Enquiry ' + e.enq_no : 'Nayi enquiry', row, fields: [
+    { k: 'company', label: 'Company / dukaan', must: 1 }, { k: 'contact', label: 'Naam' },
+    { k: 'phone', label: 'Mobile', type: 'tel', must: 1 }, { k: 'source', label: 'Kahan se aayi', type: 'select', must: 1, opts: S('sources') },
+    { k: 'vertical', label: 'Kis tarah ki', type: 'select', must: 1, blank: false, opts: ['NBD Incoming', 'NBD Outgoing', 'NBD CRR'], hint: 'Incoming = taza enquiry. Outgoing = purane data par call. NBD CRR = chalu client ko naya maal' },
+    { k: 'expect_value', label: 'Andaza order (₹)', type: 'number' },
+    { k: 'coord_code', label: 'Sales coordinator', type: 'select', opts: peopleWith('coordinator').map(p => [p.code.toUpperCase(), p.name]) },
+    { k: 'exec_code', label: 'Sales executive', type: 'select', opts: execOpts() },
+    { k: 'next_date', label: 'Agla follow-up', type: 'date' },
+    { k: 'requirement', label: 'Zaroorat (kya chahiye)', type: 'area' }, ...testField() ],
+    onSave: async v => {
+      v.coord_name = personName(v.coord_code); v.exec_name = personName(v.exec_code);
+      if (e.id) v.id = e.id; else { v.client_id = c ? c.id : null; v.is_new = !c || bucket(c) !== 'Current'; if (ME.roles.includes('telecaller')) { v.caller_code = ME.code.toUpperCase(); v.caller_name = ME.name; } }
+      await save('enquiries', v); toast('Enquiry save ho gayi');
+    } });
+}
+async function setStage(e, stage, extra) {
+  const v = Object.assign({ id: e.id, stage }, extra || {}), now = new Date().toISOString();
+  if (stage === 'lead' && !e.lead_at) v.lead_at = now;
+  if (stage === 'appointment' && !e.appt_at) v.appt_at = now;
+  if (stage === 'meeting' && !e.meet_at) v.meet_at = now;
+  if (stage === 'order' || stage === 'lost') v.closed_at = now;
+  await save('enquiries', v);
+}
+function lostEnquiry(e) {
+  form({ title: 'Enquiry band (order nahi mila): ' + e.company, fields: [{ k: 'lost_reason', label: 'Kaaran', type: 'select', must: 1, opts: S('lost_reasons') }, { k: 'note', label: 'Note', type: 'area' }],
+    row: { note: e.note }, onSave: async v => { await setStage(e, 'lost', v); toast('Enquiry band ki gayi'); } });
+}
+function bookMeeting(o) {                  // o: {client, enquiry, vertical}
+  o = o || {}; const c = o.client || (o.enquiry && clientOf(o.enquiry.client_id)), e = o.enquiry;
+  const d = new Date(); d.setMinutes(0); d.setHours(d.getHours() + 1);
+  form({ title: 'Appointment book karein', row: { company: c ? c.company : e ? e.company : '', planned_at: localDT(d), exec_code: e ? e.exec_code : (ME.roles.includes('executive') ? ME.code.toUpperCase() : ''), vertical: o.vertical || (e && e.vertical === 'NBD CRR' ? 'NBD CRR' : 'NBD') }, fields: [
+    { k: 'company', label: 'Client', must: 1 },
+    { k: 'mode', label: 'Meeting kaise', type: 'select', must: 1, blank: false, opts: [['live', 'Live (office me)'], ['video', 'Video call']] },
+    { k: 'planned_at', label: 'Din aur time', type: 'datetime-local', must: 1 },
+    { k: 'exec_code', label: 'Sales executive', type: 'select', must: 1, opts: execOpts() },
+    { k: 'vertical', label: 'NBD ya CRR', type: 'select', blank: false, opts: [['NBD', 'NBD (naya business)'], ['NBD CRR', 'NBD CRR (chalu client ko naya maal)'], ['CRR', 'CRR (repeat order)']] },
+    { k: 'summary', label: 'Note (client ko kya dikhana hai)', type: 'area' }, ...testField() ],
+    onSave: async v => {
+      v.planned_at = new Date(v.planned_at).toISOString(); v.exec_name = personName(v.exec_code);
+      v.client_id = c ? c.id : null; v.enquiry_id = e ? e.id : null; if (e && e.is_test) v.is_test = true;
+      await save('meetings', v);
+      if (e && ['inquiry', 'lead'].includes(e.stage)) await setStage(e, 'appointment', { exec_code: v.exec_code, exec_name: v.exec_name });
+      toast('Appointment book ho gaya');
+    } });
+}
+async function meetStep(m, status) {
+  const now = new Date().toISOString(), v = { id: m.id, status };
+  if (status === 'confirmed') v.confirmed_at = now;
+  if (status === 'arrived') v.arrived_at = now;
+  if (status === 'running') { v.started_at = now; if (!m.arrived_at && m.mode === 'live') v.arrived_at = now; }
+  try { await save('meetings', v); toast(MSTAT_HI[status]); render(); } catch (e) { toast('Nahi hua: ' + e.message); }
+}
+function finishMeeting(m) {
+  form({ title: 'Meeting poori: ' + m.company, okText: 'Meeting band karein', row: { outcome: '', record_link: m.record_link }, fields: [
+    { k: 'outcome', label: 'Nateeja', type: 'select', must: 1, opts: [['order', 'Order mila'], ['followup', 'Follow-up karna hai'], ['no_order', 'Order nahi mila']] },
+    { k: 'order_value', label: 'Order ki rakam (₹)', type: 'number', must: 1, show: 'outcome=order' },
+    { k: 'qty', label: 'Kitne piece', type: 'number', show: 'outcome=order' },
+    { k: 'price_range', label: 'Price range', type: 'select', show: 'outcome=order', opts: S('price_ranges').map(p => p.name) },
+    { k: 'proof_link', label: 'Order ka proof (photo / file ka link)', show: 'outcome=order', must: 1, hint: 'Proof ke bina order done nahi hoga' },
+    { k: 'no_reason', label: 'Order kyun nahi mila', type: 'select', must: 1, show: 'outcome=no_order', opts: S('lost_reasons') },
+    { k: 'next_date', label: 'Agla follow-up', type: 'date', must: 1, show: 'outcome=followup' },
+    { k: 'record_link', label: 'Recording ka link (video call / table)' },
+    { k: 'summary', label: 'Meeting ka saar', type: 'area', must: 1 },
+    { k: 'mistakes', label: 'Kya behtar ho sakta tha (galtiyan jo dobara nahi karni)', type: 'area' } ],
+    onSave: async v => {
+      const now = new Date().toISOString(), e = D.enquiries.find(x => x.id === m.enquiry_id), c = clientOf(m.client_id);
+      await save('meetings', { id: m.id, status: 'done', ended_at: now, started_at: m.started_at || now, outcome: v.outcome, order_value: v.outcome === 'order' ? v.order_value : 0, no_reason: v.no_reason || '', summary: v.summary, mistakes: v.mistakes, record_link: v.record_link, proof_link: v.proof_link || '' });
+      if (v.outcome === 'order') {
+        await save('orders', { client_id: m.client_id, meeting_id: m.id, company: m.company, vertical: m.vertical, channel: m.mode, amount: v.order_value, qty: v.qty || 0, price_range: v.price_range || '', proof_link: v.proof_link, exec_code: m.exec_code, exec_name: m.exec_name, is_test: m.is_test });
+        if (c) await save('clients', { id: c.id, kind: 'client', last_order_date: today() });
+      }
+      if (e) await setStage(e, v.outcome === 'order' ? 'order' : v.outcome === 'no_order' ? 'lost' : 'meeting', v.outcome === 'no_order' ? { lost_reason: v.no_reason } : v.outcome === 'followup' ? { next_date: v.next_date } : {});
+      toast('Meeting save ho gayi');
+    } });
+}
+function repeatOrder(c) {
+  form({ title: 'Repeat order: ' + c.company, okText: 'Order save karein', row: { channel: 'whatsapp', order_date: today(), price_range: c.price_range }, fields: [
+    { k: 'order_date', label: 'Order ki date', type: 'date', must: 1 },
+    { k: 'channel', label: 'Order kaise aaya', type: 'select', blank: false, opts: [['whatsapp', 'WhatsApp'], ['video', 'Video call'], ['live', 'Office me']] },
+    { k: 'amount', label: 'Order ki rakam (₹)', type: 'number', must: 1 }, { k: 'qty', label: 'Kitne piece', type: 'number' },
+    { k: 'price_range', label: 'Price range', type: 'select', opts: S('price_ranges').map(p => p.name) },
+    { k: 'proof_link', label: 'Order ka proof (WhatsApp screenshot ka link)', must: 1, hint: 'Proof ke bina order done nahi hoga' },
+    { k: 'note', label: 'Note', type: 'area' } ],
+    onSave: async v => {
+      await save('orders', Object.assign(v, { client_id: c.id, company: c.company, vertical: 'CRR', exec_code: ME.code.toUpperCase(), exec_name: ME.name, is_test: c.is_test }));
+      await save('clients', { id: c.id, kind: 'client', last_order_date: v.order_date });
+      toast('Repeat order save ho gaya');
+    } });
+}
+
+/* ---------- numbers (MeCA) ---------- */
+function meca(meets, orders) {            // meets: done meetings; orders: orders of the same people and time
+  const m = meets.length, won = meets.filter(x => x.outcome === 'order').length;
+  const rev = orders.reduce((a, o) => a + (+o.amount || 0), 0), clients = new Set(orders.map(o => o.client_id || o.company)).size;
+  const cost = orders.reduce((a, o) => { const c = D.costs.find(x => x.order_id === o.id); return a + (c ? +c.cost : 0); }, 0), costed = orders.filter(o => D.costs.some(x => x.order_id === o.id));
+  const revC = costed.reduce((a, o) => a + (+o.amount || 0), 0);
+  return { m, won, cr: m ? won / m * 100 : 0, clients, n: orders.length, avg: orders.length ? rev / orders.length : 0, tran: clients ? orders.length / clients : 0, rev, profit: revC - cost, margin: revC ? (revC - cost) / revC * 100 : 0, costed: costed.length };
+}
+const inMonth = (s, mon) => String(s || '').slice(0, 7) === mon;
+function monthData(mon, code) {
+  const f = x => !code || String(x.exec_code || '').toLowerCase() === code;
+  return { meets: scored(D.meetings).filter(m => m.status === 'done' && inMonth(dOf(m.ended_at || m.planned_at), mon) && f(m)), orders: scored(D.orders).filter(o => inMonth(o.order_date, mon) && f(o)) };
+}
+function convCheck(code) {                 // last 30 days against the benchmark; null = not enough meetings yet
+  const from = addDays(today(), -30), out = [];
+  ['live', 'video'].forEach(mode => {
+    const ms = scored(D.meetings).filter(m => m.status === 'done' && m.mode === mode && String(m.exec_code).toLowerCase() === code && dOf(m.ended_at) >= from);
+    if (ms.length < 5) return;
+    const cr = ms.filter(m => m.outcome === 'order').length / ms.length * 100, need = mode === 'live' ? B().live_conv : B().video_conv;
+    if (cr < need) out.push({ mode, cr, need });
+  });
+  return out;
+}
+const diff = (act, plan) => plan ? '<span class="' + (act < plan ? 'neg' : 'pos') + '">' + (act < plan ? '' : '+') + pct((act - plan) / plan * 100) + '</span>' : '<span class="muted">—</span>';
+
+/* ---------- screens ---------- */
+const TABS = [['day', 'Aaj ka kaam'], ['data', 'Data Center'], ['enq', 'Enquiry / Lead'], ['appt', 'Appointment'], ['scot', 'Repeat order (SCOT)'], ['rep', 'Report (MeCA)'], ['task', 'Task list'], ['set', 'Settings']];
+let TAB = 'day', F = { q: '', bucket: '', range: '', source: '', stage: 'open', when: 'today', mon: today().slice(0, 7), sc: 'due' };
+function render() {
+  $('nav').innerHTML = TABS.filter(t => t[0] !== 'set' || ME.admin || ME.manages).map(t => '<button class="' + (t[0] === TAB ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>').join('');
+  $('main').innerHTML = ({ day: vDay, data: vData, enq: vEnq, appt: vAppt, scot: vScot, rep: vRep, task: vTask, set: vSet })[TAB]();
+}
+function meetCard(m) {
+  const c = clientOf(m.client_id), open = !['done', 'no_show', 'cancelled'].includes(m.status), mine = ME.admin || String(m.exec_code).toLowerCase() === ME.code;
+  const canDesk = ME.admin || ME.seesAll;
+  let act = '';
+  if (open) {
+    if (m.status === 'booked' && canDesk) act += '<button class="b sm ghost" data-ms="confirmed" data-id="' + m.id + '">Confirm ho gaya</button>';
+    if (['booked', 'confirmed'].includes(m.status) && m.mode === 'live' && (canDesk || mine)) act += '<button class="b sm ghost" data-ms="arrived" data-id="' + m.id + '">Client aa gaya</button>';
+    if (m.status !== 'running' && mine) act += '<button class="b sm" data-ms="running" data-id="' + m.id + '">Meeting shuru</button>';
+    if (m.status === 'running' && mine) act += '<button class="b sm" data-fin="' + m.id + '">Meeting poori</button>';
+    if (canDesk || mine) act += '<button class="b sm ghost" data-ms="no_show" data-id="' + m.id + '">Client nahi aaya</button>';
+  }
+  return '<div class="mt"><div class="top"><b>' + fmtT(m.planned_at) + '</b><span class="chip ' + (m.mode === 'live' ? 'ok' : 'warn') + '">' + (m.mode === 'live' ? 'Live' : 'Video call') + '</span><b>' + esc(m.company) + '</b>' +
+    '<span class="chip ' + MSTAT_CL[m.status] + '">' + MSTAT_HI[m.status] + '</span><span class="chip gray">' + esc(m.vertical) + '</span>' + (m.is_test ? '<span class="chip bad">TEST</span>' : '') + '</div>' +
+    '<div class="muted">' + fmtD(dOf(m.planned_at)) + ' · ' + esc(m.exec_name || personName(m.exec_code)) + (c && c.contact ? ' · ' + esc(c.contact) : '') + (c && c.price_range ? ' · ' + esc(c.price_range) : '') +
+    (m.arrived_at ? ' · aaye ' + fmtT(m.arrived_at) : '') + (m.started_at ? ' · shuru ' + fmtT(m.started_at) : '') + (m.ended_at ? ' · khatam ' + fmtT(m.ended_at) : '') + '</div>' +
+    (m.summary ? '<div>' + esc(m.summary) + '</div>' : '') + (m.status === 'done' ? '<div><b>' + ({ order: 'Order mila ' + rs(m.order_value), followup: 'Follow-up karna hai', no_order: 'Order nahi mila: ' + esc(m.no_reason) })[m.outcome] + '</b></div>' : '') +
+    (m.mistakes ? '<div class="muted">Sudhaar: ' + esc(m.mistakes) + '</div>' : '') + (act ? '<div class="act">' + act + '</div>' : '') + '</div>';
+}
+function vDay() {
+  const t = today(), code = AS || ME.code, who = AS ? personName(AS) : ME.name, mon = t.slice(0, 7);
+  const my = x => !code || mineBy(x, 'exec_code', 'by_code', 'coord_code', 'caller_code', 'owner_code');
+  const meets = live(D.meetings).filter(m => (!AS && ME.seesAll && !ME.roles.includes('executive') ? true : String(m.exec_code).toLowerCase() === code || String(m.by_code).toLowerCase() === code));
+  const todayM = meets.filter(m => dOf(m.planned_at) === t || (['arrived', 'running'].includes(m.status))).sort((a, b) => a.planned_at < b.planned_at ? -1 : 1);
+  const lateM = meets.filter(m => dOf(m.planned_at) < t && ['booked', 'confirmed'].includes(m.status));
+  const fol = live(D.enquiries).filter(e => !['order', 'lost'].includes(e.stage) && e.next_date && e.next_date <= t && my(e));
+  const fresh = live(D.enquiries).filter(e => e.stage === 'inquiry' && !e.next_date && my(e));
+  const sc = live(D.clients).filter(c => bucket(c) === 'Current' && (ME.seesAll && !AS || String(c.owner_code).toLowerCase() === code)).map(c => ({ c, s: scot(c) })).filter(x => x.s && x.s.state !== 'later');
+  const tasks = D.tasks.filter(k => k.active && (k.code === '' || k.code.toLowerCase() === code) && taskDue(k, t));
+  const md = monthData(mon, code), k = meca(md.meets, md.orders), tg = D.targets.find(x => x.code.toLowerCase() === code && x.month === mon);
+  const need = tg && tg.avg_sale && tg.conv_pct ? Math.ceil(tg.target * 100 / (tg.avg_sale * tg.conv_pct)) : 0;
+  const weak = convCheck(code), tr = S('training') || {};
+  let h = '';
+  if (weak.length) h += '<div class="note red"><b>Pehle ' + B().training_minutes + ' minute ki training.</b> Pichhle 30 din me ' + weak.map(w => (w.mode === 'live' ? 'Live' : 'Video call') + ' conversion ' + pct(w.cr) + ' hai, chahiye ' + w.need + '%').join('; ') +
+    '. Kaam shuru karne se pehle training video dekhein. ' + weak.map(w => tr[w.mode] ? '<a href="' + esc(tr[w.mode]) + '" target="_blank" rel="noopener">' + (w.mode === 'live' ? 'Live' : 'Video call') + ' training video</a>' : '').join(' ') + '</div>';
+  h += '<div class="card"><h2>' + esc(who) + ': is mahine ke number</h2><div class="kv">' +
+    '<div><small>Meetings (ME)</small><b>' + k.m + '</b>' + (need ? ' <span class="muted">/ ' + need + ' chahiye</span> ' + diff(k.m, need) : '') + '</div>' +
+    '<div><small>Conversion (C)</small><b>' + pct(k.cr) + '</b> ' + (tg && tg.conv_pct ? diff(k.cr, tg.conv_pct) : '') + '</div>' +
+    '<div><small>Average ₹ sale (A)</small><b>' + rs(k.avg) + '</b> ' + (tg && tg.avg_sale ? diff(k.avg, tg.avg_sale) : '') + '</div>' +
+    '<div><small>Clients</small><b>' + k.clients + '</b></div>' +
+    '<div><small>Sale</small><b>' + rs(k.rev) + '</b> ' + (tg && tg.target ? '<span class="muted">/ ' + rs(tg.target) + '</span> ' + diff(k.rev, tg.target) : '') + '</div>' +
+    (ME.money ? '<div><small>Profit (P)</small><b>' + rs(k.profit) + '</b> <span class="muted">' + pct(k.margin) + ' margin</span></div>' : '') + '</div></div>';
+  h += '<div class="card"><h2>Aaj ki meetings (' + todayM.length + ')</h2>' + (todayM.map(meetCard).join('') || '<p class="muted">Aaj koi appointment nahi hai.</p>') +
+    (lateM.length ? '<h3>Purani appointment jo band nahi hui (' + lateM.length + ')</h3>' + lateM.map(meetCard).join('') : '') +
+    '<div class="noprint"><button class="b" data-do="book">+ Appointment book karein</button> <button class="b ghost" data-do="enq">+ Nayi enquiry (walk-in / call)</button></div></div>';
+  if (fol.length || fresh.length) h += '<div class="card"><h2>Follow-up jo lena hai (' + (fol.length + fresh.length) + ')</h2><div class="scroll"><table><tr><th>Enquiry</th><th>Client</th><th>Stage</th><th>Follow-up</th><th></th></tr>' +
+    fol.concat(fresh).map(e => '<tr><td>' + esc(e.enq_no) + '</td><td><b>' + esc(e.company) + '</b><div class="muted">' + esc(e.requirement) + '</div></td><td><span class="chip ' + STAGE_CL[e.stage] + '">' + STAGE_HI[e.stage] + '</span></td><td>' + (e.next_date ? fmtD(e.next_date) + (e.next_date < t ? ' <span class="chip bad">follow-up baaki</span>' : '') : '<span class="chip warn">nayi</span>') + '</td><td><button class="b sm" data-eopen="' + e.id + '">Kholein</button></td></tr>').join('') + '</table></div></div>';
+  if (sc.length) h += '<div class="card"><h2>Repeat order ka time (' + sc.length + ')</h2><p class="muted">Tab "Repeat order (SCOT)" me poori list hai.</p>' + sc.slice(0, 8).map(x => '<div class="mt"><div class="top"><b>' + esc(x.c.company) + '</b><span class="chip ' + (x.s.state === 'overdue' ? 'bad' : 'warn') + '">' + (x.s.state === 'overdue' ? x.s.late + ' din upar' : 'order ' + fmtD(x.s.due) + ' tak') + '</span></div><div class="act"><button class="b sm ghost" data-call="' + x.c.id + '" data-kind="scot">Call ki entry</button><button class="b sm" data-rep="' + x.c.id + '">Repeat order</button></div></div>').join('') + '</div>';
+  if (tasks.length) h += '<div class="card"><h2>Aaj ke task</h2>' + taskRows(tasks, t, code) + '</div>';
+  return h;
+}
+function taskDue(k, t) {
+  const d = new Date(t + 'T00:00:00');
+  if (k.freq === 'daily') return d.getDay() !== 0;
+  if (k.freq === 'weekly') return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] === k.due;
+  return String(d.getDate()) === String(k.due);
+}
+function taskRows(tasks, t, code) {
+  return tasks.sort((a, b) => a.sort - b.sort).map(k => { const dn = D.done.some(x => x.task_id === k.id && x.on_date === t && x.code.toLowerCase() === code); const own = code === ME.code;
+    return '<div class="mt"><div class="top"><span class="chip ' + (dn ? 'ok' : 'gray') + '">' + (dn ? 'Ho gaya' : 'Baaki') + '</span><b>' + esc(k.title) + '</b><span class="muted">' + ({ daily: 'Roz', weekly: 'Har ' + k.due, monthly: 'Har mahine ' + k.due + ' tareekh' })[k.freq] + '</span>' + (own ? '<button class="b sm ' + (dn ? 'ghost' : '') + '" data-tick="' + k.id + '" data-dn="' + (dn ? 1 : 0) + '">' + (dn ? 'Wapas' : 'Kaam ho gaya') + '</button>' : '') + '</div></div>'; }).join('');
+}
+function vData() {
+  const q = F.q.toLowerCase(), list = live(D.clients).map(c => ({ c, b: bucket(c) })).filter(x => (!F.bucket || x.b === F.bucket) && (!F.range || x.c.price_range === F.range) && (!F.source || x.c.source === F.source || x.c.source_detail === F.source) && (!q || (x.c.company + ' ' + x.c.contact + ' ' + x.c.phone + ' ' + x.c.city).toLowerCase().includes(q)));
+  const cnt = {}; live(D.clients).forEach(c => { const b = bucket(c); cnt[b] = (cnt[b] || 0) + 1; });
+  return '<div class="card"><h2>Data Center (' + list.length + ')</h2><div class="kv" style="margin-bottom:10px">' + BUCKETS.map(b => '<div><small>' + b + '</small><b>' + (cnt[b] || 0) + '</b></div>').join('') + '</div>' +
+    '<div class="filters"><label>Dhoondhein<input id="fq" value="' + esc(F.q) + '" placeholder="naam, mobile, sheher"></label>' +
+    '<label>Bucket<select data-f="bucket"><option value="">Sab</option>' + BUCKETS.map(b => '<option' + (F.bucket === b ? ' selected' : '') + '>' + b + '</option>').join('') + '</select></label>' +
+    '<label>Price range<select data-f="range"><option value="">Sab</option>' + S('price_ranges').map(p => '<option' + (F.range === p.name ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' +
+    '<label>Kahan se<select data-f="source"><option value="">Sab</option>' + S('sources').concat(S('exhibitions')).map(s => '<option' + (F.source === s ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></label>' +
+    '<button class="b" data-do="client">+ Naya client</button>' + (ME.admin || ME.manages ? '<button class="b ghost" data-do="import">Excel se paste</button>' : '') + '<button class="b ghost" data-do="csv-data">Excel</button><button class="b ghost" data-do="print">PDF / Print</button></div>' +
+    '<div class="scroll"><table><tr><th>Client</th><th>Mobile</th><th>Bucket</th><th>Price range</th><th>Kahan se</th><th class="n">Avg order</th><th>Aakhri kharid</th><th>Agli call</th><th class="noprint"></th></tr>' +
+    list.slice(0, 300).map(x => { const c = x.c; return '<tr><td><b>' + esc(c.company) + '</b>' + (c.is_test ? ' <span class="chip bad">TEST</span>' : '') + '<div class="muted">' + esc(c.contact) + (c.city ? ' · ' + esc(c.city) : '') + '</div></td><td>' + esc(c.phone) + '</td><td><span class="chip ' + BUCKET_CL[x.b] + '">' + x.b + '</span>' + (c.cash_only ? ' <span class="chip bad">sirf cash</span>' : '') + '</td><td>' + esc(c.price_range) + '</td><td>' + esc(c.source) + (c.source_detail ? '<div class="muted">' + esc(c.source_detail) + '</div>' : '') + '</td><td class="n">' + (c.avg_order ? rs(c.avg_order) : '') + '</td><td>' + fmtD(lastBuy(c)) + '</td><td>' + fmtD(c.next_call_date) + '</td>' +
+      '<td class="noprint" style="white-space:nowrap"><button class="b sm" data-call="' + c.id + '">Call</button> <button class="b sm ghost" data-cenq="' + c.id + '">Enquiry</button> <button class="b sm ghost" data-cbook="' + c.id + '">Appointment</button> <button class="b sm ghost" data-cedit="' + c.id + '">Badlein</button></td></tr>'; }).join('') +
+    '</table></div>' + (list.length > 300 ? '<p class="muted">Pehle 300 dikh rahe hain. Filter ya search se chhota karein.</p>' : '') + (list.length ? '' : '<p class="muted">Abhi koi client nahi hai. "+ Naya client" ya "Excel se paste" se data daalein.</p>') + '</div>';
+}
+function vEnq() {
+  const list = live(D.enquiries).filter(e => mineBy(e, 'exec_code', 'coord_code', 'caller_code', 'by_code') && (F.stage === 'all' || (F.stage === 'open' ? !['order', 'lost'].includes(e.stage) : e.stage === F.stage))).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
+  const all = scored(D.enquiries).filter(e => mineBy(e, 'exec_code', 'coord_code', 'caller_code', 'by_code')), n = s => all.filter(e => STAGES.indexOf(e.stage) >= STAGES.indexOf(s) && e.stage !== 'lost' || (e.stage === 'lost' && e[{ lead: 'lead_at', appointment: 'appt_at', meeting: 'meet_at' }[s]])).length;
+  const steps = [['Inquiry', all.length], ['Lead', n('lead')], ['Appointment', n('appointment')], ['Meeting', n('meeting')], ['Order', all.filter(e => e.stage === 'order').length]];
+  return '<div class="card"><h2>Enquiry se order tak</h2><div class="kv">' + steps.map((s, i) => '<div><small>' + s[0] + '</small><b>' + s[1] + '</b>' + (i ? ' <span class="muted">' + pct(steps[i - 1][1] ? s[1] / steps[i - 1][1] * 100 : 0) + '</span>' : '') + '</div>').join('') + '</div></div>' +
+    '<div class="card"><div class="filters"><label>Stage<select data-f="stage"><option value="open"' + (F.stage === 'open' ? ' selected' : '') + '>Chalu</option><option value="all"' + (F.stage === 'all' ? ' selected' : '') + '>Sab</option>' + STAGES.map(s => '<option value="' + s + '"' + (F.stage === s ? ' selected' : '') + '>' + STAGE_HI[s] + '</option>').join('') + '</select></label><button class="b" data-do="enq">+ Nayi enquiry</button><button class="b ghost" data-do="csv-enq">Excel</button><button class="b ghost" data-do="print">PDF / Print</button></div>' +
+    '<div class="scroll"><table><tr><th>No.</th><th>Date</th><th>Client</th><th>Kis tarah</th><th>Stage</th><th>Executive</th><th>Follow-up</th><th class="n">Andaza</th></tr>' +
+    list.map(e => '<tr class="click" data-eopen="' + e.id + '"><td>' + esc(e.enq_no) + (e.is_test ? ' <span class="chip bad">TEST</span>' : '') + '</td><td>' + fmtD(e.enq_date) + '</td><td><b>' + esc(e.company) + '</b><div class="muted">' + esc(e.requirement) + '</div></td><td>' + esc(e.vertical) + '<div class="muted">' + esc(e.source) + '</div></td><td><span class="chip ' + STAGE_CL[e.stage] + '">' + STAGE_HI[e.stage] + '</span>' + (e.lost_reason ? '<div class="muted">' + esc(e.lost_reason) + '</div>' : '') + '</td><td>' + esc(e.exec_name) + '</td><td>' + fmtD(e.next_date) + (e.next_date && e.next_date < today() && !['order', 'lost'].includes(e.stage) ? ' <span class="chip bad">baaki</span>' : '') + '</td><td class="n">' + (e.expect_value ? rs(e.expect_value) : '') + '</td></tr>').join('') +
+    '</table></div>' + (list.length ? '' : '<p class="muted">Is filter me koi enquiry nahi hai.</p>') + '</div>';
+}
+function openEnquiry(e) {
+  const c = clientOf(e.client_id), calls = D.calls.filter(x => x.enquiry_id === e.id).sort((a, b) => a.call_at < b.call_at ? 1 : -1), meets = D.meetings.filter(m => m.enquiry_id === e.id), open = !['order', 'lost'].includes(e.stage);
+  $('pop').innerHTML = '<div class="overlay"><div class="modal"><h2>' + esc(e.enq_no) + ' · ' + esc(e.company) + ' <span class="chip ' + STAGE_CL[e.stage] + '">' + STAGE_HI[e.stage] + '</span></h2>' +
+    '<div class="kv"><div><small>Naam</small>' + esc(e.contact) + '</div><div><small>Mobile</small>' + esc(e.phone) + '</div><div><small>Kis tarah</small>' + esc(e.vertical) + '</div><div><small>Kahan se</small>' + esc(e.source) + '</div><div><small>Coordinator</small>' + esc(e.coord_name) + '</div><div><small>Executive</small>' + esc(e.exec_name) + '</div><div><small>Follow-up</small>' + fmtD(e.next_date) + '</div><div><small>Banaya</small>' + esc(e.by_name) + '</div></div>' +
+    (e.requirement ? '<p>' + esc(e.requirement) + '</p>' : '') +
+    (open ? '<div class="mt"><div class="act"><button class="b sm" data-x="call">Call ki entry</button>' + (e.stage === 'inquiry' ? '<button class="b sm" data-x="lead">Lead pakki (qualify)</button>' : '') + '<button class="b sm" data-x="book">Appointment book karein</button><button class="b sm ghost" data-x="edit">Badlein</button><button class="b sm ghost" data-x="lost">Order nahi mila</button></div></div>' : '') +
+    (meets.length ? '<h3>Meetings</h3>' + meets.map(meetCard).join('') : '') +
+    '<h3>Calls (' + calls.length + ')</h3>' + (calls.map(k => '<div class="mt"><div class="top"><b>' + fmtD(dOf(k.call_at)) + ' ' + fmtT(k.call_at) + '</b><span class="chip ' + (k.connected ? 'ok' : 'gray') + '">' + (k.connected ? 'Baat hui' : 'Nahi lagi') + '</span><span>' + esc(k.result) + '</span><span class="muted">' + esc(k.by_name) + '</span></div>' + (k.note ? '<div>' + esc(k.note) + '</div>' : '') + '</div>').join('') || '<p class="muted">Abhi koi call nahi.</p>') +
+    '<div style="text-align:right"><button class="b ghost" id="xNo">Band karein</button></div></div></div>';
+  $('xNo').onclick = closePop;
+  $('pop').querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { const x = b.dataset.x;
+    if (x === 'call') logCall(c, e, 'followup'); else if (x === 'book') bookMeeting({ enquiry: e }); else if (x === 'edit') editEnquiry(e); else if (x === 'lost') lostEnquiry(e);
+    else if (x === 'lead') { try { await setStage(e, 'lead'); toast('Lead pakki'); closePop(); render(); } catch (er) { toast('Nahi hua: ' + er.message); } } });
+}
+function vAppt() {
+  const t = today(), list = live(D.meetings).filter(m => mineBy(m, 'exec_code', 'by_code')).filter(m => { const d = dOf(m.planned_at); return F.when === 'today' ? d === t : F.when === 'next' ? d > t : F.when === 'open' ? !['done', 'no_show', 'cancelled'].includes(m.status) : d < t; }).sort((a, b) => (a.planned_at < b.planned_at ? -1 : 1) * (F.when === 'past' ? -1 : 1));
+  const td = scored(D.meetings).filter(m => dOf(m.planned_at) === t);
+  return '<div class="card"><h2>Appointment</h2><div class="kv" style="margin-bottom:10px"><div><small>Aaj book</small><b>' + td.length + '</b> <span class="muted">/ ' + B().visits_per_day + ' ka lakshya</span></div><div><small>Aaj live</small><b>' + td.filter(m => m.mode === 'live').length + '</b></div><div><small>Aaj video call</small><b>' + td.filter(m => m.mode === 'video').length + '</b></div><div><small>Aaj ho gayi</small><b>' + td.filter(m => m.status === 'done').length + '</b></div></div>' +
+    '<div class="filters"><label>Kab<select data-f="when">' + [['today', 'Aaj'], ['next', 'Aane wali'], ['open', 'Jo band nahi hui'], ['past', 'Pichhli']].map(o => '<option value="' + o[0] + '"' + (F.when === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label><button class="b" data-do="book">+ Appointment book karein</button><button class="b ghost" data-do="print">PDF / Print</button></div>' +
+    (list.slice(0, 200).map(meetCard).join('') || '<p class="muted">Is filter me koi appointment nahi hai.</p>') + '</div>';
+}
+function vScot() {
+  const all = live(D.clients).filter(c => bucket(c) === 'Current' && mineBy(c, 'owner_code')).map(c => ({ c, s: scot(c) })).filter(x => x.s);
+  const list = all.filter(x => F.sc === 'all' || (F.sc === 'due' ? x.s.state !== 'later' : x.s.state === F.sc)).sort((a, b) => a.s.due < b.s.due ? -1 : 1);
+  const lost = live(D.clients).filter(c => bucket(c) === 'Lost' && mineBy(c, 'owner_code'));
+  return '<div class="card"><h2>Repeat order (SCOT sheet)</h2><p class="muted">Har chalu client ka order ' + B().cycle_days + ' din ke chakkar par. Order ki date se ' + B().remind_before + ' din pehle se yaad dilana shuru. Naye design WhatsApp par bhej kar order lein; naya maal dikhana ho to video call book karein (NBD CRR).</p>' +
+    '<div class="filters"><label>Dikhaayein<select data-f="sc">' + [['due', 'Jinka time aa gaya'], ['overdue', 'Sirf jo late hain'], ['later', 'Baad wale'], ['all', 'Sab']].map(o => '<option value="' + o[0] + '"' + (F.sc === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label><button class="b ghost" data-do="print">PDF / Print</button></div>' +
+    '<div class="scroll"><table><tr><th>Client</th><th>Price range</th><th class="n">Avg order</th><th>Aakhri order</th><th>Agla order</th><th>Haal</th><th>Aakhri call</th><th class="noprint"></th></tr>' +
+    list.map(x => { const c = x.c, k = D.calls.filter(q => q.client_id === c.id).sort((a, b) => a.call_at < b.call_at ? 1 : -1)[0];
+      return '<tr><td><b>' + esc(c.company) + '</b><div class="muted">' + esc(c.contact) + ' · ' + esc(c.phone) + '</div></td><td>' + esc(c.price_range) + '</td><td class="n">' + (c.avg_order ? rs(c.avg_order) : '') + '</td><td>' + fmtD(x.s.last) + '</td><td>' + fmtD(x.s.due) + '</td><td><span class="chip ' + ({ overdue: 'bad', due: 'warn', later: 'gray' })[x.s.state] + '">' + ({ overdue: x.s.late + ' din upar', due: 'Follow-up ka time', later: 'Abhi time hai' })[x.s.state] + '</span></td><td>' + (k ? fmtD(dOf(k.call_at)) + '<div class="muted">' + esc(k.result) + '</div>' : '<span class="muted">follow-up abhi nahi liya</span>') + '</td>' +
+        '<td class="noprint" style="white-space:nowrap"><button class="b sm ghost" data-call="' + c.id + '" data-kind="scot">Call</button> <button class="b sm" data-rep="' + c.id + '">Repeat order</button> <button class="b sm ghost" data-cbook="' + c.id + '" data-v="NBD CRR">Video call</button></td></tr>'; }).join('') +
+    '</table></div>' + (list.length ? '' : '<p class="muted">Is filter me koi client nahi hai.</p>') + '</div>' +
+    '<div class="card"><h2>Lost client: sorry / recovery call (' + lost.length + ')</h2><p class="muted">' + B().current_days + ' din se koi bill nahi. Inhe call karke samasya jaanein.</p><div class="scroll"><table><tr><th>Client</th><th>Aakhri kharid</th><th class="n">Avg order</th><th>Agli call</th><th class="noprint"></th></tr>' +
+    lost.slice(0, 200).map(c => '<tr><td><b>' + esc(c.company) + '</b><div class="muted">' + esc(c.contact) + ' · ' + esc(c.phone) + '</div></td><td>' + fmtD(lastBuy(c)) + ' <span class="muted">(' + daysSince(lastBuy(c)) + ' din)</span></td><td class="n">' + (c.avg_order ? rs(c.avg_order) : '') + '</td><td>' + fmtD(c.next_call_date) + '</td><td class="noprint"><button class="b sm" data-call="' + c.id + '" data-kind="recovery">Recovery call</button></td></tr>').join('') + '</table></div></div>';
+}
+function vRep() {
+  const mon = F.mon, code = AS, md = monthData(mon, code), k = meca(md.meets, md.orders);
+  const part = v => { const m = md.meets.filter(x => v === 'CRR' ? x.vertical === 'CRR' : x.vertical !== 'CRR'), o = md.orders.filter(x => v === 'CRR' ? x.vertical === 'CRR' : x.vertical !== 'CRR'); return meca(m, o); };
+  const nbd = part('NBD'), crr = part('CRR');
+  const row = (lab, f, money) => money && !ME.money ? '' : '<tr><td><b>' + lab + '</b></td><td class="n">' + f(nbd) + '</td><td class="n">' + f(crr) + '</td><td class="n"><b>' + f(k) + '</b></td></tr>';
+  let h = '<div class="card"><div class="filters"><label>Mahina<input type="month" data-f="mon" value="' + mon + '"></label><button class="b ghost" data-do="csv-rep">Excel</button><button class="b ghost" data-do="print">PDF / Print</button></div>' +
+    '<h2>MeCA / MCAP: ' + (code ? esc(personName(code)) : 'poori team') + ' · ' + mon + '</h2><div class="scroll"><table><tr><th></th><th class="n">NBD (naya)</th><th class="n">CRR (repeat)</th><th class="n">Total</th></tr>' +
+    row('ME: Meetings', x => x.m) + row('C: Conversion ratio', x => pct(x.cr)) + row('Clients', x => x.clients) + row('A: Average ₹ sale', x => rs(x.avg)) + row('Transactions (order / client)', x => x.tran.toFixed(1)) + row('Revenue', x => rs(x.rev)) + row('Margin (G.P.)', x => pct(x.margin), 1) + row('P: Profit', x => rs(x.profit), 1) +
+    '</table></div>' + (ME.money && k.n > k.costed ? '<p class="muted">' + (k.n - k.costed) + ' order ki cost abhi nahi bhari, isliye profit sirf ' + k.costed + ' order ka hai.</p>' : '') + '</div>';
+  // sales rep monitoring: plan against actual
+  const reps = peopleWith('executive').filter(p => !code || p.code === code);
+  h += '<div class="card"><h2>Sales rep monitoring (plan ke saamne asli)</h2><div class="scroll"><table><tr><th>Sales person</th><th class="n">Target</th><th class="n">Meetings chahiye</th><th class="n">Meetings hui</th><th class="n">Farq</th><th class="n">Conv. plan</th><th class="n">Conv. asli</th><th class="n">Farq</th><th class="n">Avg ₹ plan</th><th class="n">Avg ₹ asli</th><th class="n">Farq</th><th class="n">Sale</th><th class="n">Farq</th>' + (ME.manages ? '<th class="noprint"></th>' : '') + '</tr>' +
+    reps.map(p => { const d = monthData(mon, p.code), a = meca(d.meets, d.orders), t = D.targets.find(x => x.code.toLowerCase() === p.code && x.month === mon) || {}, need = t.avg_sale && t.conv_pct ? Math.ceil(t.target * 100 / (t.avg_sale * t.conv_pct)) : 0;
+      return '<tr><td><b>' + esc(p.name) + '</b></td><td class="n">' + (t.target ? rs(t.target) : '—') + '</td><td class="n">' + (need || '—') + '</td><td class="n">' + a.m + '</td><td class="n">' + diff(a.m, need) + '</td><td class="n">' + (t.conv_pct ? pct(t.conv_pct) : '—') + '</td><td class="n">' + pct(a.cr) + '</td><td class="n">' + diff(a.cr, t.conv_pct) + '</td><td class="n">' + (t.avg_sale ? rs(t.avg_sale) : '—') + '</td><td class="n">' + rs(a.avg) + '</td><td class="n">' + diff(a.avg, t.avg_sale) + '</td><td class="n">' + rs(a.rev) + '</td><td class="n">' + diff(a.rev, t.target) + '</td>' + (ME.manages ? '<td class="noprint"><button class="b sm ghost" data-tgt="' + p.code + '">Target</button></td>' : '') + '</tr>'; }).join('') +
+    '</table></div><p class="muted">Meetings chahiye = (Target × 100) ÷ (Average ₹ sale × Conversion %). Farq minus me = plan se kam.</p></div>';
+  // benchmark: live and video conversion
+  h += '<div class="card"><h2>Conversion benchmark (Live ' + B().live_conv + '%, Video call ' + B().video_conv + '%)</h2><div class="scroll"><table><tr><th>Sales person</th><th class="n">Live meetings</th><th class="n">Live conv.</th><th class="n">Video meetings</th><th class="n">Video conv.</th></tr>' +
+    reps.map(p => { const ms = monthData(mon, p.code).meets, f = mode => { const x = ms.filter(m => m.mode === mode), cr = x.length ? x.filter(m => m.outcome === 'order').length / x.length * 100 : 0, need = mode === 'live' ? B().live_conv : B().video_conv; return '<td class="n">' + x.length + '</td><td class="n">' + (x.length ? '<span class="' + (cr < need ? 'neg' : 'pos') + '">' + pct(cr) + '</span>' : '—') + '</td>'; }; return '<tr><td><b>' + esc(p.name) + '</b></td>' + f('live') + f('video') + '</tr>'; }).join('') + '</table></div></div>';
+  // calls
+  const calls = scored(D.calls).filter(c => inMonth(dOf(c.call_at), mon) && (!code || String(c.by_code).toLowerCase() === code)), res = {};
+  calls.forEach(c => res[c.result] = (res[c.result] || 0) + 1);
+  h += '<div class="card"><h2>Calls</h2><div class="kv"><div><small>Kul calls</small><b>' + calls.length + '</b></div><div><small>Connected calls</small><b>' + calls.filter(c => c.connected).length + '</b> <span class="muted">' + pct(calls.length ? calls.filter(c => c.connected).length / calls.length * 100 : 0) + '</span></div>' + Object.keys(res).map(r => '<div><small>' + esc(r) + '</small><b>' + res[r] + '</b></div>').join('') + '</div></div>';
+  // leaking bucket
+  const t = today(), enq = scored(D.enquiries).filter(e => !['order', 'lost'].includes(e.stage)), noFol = enq.filter(e => !e.next_date || e.next_date < t);
+  const cl = scored(D.clients), lost = cl.filter(c => bucket(c) === 'Lost'), cur = cl.filter(c => bucket(c) === 'Current'), irr = cur.filter(c => { const s = scot(c); return s && s.state === 'overdue'; });
+  const low = cur.filter(c => { const o = scored(D.orders).filter(x => x.client_id === c.id).sort((a, b) => a.order_date < b.order_date ? 1 : -1)[0]; return o && c.avg_order && o.amount < c.avg_order; });
+  const sum = (l, f) => l.reduce((a, x) => a + (+f(x) || 0), 0), v1 = sum(noFol, e => e.expect_value), v2 = sum(lost, c => c.avg_order), v3 = sum(irr, c => c.avg_order), v4 = sum(low, c => { const o = scored(D.orders).filter(x => x.client_id === c.id).sort((a, b) => a.order_date < b.order_date ? 1 : -1)[0]; return c.avg_order - o.amount; });
+  h += '<div class="card"><h2>Leaking bucket (aaj ka haal)</h2><div class="scroll"><table><tr><th>Kahan se paisa nikal raha hai</th><th class="n">Ginti</th><th class="n">%</th><th class="n">Andaza ₹</th></tr>' +
+    '<tr><td>Enquiry jinka follow-up nahi liya gaya</td><td class="n">' + noFol.length + '</td><td class="n">' + pct(enq.length ? noFol.length / enq.length * 100 : 0) + '</td><td class="n">' + rs(v1) + '</td></tr>' +
+    '<tr><td>Client jo ' + B().current_days + ' din se band hain (Lost)</td><td class="n">' + lost.length + '</td><td class="n">' + pct(lost.length + cur.length ? lost.length / (lost.length + cur.length) * 100 : 0) + '</td><td class="n">' + rs(v2) + ' / mahina</td></tr>' +
+    '<tr><td>Client jo time par order nahi dete</td><td class="n">' + irr.length + '</td><td class="n">' + pct(cur.length ? irr.length / cur.length * 100 : 0) + '</td><td class="n">' + rs(v3) + '</td></tr>' +
+    '<tr><td>Client jinka aakhri order apne average se chhota tha</td><td class="n">' + low.length + '</td><td class="n">' + pct(cur.length ? low.length / cur.length * 100 : 0) + '</td><td class="n">' + rs(v4) + '</td></tr>' +
+    '<tr><td><b>Kul andaza</b></td><td></td><td></td><td class="n"><b>' + rs(v1 + v2 + v3 + v4) + '</b></td></tr></table></div></div>';
+  // wallet share
+  const ws = cur.filter(c => c.total_scope > 0);
+  if (ws.length) h += '<div class="card"><h2>Wallet share</h2><div class="scroll"><table><tr><th>Client</th><th class="n">Client ka poora business</th><th class="n">Hamari billing (avg)</th><th class="n">Wallet share</th><th class="n">Aur kitna mil sakta hai</th></tr>' + ws.map(c => '<tr><td><b>' + esc(c.company) + '</b></td><td class="n">' + rs(c.total_scope) + '</td><td class="n">' + rs(c.avg_order) + '</td><td class="n">' + pct(c.avg_order / c.total_scope * 100) + '</td><td class="n">' + rs(c.total_scope - c.avg_order) + '</td></tr>').join('') + '</table></div></div>';
+  // cost entry (money right)
+  if (ME.money) h += '<div class="card noprint"><h2>Order ki cost (sirf jinhe paise wala right mila hai)</h2><div class="scroll"><table><tr><th>Date</th><th>Client</th><th>Sales person</th><th class="n">Sale</th><th class="n">Cost</th><th class="n">Margin</th><th></th></tr>' +
+    md.orders.map(o => { const c = D.costs.find(x => x.order_id === o.id); return '<tr><td>' + fmtD(o.order_date) + '</td><td>' + esc(o.company) + '</td><td>' + esc(o.exec_name) + '</td><td class="n">' + rs(o.amount) + '</td><td class="n">' + (c ? rs(c.cost) : '<span class="muted">nahi bhari</span>') + '</td><td class="n">' + (c && o.amount ? pct((o.amount - c.cost) / o.amount * 100) : '') + '</td><td><button class="b sm ghost" data-cost="' + o.id + '">Cost bharein</button></td></tr>'; }).join('') + '</table></div></div>';
+  return h;
+}
+function vTask() {
+  const code = AS || ME.code, t = today(), mine = D.tasks.filter(k => k.active && (k.code === '' || k.code.toLowerCase() === code));
+  const grp = f => mine.filter(k => k.freq === f);
+  return '<div class="card"><h2>Task list: ' + esc(AS ? personName(AS) : ME.name) + '</h2>' + (ME.manages ? '<div class="filters"><button class="b" data-do="task">+ Naya task</button></div>' : '') +
+    [['daily', 'Roz ke task'], ['weekly', 'Hafte ke task'], ['monthly', 'Mahine ke task']].map(g => '<h3>' + g[1] + '</h3>' + (grp(g[0]).length ? grp(g[0]).map(k => taskDue(k, t) ? taskRows([k], t, code) : '<div class="mt"><div class="top"><span class="chip gray">Aaj nahi</span><b>' + esc(k.title) + '</b><span class="muted">' + (k.freq === 'weekly' ? 'Har ' + k.due : 'Har mahine ' + k.due + ' tareekh') + '</span></div></div>').join('') : '<p class="muted">Abhi koi task nahi banaya gaya.</p>')).join('') + '</div>';
+}
+function vSet() {
+  const st = D.settings, listKeys = ['sources', 'exhibitions', 'call_results', 'lost_reasons'], b = B();
+  let h = '<div class="card"><h2>Sales team aur unka kaam</h2><p class="muted">Yahan sirf kaam (role) tay hota hai. System kholne ka right ERP &gt; Employee Master &gt; Manage se milta hai.</p><div class="scroll"><table><tr><th>Code</th><th>Naam</th><th>Kaam</th><th>Chalu</th><th></th></tr>' +
+    D.people.map(p => '<tr><td>' + esc(p.code.toUpperCase()) + '</td><td><b>' + esc(p.name) + '</b></td><td>' + p.roles.map(r => '<span class="chip gray">' + ROLE_HI[r] + '</span>').join(' ') + '</td><td>' + (p.active ? 'Haan' : 'Nahi') + '</td><td>' + (ME.admin ? '<button class="b sm ghost" data-person="' + p.code + '">Badlein</button>' : '') + '</td></tr>').join('') + '</table></div>' + (ME.admin ? '<button class="b" data-do="person">+ Naya person</button>' : '') + '</div>';
+  h += '<div class="card"><h2>Benchmark aur din</h2><div class="kv">' + [['live_conv', 'Live conversion %'], ['video_conv', 'Video call conversion %'], ['current_days', 'Current client: kitne din'], ['cycle_days', 'Re-order: kitne din'], ['remind_before', 'Kitne din pehle yaad'], ['visits_per_day', 'Roz ki meetings ka lakshya'], ['training_minutes', 'Training: minute']].map(x => '<div><small>' + x[1] + '</small><b>' + b[x[0]] + '</b></div>').join('') + '</div>' + (ME.admin ? '<p><button class="b ghost" data-do="bench">Badlein</button></p>' : '') + '</div>';
+  h += '<div class="card"><h2>Price range</h2><div class="kv">' + S('price_ranges').map(p => '<div><small>' + esc(p.name) + '</small><b>₹' + p.from + ' – ₹' + p.to + '</b></div>').join('') + '</div>' + (ME.admin ? '<p><button class="b ghost" data-list="price_ranges">Badlein</button></p>' : '') + '</div>';
+  h += '<div class="card"><h2>Dropdown ki list</h2>' + listKeys.map(k => '<h3>' + esc(D.settingLabels[k] || k) + '</h3><div>' + (st[k] || []).map(x => '<span class="chip gray">' + esc(x) + '</span>').join(' ') + '</div>' + (ME.admin ? '<p><button class="b sm ghost" data-list="' + k + '">Badlein</button></p>' : '')).join('') + '</div>';
+  h += '<div class="card"><h2>Har bucket ki calling speech</h2>' + BUCKETS.map(k => '<h3>' + k + '</h3><div class="script">' + (esc((st.scripts || {})[k]) || '<span class="muted">Abhi speech nahi likhi gayi.</span>') + '</div>').join('') + (ME.admin ? '<button class="b ghost" data-do="scripts">Speech badlein</button>' : '') + '</div>';
+  h += '<div class="card"><h2>Training video ke link</h2><div class="kv">' + [['speech', 'Calling speech'], ['live', 'Live meeting'], ['video', 'Video call']].map(x => '<div><small>' + x[1] + '</small>' + ((st.training || {})[x[0]] ? '<a href="' + esc(st.training[x[0]]) + '" target="_blank" rel="noopener">Video kholein</a>' : '<span class="muted">link nahi lagaya</span>') + '</div>').join('') + '</div>' + (ME.admin ? '<p><button class="b ghost" data-do="training">Badlein</button></p>' : '') + '</div>';
+  return h;
+}
+
+/* ---------- settings actions (administrator) ---------- */
+async function saveSetting(key, value) {
+  const { error } = await sb.from('sales_settings').update({ value }).eq('key', key); if (error) throw error; D.settings[key] = value; toast('Setting save ho gayi');
+}
+function editList(key) {
+  const pr = key === 'price_ranges';
+  form({ title: D.settingLabels[key] || key, row: { v: pr ? S(key).map(p => p.name + ', ' + p.from + ', ' + p.to).join('\n') : S(key).join('\n') }, fields: [{ k: 'v', type: 'area', label: pr ? 'Har line: Naam, kahan se, kahan tak' : 'Har line me ek naam', must: 1 }],
+    onSave: v => saveSetting(key, v.v.split('\n').map(s => s.trim()).filter(Boolean).map(s => { if (!pr) return s; const a = s.split(',').map(x => x.trim()); return { name: a[0], from: +a[1] || 0, to: +a[2] || 0 }; })) });
+}
+function editObj(key, title, fields) {
+  form({ title, row: S(key), fields, onSave: v => saveSetting(key, Object.assign({}, S(key), v)) });
+}
+function editPerson(p) {
+  p = p || {};
+  form({ title: p.code ? 'Kaam badlein: ' + p.name : 'Naya person', row: Object.assign({ active: true }, p, { code: (p.code || '').toUpperCase(), ...Object.fromEntries(ROLES.map(r => ['r_' + r, (p.roles || []).includes(r)])) }), fields: [
+    { k: 'code', label: 'Employee code (jaise SL04)', must: 1 }, { k: 'name', label: 'Naam', must: 1 },
+    ...ROLES.map(r => ({ k: 'r_' + r, type: 'check', label: ROLE_HI[r], text: ({ head: 'Sabka kaam dekhega, target aur task banayega', coordinator: 'Appointment book karega, sabki enquiry dekhega', telecaller: 'Data center par call karega', executive: 'Live aur video call meeting lega', crm: 'Repeat order lega', reception: 'Client ke aane ka time likhega' })[r] })),
+    { k: 'active', type: 'check', label: 'Chalu', text: 'Team me chalu hai' } ],
+    onSave: async v => { const row = { code: v.code.toLowerCase(), name: v.name, roles: ROLES.filter(r => v['r_' + r]), active: v.active };
+      const { data, error } = await sb.from('sales_people').upsert(row).select().single(); if (error) throw error;
+      const i = D.people.findIndex(x => x.code === data.code); if (i >= 0) D.people[i] = data; else D.people.push(data); toast('Save ho gaya'); } });
+}
+function editTarget(code) {
+  const t = D.targets.find(x => x.code.toLowerCase() === code && x.month === F.mon) || {};
+  form({ title: 'Target: ' + personName(code) + ' · ' + F.mon, row: t, fields: [{ k: 'target', label: 'Mahine ki sale ka target (₹)', type: 'number', must: 1 }, { k: 'conv_pct', label: 'Conversion % (plan)', type: 'number', must: 1 }, { k: 'avg_sale', label: 'Average ₹ sale (plan)', type: 'number', must: 1 }],
+    onSave: async v => { if (t.id) v.id = t.id; else { v.code = code.toUpperCase(); v.month = F.mon; } await save('targets', v); toast('Target save ho gaya'); } });
+}
+function editTask() {
+  form({ title: 'Naya task', row: { freq: 'daily' }, fields: [
+    { k: 'title', label: 'Task', must: 1 }, { k: 'code', label: 'Kiska', type: 'select', blank: false, opts: [['', 'Sabka']].concat(D.people.filter(p => p.active).map(p => [p.code.toUpperCase(), p.name])) },
+    { k: 'freq', label: 'Kab', type: 'select', blank: false, opts: [['daily', 'Roz'], ['weekly', 'Har hafte'], ['monthly', 'Har mahine']] },
+    { k: 'due_w', label: 'Kaun sa din', type: 'select', must: 1, show: 'freq=weekly', opts: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] },
+    { k: 'due_m', label: 'Mahine ki tareekh (1 se 28)', type: 'number', must: 1, show: 'freq=monthly' } ],
+    onSave: async v => { await save('tasks', { title: v.title, code: v.code, freq: v.freq, due: v.freq === 'weekly' ? v.due_w : v.freq === 'monthly' ? String(v.due_m) : '' }); toast('Task ban gaya'); } });
+}
+function editCost(id) {
+  const o = D.orders.find(x => x.id === id), c = D.costs.find(x => x.order_id === id) || {};
+  form({ title: 'Cost: ' + o.company + ' · ' + rs(o.amount), row: c, fields: [{ k: 'cost', label: 'Is order ki cost (₹, cost sheet se)', type: 'number', must: 1 }, { k: 'note', label: 'Note' }],
+    onSave: async v => { v.order_id = id; const { data, error } = await sb.from('sales_order_cost').upsert(v).select().single(); if (error) throw error; const i = D.costs.findIndex(x => x.order_id === id); if (i >= 0) D.costs[i] = data; else D.costs.push(data); toast('Cost save ho gayi'); } });
+}
+function importClients() {
+  form({ title: 'Excel se client paste karein', okText: 'Jod dein', fields: [{ k: 'v', type: 'area', must: 1, label: 'Excel se rows copy karke yahan paste karein', hint: 'Column isi order me: Company, Contact person, Mobile, Sheher, Kahan se, Exhibition / agent, Price range, Aakhri bill ki date (YYYY-MM-DD), Average order. Jis mobile ka client pehle se hai, woh dobara nahi judega.' }],
+    onSave: async v => {
+      const have = new Set(D.clients.map(c => c.phone)), rows = [];
+      v.v.split('\n').forEach(line => { const a = line.split('\t').map(x => x.trim()); if (!a[0] || /^company/i.test(a[0])) return; const ph = (a[2] || '').replace(/\D/g, ''); if (ph && have.has(ph)) return; have.add(ph);
+        const d = /^\d{4}-\d{2}-\d{2}$/.test(a[7] || '') ? a[7] : null; rows.push({ company: a[0], contact: a[1] || '', phone: ph, city: a[3] || '', source: a[4] || '', source_detail: a[5] || '', price_range: a[6] || '', last_bill_date: d, avg_order: +String(a[8] || '').replace(/[^\d.]/g, '') || 0, kind: d ? 'client' : 'prospect' }); });
+      if (!rows.length) throw new Error('Koi nayi row nahi mili');
+      for (let i = 0; i < rows.length; i += 200) { const { data, error } = await sb.from('sales_clients').insert(rows.slice(i, i + 200)).select(); if (error) throw error; D.clients = D.clients.concat(data); }
+      toast(rows.length + ' client jud gaye');
+    } });
+}
+function csv(name, head, rows) {
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', text = '\ufeff' + [head].concat(rows).map(r => r.map(q).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name + '-' + today() + '.csv'; a.click();
+}
+
+/* ---------- clicks ---------- */
+document.addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-tab],[data-do],[data-ms],[data-fin],[data-call],[data-cenq],[data-cbook],[data-cedit],[data-eopen],[data-rep],[data-tick],[data-list],[data-person],[data-tgt],[data-cost]'); if (!b) return;
+  const d = b.dataset, cl = id => D.clients.find(c => c.id === id);
+  if (d.tab) { TAB = d.tab; render(); }
+  else if (d.ms) meetStep(D.meetings.find(m => m.id === d.id), d.ms);
+  else if (d.fin) finishMeeting(D.meetings.find(m => m.id === d.fin));
+  else if (d.call) logCall(cl(d.call), null, d.kind);
+  else if (d.cenq) editEnquiry(null, cl(d.cenq));
+  else if (d.cbook) bookMeeting({ client: cl(d.cbook), vertical: d.v || (bucket(cl(d.cbook)) === 'Current' ? 'NBD CRR' : 'NBD') });
+  else if (d.cedit) editClient(cl(d.cedit));
+  else if (d.eopen) openEnquiry(D.enquiries.find(e => e.id === d.eopen));
+  else if (d.rep) repeatOrder(cl(d.rep));
+  else if (d.list) editList(d.list);
+  else if (d.person) editPerson(D.people.find(p => p.code === d.person));
+  else if (d.tgt) editTarget(d.tgt);
+  else if (d.cost) editCost(d.cost);
+  else if (d.tick) {
+    try {
+      if (d.dn === '1') { const { error } = await sb.from('sales_task_done').delete().eq('task_id', d.tick).eq('on_date', today()).eq('code', ME.code.toUpperCase()); if (error) throw error; D.done = D.done.filter(x => !(x.task_id === d.tick && x.on_date === today())); }
+      else { const { data, error } = await sb.from('sales_task_done').insert({ task_id: d.tick, on_date: today(), code: ME.code.toUpperCase() }).select().single(); if (error) throw error; D.done.push(data); }
+      render();
+    } catch (e) { toast('Nahi hua: ' + e.message); }
+  }
+  else if (d.do === 'book') bookMeeting();
+  else if (d.do === 'enq') editEnquiry();
+  else if (d.do === 'client') editClient();
+  else if (d.do === 'import') importClients();
+  else if (d.do === 'print') window.print();
+  else if (d.do === 'person') editPerson();
+  else if (d.do === 'task') editTask();
+  else if (d.do === 'bench') editObj('benchmarks', 'Benchmark aur din', [['live_conv', 'Live conversion %'], ['video_conv', 'Video call conversion %'], ['current_days', 'Current client: kitne din ke andar bill'], ['cycle_days', 'Re-order: kitne din'], ['remind_before', 'Kitne din pehle yaad dilana'], ['visits_per_day', 'Roz ki meetings ka lakshya'], ['training_minutes', 'Training: minute']].map(x => ({ k: x[0], label: x[1], type: 'number', must: 1 })));
+  else if (d.do === 'scripts') editObj('scripts', 'Har bucket ki calling speech', BUCKETS.map(k => ({ k, label: k, type: 'area' })));
+  else if (d.do === 'training') editObj('training', 'Training video ke link', [['speech', 'Calling speech ka video'], ['live', 'Live meeting ka video'], ['video', 'Video call ka video']].map(x => ({ k: x[0], label: x[1] })));
+  else if (d.do === 'csv-data') csv('sales-data-center', ['Company', 'Contact', 'Mobile', 'City', 'Bucket', 'Price range', 'Source', 'Detail', 'Avg order', 'Last buy', 'Next call'], live(D.clients).map(c => [c.company, c.contact, c.phone, c.city, bucket(c), c.price_range, c.source, c.source_detail, c.avg_order, lastBuy(c), c.next_call_date]));
+  else if (d.do === 'csv-enq') csv('sales-enquiries', ['No', 'Date', 'Company', 'Mobile', 'Type', 'Source', 'Stage', 'Lost reason', 'Coordinator', 'Executive', 'Follow-up', 'Expected'], live(D.enquiries).map(e => [e.enq_no, e.enq_date, e.company, e.phone, e.vertical, e.source, STAGE_HI[e.stage], e.lost_reason, e.coord_name, e.exec_name, e.next_date, e.expect_value]));
+  else if (d.do === 'csv-rep') csv('sales-meca-' + F.mon, ['Sales person', 'Target', 'Meetings', 'Conversion %', 'Clients', 'Avg sale', 'Orders', 'Revenue'], peopleWith('executive').map(p => { const m = monthData(F.mon, p.code), a = meca(m.meets, m.orders), t = D.targets.find(x => x.code.toLowerCase() === p.code && x.month === F.mon) || {}; return [p.name, t.target || '', a.m, Math.round(a.cr), a.clients, Math.round(a.avg), a.n, a.rev]; }));
+});
+document.addEventListener('change', ev => { const f = ev.target.dataset && ev.target.dataset.f; if (f) { F[f] = ev.target.value; render(); } if (ev.target.id === 'asSel') { AS = ev.target.value; render(); } });
+document.addEventListener('input', ev => { if (ev.target.id === 'fq') { F.q = ev.target.value; clearTimeout(F.t); F.t = setTimeout(() => { render(); const e = $('fq'); e.focus(); e.setSelectionRange(e.value.length, e.value.length); }, 250); } });
+
+/* ---------- start ---------- */
+(async function start() {
+  for (let i = 0; i < 200 && !(window.Portal && Portal.db); i++) await new Promise(r => setTimeout(r, 50));
+  if (!window.Portal || !Portal.db) { $('main').innerHTML = '<div class="card">Login nahi mila. Dashboard se dobara kholein.</div>'; return; }
+  sb = Portal.db;
+  const sess = await Portal.session(); if (!sess) return;
+  const w = Portal.who(sess), list = await Portal.access(sess);
+  try { await loadAll(); } catch (e) { $('main').innerHTML = '<div class="card">Data load nahi hua: ' + esc(e.message) + '</div>'; return; }
+  const me = D.people.find(p => p.code === w.code.toLowerCase() && p.active), admin = Portal.isAdmin(sess), roles = me ? me.roles : [];
+  ME = { code: w.code.toLowerCase(), name: w.name, admin, roles, seesAll: admin || roles.some(r => ['head', 'coordinator', 'crm', 'reception'].includes(r)), manages: admin || roles.includes('head'), money: admin || list.includes('sales_money') };
+  $('who').textContent = w.name + (w.code ? ' (' + w.code + ')' : '');
+  $('roleChip').textContent = admin ? 'Admin' : (roles.map(r => ROLE_HI[r]).join(', ') || 'Kaam tay nahi hua');
+  if (ME.seesAll) { $('asWrap').hidden = false; $('asSel').innerHTML = '<option value="">Sabka</option>' + D.people.filter(p => p.active).map(p => '<option value="' + p.code + '">' + esc(p.name) + '</option>').join(''); }
+  if (!admin && !roles.length) { $('main').innerHTML = '<div class="card">Aapka kaam (role) abhi Sales Desk me tay nahi hua hai. Admin se Settings me apna naam judwayein.</div>'; return; }
+  render();
+})();
+</script>
+</body>
+</html>
