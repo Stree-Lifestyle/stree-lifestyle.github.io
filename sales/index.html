@@ -540,6 +540,15 @@ function vRep() {
   // wallet share
   const ws = cur.filter(c => c.total_scope > 0);
   if (ws.length) h += '<div class="card"><h2>Wallet share</h2><div class="scroll"><table><tr><th>Client</th><th class="n">Client ka poora business</th><th class="n">Hamari billing (avg)</th><th class="n">Wallet share</th><th class="n">Aur kitna mil sakta hai</th></tr>' + ws.map(c => '<tr><td><b>' + esc(c.company) + '</b></td><td class="n">' + rs(c.total_scope) + '</td><td class="n">' + rs(c.avg_order) + '</td><td class="n">' + pct(c.avg_order / c.total_scope * 100) + '</td><td class="n">' + rs(c.total_scope - c.avg_order) + '</td></tr>').join('') + '</table></div></div>';
+  // sale by sales person, the name typed in the Vastra order form
+  if (!code) {
+    const all = scored(D.orders).filter(o => inMonth(o.order_date, mon)), g = {}, tot = all.reduce((x, o) => x + (+o.amount || 0), 0);
+    all.forEach(o => { const n = o.exec_name || ''; (g[n] = g[n] || []).push(o); });
+    const rows = Object.keys(g).map(n => { const l = g[n], rev = l.reduce((x, o) => x + (+o.amount || 0), 0), cl = new Set(l.map(o => o.client_id || o.company)).size; return { n, o: l.length, cl, rev, avg: rev / l.length, tran: cl ? l.length / cl : 0, crr: l.filter(o => o.vertical === 'CRR').length }; }).sort((x, y) => y.rev - x.rev);
+    if (rows.length) h += '<div class="card"><h2>Sales person ki sale (Vastra order form ke naam se)</h2><div class="scroll"><table><tr><th>Sales person</th><th class="n">Order</th><th class="n">Client</th><th class="n">Naye / Repeat</th><th class="n">Sale</th><th class="n">Average ₹ sale</th><th class="n">Order / client</th><th class="n">Hissa</th></tr>' +
+      rows.map(r => '<tr><td>' + (r.n ? '<b>' + esc(r.n) + '</b>' : '<span class="muted">order form me naam nahi bhara</span>') + '</td><td class="n">' + r.o + '</td><td class="n">' + r.cl + '</td><td class="n">' + (r.o - r.crr) + ' / ' + r.crr + '</td><td class="n">' + rs(r.rev) + '</td><td class="n">' + rs(r.avg) + '</td><td class="n">' + r.tran.toFixed(1) + '</td><td class="n">' + pct(tot ? r.rev / tot * 100 : 0) + '</td></tr>').join('') +
+      '</table></div><p class="muted">Naam Vastra ke order form ke "Manual Order No" khane se aata hai. Spelling ki list Settings me hai.</p></div>';
+  }
   // orders of the month and their proof (Vastra order form)
   const wait = md.orders.filter(o => !o.vastra_no).length;
   h += '<div class="card"><h2>Is mahine ke order (' + md.orders.length + ')</h2>' + (wait ? '<div class="note">' + wait + ' order ka Vastra order form abhi nahi mila. Proof Vastra ka order form hi hai.</div>' : '') + '<div class="scroll"><table><tr><th>Date</th><th>Client</th><th>NBD / CRR</th><th>Sales person</th><th class="n">Rakam</th><th class="n">Piece</th><th>Proof (Vastra order form)</th></tr>' +
@@ -564,6 +573,14 @@ function vSet() {
   h += '<div class="card"><h2>Dropdown ki list</h2>' + listKeys.map(k => '<h3>' + esc(D.settingLabels[k] || k) + '</h3><div>' + (st[k] || []).map(x => '<span class="chip gray">' + esc(x) + '</span>').join(' ') + '</div>' + (ME.admin ? '<p><button class="b sm ghost" data-list="' + k + '">Badlein</button></p>' : '')).join('') + '</div>';
   h += '<div class="card"><h2>Har bucket ki calling speech</h2>' + BUCKETS.map(k => '<h3>' + k + '</h3><div class="script">' + (esc((st.scripts || {})[k]) || '<span class="muted">Abhi speech nahi likhi gayi.</span>') + '</div>').join('') + (ME.admin ? '<button class="b ghost" data-do="scripts">Speech badlein</button>' : '') + '</div>';
   h += '<div class="card"><h2>Training video ke link</h2><div class="kv">' + [['speech', 'Calling speech'], ['live', 'Live meeting'], ['video', 'Video call']].map(x => '<div><small>' + x[1] + '</small>' + ((st.training || {})[x[0]] ? '<a href="' + esc(st.training[x[0]]) + '" target="_blank" rel="noopener">Video kholein</a>' : '<span class="muted">link nahi lagaya</span>') + '</div>').join('') + '</div>' + (ME.admin ? '<p><button class="b ghost" data-do="training">Badlein</button></p>' : '') + '</div>';
+  const spm = D.settings.sp_names || {}, typed = {};
+  D.orders.forEach(o => { const k = spKey(o.sp_raw); if (k && /[a-z]/.test(k)) typed[k] = (typed[k] || 0) + 1; });
+  const fresh = Object.keys(typed).filter(k => !(k in spm)).sort((x, y) => typed[y] - typed[x]), names = {};
+  Object.keys(spm).forEach(k => { if (spm[k]) (names[spm[k]] = names[spm[k]] || []).push(k); });
+  h += '<div class="card"><h2>Sales person ke naam ki spelling (Vastra order form)</h2><p class="muted">Order form me naam haath se likha jata hai. Yahan tay hota hai ki kaun si spelling kis person ki hai. Jo spelling list me nahi hai, woh jaisi likhi hai waisi hi alag naam ban jati hai.</p>' +
+    '<div class="scroll"><table><tr><th>Sahi naam</th><th>Yeh spelling bhi isi ki hai</th></tr>' + Object.keys(names).sort().map(n => '<tr><td><b>' + esc(n) + '</b></td><td>' + names[n].map(k => '<span class="chip gray">' + esc(k) + '</span>').join(' ') + '</td></tr>').join('') + '</table></div>' +
+    (fresh.length ? '<h3>Nayi spelling jo list me nahi hai (' + fresh.length + ')</h3><div>' + fresh.slice(0, 80).map(k => '<span class="chip warn">' + esc(k) + ' · ' + typed[k] + '</span>').join(' ') + '</div>' : '') +
+    (ME.admin ? '<p><button class="b ghost" data-do="spnames">Badlein</button></p>' : '') + '</div>';
   return h;
 }
 
@@ -575,6 +592,18 @@ function editList(key) {
   const pr = key === 'price_ranges';
   form({ title: D.settingLabels[key] || key, row: { v: pr ? S(key).map(p => p.name + ', ' + p.from + ', ' + p.to).join('\n') : S(key).join('\n') }, fields: [{ k: 'v', type: 'area', label: pr ? 'Har line: Naam, kahan se, kahan tak' : 'Har line me ek naam', must: 1 }],
     onSave: v => saveSetting(key, v.v.split('\n').map(s => s.trim()).filter(Boolean).map(s => { if (!pr) return s; const a = s.split(',').map(x => x.trim()); return { name: a[0], from: +a[1] || 0, to: +a[2] || 0 }; })) });
+}
+const spKey = t => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+function editSpNames() {
+  const m = D.settings.sp_names || {};
+  form({ title: 'Sales person ke naam ki spelling', row: { v: Object.keys(m).sort((x, y) => (m[x] + x < m[y] + y ? -1 : 1)).map(k => k + ' = ' + m[k]).join('\n') },
+    fields: [{ k: 'v', type: 'area', label: 'Har line: order form ki spelling = sahi naam (naam khali chhodein to woh naam nahi maana jayega)', must: 1 }],
+    onSave: async v => {
+      const o = {}; v.v.split('\n').forEach(l => { const i = l.indexOf('='); if (i < 1) return; const k = spKey(l.slice(0, i)); if (k) o[k] = l.slice(i + 1).replace(/\s+/g, ' ').trim(); });
+      await saveSetting('sp_names', o);
+      const { data, error } = await sb.rpc('sales_sp_refresh'); if (error) throw error;
+      await reload('orders'); toast((data || 0) + ' order par naam theek hua');
+    } });
 }
 function editObj(key, title, fields) {
   form({ title, row: S(key), fields, onSave: v => saveSetting(key, Object.assign({}, S(key), v)) });
@@ -656,6 +685,7 @@ document.addEventListener('click', async ev => {
   else if (d.do === 'task') editTask();
   else if (d.do === 'bench') editObj('benchmarks', 'Benchmark aur din', [['live_conv', 'Live conversion %'], ['video_conv', 'Video call conversion %'], ['current_days', 'Current client: kitne din ke andar bill'], ['cycle_days', 'Re-order: kitne din'], ['remind_before', 'Kitne din pehle yaad dilana'], ['visits_per_day', 'Roz ki meetings ka lakshya'], ['training_minutes', 'Training: minute']].map(x => ({ k: x[0], label: x[1], type: 'number', must: 1 })));
   else if (d.do === 'scripts') editObj('scripts', 'Har bucket ki calling speech', BUCKETS.map(k => ({ k, label: k, type: 'area' })));
+  else if (d.do === 'spnames') editSpNames();
   else if (d.do === 'training') editObj('training', 'Training video ke link', [['speech', 'Calling speech ka video'], ['live', 'Live meeting ka video'], ['video', 'Video call ka video']].map(x => ({ k: x[0], label: x[1] })));
   else if (d.do === 'csv-data') csv('sales-data-center', ['Company', 'Contact', 'Mobile', 'City', 'Bucket', 'Price range', 'Source', 'Detail', 'Orders', 'Total bought', 'Avg order', 'First order', 'Last buy', 'Next call'], live(D.clients).map(c => [c.company, c.contact, c.phone, c.city, bucket(c), c.price_range, c.source, c.source_detail, c.hist_orders, c.hist_amount, c.avg_order, c.first_order_date, lastBuy(c), c.next_call_date]));
   else if (d.do === 'csv-enq') csv('sales-enquiries', ['No', 'Date', 'Company', 'Mobile', 'Type', 'Source', 'Stage', 'Lost reason', 'Coordinator', 'Executive', 'Follow-up', 'Expected'], live(D.enquiries).map(e => [e.enq_no, e.enq_date, e.company, e.phone, e.vertical, e.source, STAGE_HI[e.stage], e.lost_reason, e.coord_name, e.exec_name, e.next_date, e.expect_value]));
