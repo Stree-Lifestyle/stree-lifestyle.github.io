@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
+<link rel="preconnect" href="https://qijcsqirxrzcabqhkagb.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stree CRM Desk</title>
@@ -252,7 +254,8 @@ async function mkTask(orderNo,step,assignee,start,grId){
     start_at:new Date(start).toISOString(),planned_at:p.toISOString(),buffer_at:b.toISOString(),done_at:null,done_by:null,score:null,data:{}});
 }
 async function load(){
-  for(const t of TABLES) S[t]=await db.all(t);
+  // Saari tables EK SAATH maangte hain (pehle ek ke baad ek jaati thi: 8 chakkar = 7-8 second)
+  const rows=await Promise.all(TABLES.map(t=>db.all(t))); TABLES.forEach((t,i)=>S[t]=rows[i]);
   let changed=false;
   for(const [id,label,applies_to,items] of LIST_DEFS) if(!S.settings_lists.some(l=>l.id===id)&&(!sb||role==='admin')){await db.upsert('settings_lists',{id,label,applies_to,items,crm_can_edit:CRM_LISTS.includes(id)});changed=true}
   if(changed) S.settings_lists=await db.all('settings_lists');
