@@ -94,6 +94,7 @@ function makeSupabaseApi() {
     async updateOrder(id, p) { return ck(await sb.rpc("mto_update_order", { p_order_id: id, p })); },
     async addPhotos(itemId, list, startPos = 0) { ck(await sb.from("mto_item_photos").insert(list.map((ph, k) => ({ item_id: itemId, pos: startPos + k, drive_url: ph.url || null, thumb: ph.thumb })))); },
     async removePhoto(id) { ck(await sb.from("mto_item_photos").delete().eq("id", id)); },
+    async news() { return ck(await sb.from("portal_news").select("id,kind,title,body,created_at").eq("system", "mto").order("id", { ascending: false }).limit(100)); },
     async editLog() { return ck(await sb.from("mto_edit_log").select("*").order("edited_at", { ascending: false }).order("id", { ascending: false }).limit(2000)); },
   };
 }
@@ -186,6 +187,9 @@ function makeDemoApi() {
       elog("photo", db.items.find(i => i.id === ph.item_id), "photo", "photo", "photo removed");
       db.photos = db.photos.filter(p => p.id !== id); save(db);
     },
+    async news() { return [
+      { id: 2, kind: "New", title: "Har colour ka apna size", body: "Colours me har colour ke aage Sets, Pcs ke saath ab Size ka box bhi hai.", created_at: new Date().toISOString() },
+      { id: 1, kind: "New", title: "What's new tab", body: "MTO FMS me jo bhi naya hoga, yahan dikhega.", created_at: new Date(Date.now() - 864e5).toISOString() }]; },
     async editLog() { return db.editlog; },
     async sizes() { return DEMO_SIZES; },
     async thumbs(ids) { return db.photos.filter(p => ids.includes(p.id)).map(p => ({ id: p.id, thumb: p.thumb })); },
@@ -362,11 +366,19 @@ const sizeChips = s => sizeList(s).map(z => `<span class="chip">${esc(z)}</span>
 const cqNum = v => (v === "" || v == null ? 0 : +v);
 const cqClean = (cq, colors) => {
   const o = {};
-  (colors || []).forEach(c => { const st = cqNum(cq?.[c]?.sets), q = cqNum(cq?.[c]?.qty); if (st || q) o[c] = { ...(st ? { sets: st } : {}), ...(q ? { qty: q } : {}) }; });
+  (colors || []).forEach(c => { const st = cqNum(cq?.[c]?.sets), q = cqNum(cq?.[c]?.qty); const z = sizeList(cq?.[c]?.size).join(", "); if (st || q || z) o[c] = { ...(st ? { sets: st } : {}), ...(q ? { qty: q } : {}), ...(z ? { size: z } : {}) }; });
   return Object.keys(o).length ? o : null;
 };
 const cqSum = (cq, k) => Object.values(cq || {}).reduce((t, v) => t + (+v?.[k] || 0), 0);
-const cqPart = (i, c) => { const v = i.color_qty?.[c]; return v ? [v.sets ? v.sets + " set" : "", v.qty ? v.qty + " pcs" : ""].filter(Boolean).join(" · ") : ""; };
+const cqPart = (i, c) => { const v = i.color_qty?.[c]; return v ? [v.sets ? v.sets + " set" : "", v.qty ? v.qty + " pcs" : "", v.size ? "size " + v.size : ""].filter(Boolean).join(" · ") : ""; };
+/* The size box of ONE colour (same Production size list, one or more). attr = "cq" in the colour picker, "edcq" in Edit. */
+const cqSizeBox = (c, cur, attr) => { const sel = sizeList(cur), all = [...S.sizes, ...sel.filter(z => !S.sizes.includes(z))];
+  return `<details class="cqsize"><summary>${sel.length ? esc(sel.join(", ")) : "Size…"}</summary><div class="cqsizebox">${all.map(z => `<label><input type="checkbox" data-${attr}="size" data-c="${esc(c)}" value="${esc(z)}" ${sel.includes(z) ? "checked" : ""}>${esc(z)}</label>`).join("") || `<span class="muted">The Production FMS size list is empty</span>`}</div></details>`; };
+/* One typed / ticked value of a colour row goes into the store { colour: { sets, qty, size } }. */
+const cqInput = (e, attr, store) => { const k = e.target.dataset[attr]; if (!k) return false; const o = (store[e.target.dataset.c] ||= {});
+  if (k === "size") { const d = e.target.closest("details"); o.size = [...d.querySelectorAll("input:checked")].map(x => x.value).join(", "); d.querySelector("summary").textContent = o.size || "Size…"; }
+  else o[k] = e.target.value;
+  return true; };
 const colorsText = (i, sep = ", ") => (i.colors || []).map(c => { const p = cqPart(i, c); return p ? `${c}: ${p}` : c; }).join(sep);
 const colorChips = i => `<span class="chips">${(i.colors || []).map(c => { const p = cqPart(i, c);
   return `<span class="chip"><i class="dot" style="background:${colorHex(c)}"></i>${esc(c)}${p ? ` <b>${esc(p)}</b>` : ""}</span>`; }).join("")}</span>`;
@@ -638,13 +650,13 @@ function pickColors(current, done, title = "Select colours (one or more)", cq) {
     $("#cpCount").textContent = `${sel.size} selected`;
     const picked = all.filter(n => sel.has(n)), chip = n => `<span class="chip"><i class="dot" style="background:${colorHex(n)}"></i>${esc(n)}</span>`;
     $("#cpSel").innerHTML = !vals ? picked.map(chip).join("") : !picked.length ? "" :
-      `<div class="small muted">Sets / pcs of each colour (optional). When filled, the line's Sets and Qty become their total.</div>`
-      + picked.map(n => `<div class="cqrow">${chip(n)}<input type="number" min="0" step="1" data-cq="sets" data-c="${esc(n)}" value="${esc(vals[n]?.sets ?? "")}" placeholder="Sets"><input type="number" min="0" step="1" data-cq="qty" data-c="${esc(n)}" value="${esc(vals[n]?.qty ?? "")}" placeholder="Pcs"></div>`).join("")
+      `<div class="small muted">Sets / pcs / size of each colour (optional). When sets or pcs are filled, the line's Sets and Qty become their total.</div>`
+      + picked.map(n => `<div class="cqrow">${chip(n)}<input type="number" min="0" step="1" data-cq="sets" data-c="${esc(n)}" value="${esc(vals[n]?.sets ?? "")}" placeholder="Sets"><input type="number" min="0" step="1" data-cq="qty" data-c="${esc(n)}" value="${esc(vals[n]?.qty ?? "")}" placeholder="Pcs">${cqSizeBox(n, vals[n]?.size, "cq")}</div>`).join("")
       + `<div class="small" id="cpTot"></div>`;
     tot();
   };
   const tot = () => { if (vals && $("#cpTot")) { const c = cqClean(vals, all.filter(n => sel.has(n))); $("#cpTot").innerHTML = c ? `Total: <b>${cqSum(c, "sets")} sets · ${cqSum(c, "qty")} pcs</b>` : ""; } };
-  $("#cpSel").oninput = e => { const k = e.target.dataset.cq; if (!k) return; (vals[e.target.dataset.c] ||= {})[k] = e.target.value; tot(); };
+  $("#cpSel").oninput = e => { if (cqInput(e, "cq", vals)) tot(); };
   $("#cpSearch").oninput = () => { const q = $("#cpSearch").value.trim().toLowerCase(); $$("#cpGrid label").forEach(l => (l.hidden = !!q && !l.dataset.n.includes(q))); };
   $("#cpGrid").onchange = e => { e.target.checked ? sel.add(e.target.value) : sel.delete(e.target.value); sync(); };
   sync(); $("#cpSearch").focus();
@@ -980,9 +992,9 @@ function editItemDialog(id) {
       <label class="f">Rate ₹<input id="edRate" type="number" min="0" step="0.01" value="${esc(st.rate)}"></label>
     </div>
     <div class="colorgrid" id="edSizeBox" hidden style="margin-top:8px"></div>
-    <label class="f" style="margin-top:12px">Colours, with the sets / pcs of each colour (optional; when filled, Sets and Qty above become their total)
+    <div class="f lab" style="margin-top:12px">Colours, with the sets / pcs / size of each colour (optional; when sets or pcs are filled, Sets and Qty above become their total)
       <div id="edColors"></div>
-      <div class="row"><input id="edColorAdd" list="dlColors" placeholder="Type or pick a colour, then Enter" autocomplete="off" style="flex:1"><button type="button" class="btn sm" id="edColorBtn">+ Add</button></div></label>
+      <div class="row"><input id="edColorAdd" list="dlColors" placeholder="Type or pick a colour, then Enter" autocomplete="off" style="flex:1"><button type="button" class="btn sm" id="edColorBtn">+ Add</button></div></div>
     <label class="f" style="margin-top:12px">Note<input id="edNote" value="${esc(st.note)}"></label>
     <div class="f" style="margin-top:12px">Photos
       <div class="phrow" id="edPhotos"></div></div>
@@ -1017,7 +1029,7 @@ function editItemDialog(id) {
       } catch (e) { btn.disabled = false; btn.textContent = "Save changes"; toast("❌ " + e.message, 5000); }
     }]]);
 
-  const drawColors = () => { $("#edColors").innerHTML = st.colors.map((c, i) => `<div class="cqrow"><span class="chip"><i class="dot" style="background:${colorHex(c)}"></i>${esc(c)} <button type="button" class="chipx" data-rmcolor="${i}" title="Remove">✕</button></span><input type="number" min="0" step="1" data-edcq="sets" data-c="${esc(c)}" value="${esc(st.cq[c]?.sets ?? "")}" placeholder="Sets"><input type="number" min="0" step="1" data-edcq="qty" data-c="${esc(c)}" value="${esc(st.cq[c]?.qty ?? "")}" placeholder="Pcs"></div>`).join("") || `<span class="muted small">No colour</span>`; cqTotals(); };
+  const drawColors = () => { $("#edColors").innerHTML = st.colors.map((c, i) => `<div class="cqrow"><span class="chip"><i class="dot" style="background:${colorHex(c)}"></i>${esc(c)} <button type="button" class="chipx" data-rmcolor="${i}" title="Remove">✕</button></span><input type="number" min="0" step="1" data-edcq="sets" data-c="${esc(c)}" value="${esc(st.cq[c]?.sets ?? "")}" placeholder="Sets"><input type="number" min="0" step="1" data-edcq="qty" data-c="${esc(c)}" value="${esc(st.cq[c]?.qty ?? "")}" placeholder="Pcs">${cqSizeBox(c, st.cq[c]?.size, "edcq")}</div>`).join("") || `<span class="muted small">No colour</span>`; cqTotals(); };
   const cqTotals = () => { const c = cqClean(st.cq, st.colors), a = cqSum(c, "sets"), b = cqSum(c, "qty");
     if (a > 0) $("#edSets").value = a; if (b > 0) $("#edQty").value = b;
     $("#edSets").readOnly = a > 0; $("#edQty").readOnly = b > 0; };
@@ -1031,7 +1043,7 @@ function editItemDialog(id) {
     box.innerHTML = all.map(z => `<label><input type="checkbox" value="${esc(z)}" ${sizeList(st.size).includes(z) ? "checked" : ""}>${esc(z)}</label>`).join("") || `<div class="muted">The Production FMS size list is empty</div>`;
     box.onchange = () => { st.size = all.filter(z => box.querySelector(`input[value="${CSS.escape(z)}"]`)?.checked).join(", "); drawSize(); };
   };
-  $("#edColors").oninput = e => { const k = e.target.dataset.edcq; if (!k) return; (st.cq[e.target.dataset.c] ||= {})[k] = e.target.value; cqTotals(); };
+  $("#edColors").oninput = e => { if (cqInput(e, "edcq", st.cq)) cqTotals(); };
   const addColor = () => {
     const v = $("#edColorAdd").value.trim(); if (!v) return;
     const hit = S.colors.find(c => c.toLowerCase() === v.toLowerCase());
@@ -1447,7 +1459,24 @@ function openDialog(title, html, actions = []) {
 const closeDialog = () => $("#dlg").close();
 
 function renderCurrent() {
-  ({ customers: renderCustomers, orders: renderOrders, designs: renderDesigns, history: renderHistory })[S.view]?.();
+  ({ customers: renderCustomers, orders: renderOrders, designs: renderDesigns, history: renderHistory, news: renderNews })[S.view]?.();
+}
+
+/* What's new: notes about this system, kept in Supabase table portal_news (system = 'mto').
+   A note counts as read once this browser has opened the tab after it was written. */
+const NEWS_KEY = () => "mto_news_seen_" + ($("#whoami").textContent || "");
+const newsSeen = () => +localStorage.getItem(NEWS_KEY()) || 0;
+function newsBadge() {
+  const n = (S.news || []).filter(x => x.id > newsSeen()).length, d = $("#newsDot");
+  d.hidden = !n; d.textContent = n;
+}
+async function loadNews() { try { S.news = await api.news(); } catch (e) { S.news = []; console.warn("What's new:", e.message); } newsBadge(); }
+function renderNews() {
+  const seen = newsSeen(), list = S.news || [];
+  $("#newsList").innerHTML = list.map(n => `<div class="newsitem ${n.id > seen ? "unread" : ""}">
+      <div class="row" style="gap:8px;align-items:center"><span class="badge ${n.kind === "Fix" ? "warn" : "ok"}">${esc(n.kind || "New")}</span><b>${esc(n.title)}</b>${n.id > seen ? ' <span class="badge bad">NEW</span>' : ""}<span class="right small muted">${fmtD(String(n.created_at).slice(0, 10))}</span></div>
+      <div style="margin-top:6px;white-space:pre-wrap">${esc(n.body)}</div></div>`).join("") || `<div class="muted">Abhi koi update nahi hai.</div>`;
+  if (list.length) { localStorage.setItem(NEWS_KEY(), Math.max(...list.map(n => n.id))); newsBadge(); }
 }
 
 const HERO = {
@@ -1456,6 +1485,7 @@ const HERO = {
   orders: ["Orders / Dispatch", "Status and dispatch date of every order line."],
   designs: ["Design Demand", "Which designs are hits, which are slow, and what is pending dispatch."],
   history: ["Edit History", "Every change made to an entry: who changed it, when, the old value and the new value."],
+  news: ["What's new", "MTO FMS me jo bhi naya juda ya badla, yahan likha milta hai."],
 };
 
 function showView(v) {
@@ -1463,7 +1493,7 @@ function showView(v) {
   S.view = v;
   $$("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === v));
   $$("section.view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
-  const noFilter = v === "entry" || v === "history";
+  const noFilter = v === "entry" || v === "history" || v === "news";
   const fb = $("#filterBar"); fb.hidden = noFilter;
   if (!noFilter) $("#v-" + v).prepend(fb);
   renderCurrent();
@@ -1487,7 +1517,7 @@ async function startApp() {
   $("#fFrom").value = from;
   try { await Promise.all([loadMasters(), loadOrders(from)]); }
   catch (e) { toast("❌ Could not load data: " + e.message, 6000); }
-  wireEntry(); wireOrders(); wirePhotoZoom(); renderDelChip(); showView("entry"); syncDesignsFromSheet();
+  wireEntry(); wireOrders(); wirePhotoZoom(); renderDelChip(); showView("entry"); syncDesignsFromSheet(); loadNews();
   $$("nav.tabs button").forEach(b => (b.onclick = () => showView(b.dataset.tab)));
   ["fFrom", "fTo", "fClient", "fDesign", "fStatus", "fManual", "fZone"].forEach(id => $("#" + id).addEventListener(id.match(/fClient|fDesign/) ? "input" : "change", onFilterChange));
   $("#btnReset").onclick = () => { ["fTo", "fClient", "fDesign", "fStatus", "fManual", "fZone"].forEach(id => ($("#" + id).value = "")); $("#fFrom").value = S.loadedFrom; renderCurrent(); };

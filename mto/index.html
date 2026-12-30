@@ -86,6 +86,15 @@ dialog .ft{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
 .cqrow{display:flex;align-items:center;gap:8px;margin:5px 0;flex-wrap:wrap}
 .cqrow .chip{min-width:150px}
 .cqrow input{width:90px;text-align:right}
+.lab{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600}
+.cqsize{flex:1;min-width:170px;font-weight:400}
+.cqsize summary{border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;background:#fff;font-size:13px;color:var(--ink)}
+.cqsizebox{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:4px;padding:6px 2px}
+.cqsizebox label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:400;color:var(--ink);cursor:pointer}
+.cqsizebox input{width:auto;margin:0}
+.newsitem{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px;background:#fff}
+.newsitem.unread{border-color:#d9b25f;background:#fffaf0}
+#newsDot{margin-left:6px}
 .notecell{min-width:150px;max-width:260px;white-space:pre-wrap;font-size:13px}
 #login{max-width:380px;margin:12vh auto}
 .filters{position:sticky;top:96px;z-index:10}
@@ -249,6 +258,7 @@ dialog p{line-height:1.5}
   <button data-tab="orders">🚚 Orders / Dispatch</button>
   <button data-tab="designs">📈 Design Demand</button>
   <button data-tab="history">🕘 Edit History</button>
+  <button data-tab="news">🔔 What's new <span id="newsDot" class="badge bad" hidden></span></button>
 </nav>
 
 <main>
@@ -375,6 +385,15 @@ dialog p{line-height:1.5}
       <tbody id="dsBody"></tbody>
     </table></div>
     <div class="hint">Click a design to see which customers ordered it, when, how many and in which colours.</div>
+  </div>
+</section>
+
+<!-- ============ WHAT'S NEW ============ -->
+<section class="view" id="v-news">
+  <div class="card">
+    <h2 style="margin:0">What's new</h2>
+    <div id="newsList"></div>
+    <div class="hint">Naye update sabse upar. Jo aapne abhi tak nahi dekha uspar NEW likha aata hai.</div>
   </div>
 </section>
 
