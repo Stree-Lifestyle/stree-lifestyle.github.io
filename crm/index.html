@@ -486,7 +486,6 @@ function vSettings(){
     <div class="f"><label>Buffer (din)</label><div class="row">${num('bufferDays',d.bufferDays,0.5)}</div></div>
     <button class="b sm" data-vsave="delivery">Save</button></div>
    <div class="card" data-vcard="missing_task"><h2>Vastra me adhura data ka task</h2><div class="where">📍 Direct/Agent, agent ka naam/number ya delivery details na ho to ERP ka auto task (kise mile: upar ki list)</div>
-    <div class="f"><label>Task poora karne ka samay (ghante)</label><div class="row">${num('hours',m.hours)}</div></div>
     <div class="f"><label>Kis tareekh ke order se lagu</label><div class="row"><input type="date" data-v="from" value="${h(m.from)}"></div></div>
     <button class="b sm" data-vsave="missing_task">Save</button></div>
   </div>`;
@@ -589,7 +588,7 @@ document.addEventListener('click',async e=>{
   else if(v=g('data-newgr')) newGR(v);
   else if(e.target.id==='newgr') newGR('');
   else if(v=g('data-add')){const i=document.getElementById('add_'+v),l=S.settings_lists.find(x=>x.id===v),val=i.value.trim();if(!val)return i.focus();if(l.items.includes(val))return alert('"'+val+'" pehle se hai.');l.items.push(val);await db.patch('settings_lists',l.id,{items:l.items});await refresh()}
-  else if(v=g('data-vsave')){const card=e.target.closest('[data-vcard]'),value={};card.querySelectorAll('[data-v]').forEach(i=>{value[i.dataset.v]=i.type==='number'?+i.value:i.value});
+  else if(v=g('data-vsave')){const card=e.target.closest('[data-vcard]'),value={...val(v)};card.querySelectorAll('[data-v]').forEach(i=>{value[i.dataset.v]=i.type==='number'?+i.value:i.value});
     if(Object.values(value).some(x=>x===''||(typeof x==='number'&&!(x>=0))))return alert('Har khaana bharein.');
     await db.upsert('settings_values',{id:v,label:VALUE_DEFS[v][0],value,updated_at:new Date().toISOString(),updated_by:me});await refresh();alert('Save ho gaya.')}
   else if(v=g('data-del')){const [id,i]=v.split('|'),l=S.settings_lists.find(x=>x.id===id);if(!confirm('"'+l.items[i]+'" ko "'+l.label+'" se hatayein?'))return;l.items.splice(+i,1);await db.patch('settings_lists',l.id,{items:l.items});await refresh()}
