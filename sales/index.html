@@ -108,12 +108,15 @@ const localDT = d => ymd(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 2600); }
 
 let sb, ME = { parts: [] }, AS = '';           // AS = whose work is shown ('' = everybody)
-const D = { people: [], settings: {}, clients: [], enquiries: [], calls: [], meetings: [], orders: [], costs: [], targets: [], tasks: [], done: [] };
-const TABLES = { people: 'sales_people', clients: 'sales_clients', enquiries: 'sales_enquiries', calls: 'sales_calls', meetings: 'sales_meetings', orders: 'sales_orders', costs: 'sales_order_cost', targets: 'sales_targets', tasks: 'sales_tasks', done: 'sales_task_done' };
+const D = { people: [], settings: {}, clients: [], enquiries: [], calls: [], meetings: [], orders: [], costs: [], targets: [], tasks: [], done: [], shifts: [], dayreps: [] };
+const TABLES = { people: 'sales_people', clients: 'sales_clients', enquiries: 'sales_enquiries', calls: 'sales_calls', meetings: 'sales_meetings', orders: 'sales_orders', costs: 'sales_order_cost', targets: 'sales_targets', tasks: 'sales_tasks', done: 'sales_task_done', shifts: 'sales_meeting_shifts', dayreps: 'sales_day_reports' };
 const ROLES = ['head', 'coordinator', 'telecaller', 'executive', 'crm', 'reception'];
 const ROLE_HI = { head: 'Sales head', coordinator: 'Sales coordinator', telecaller: 'Telecaller', executive: 'Sales executive', crm: 'CRM (repeat order)', reception: 'Reception' };
 const STAGES = ['inquiry', 'lead', 'appointment', 'meeting', 'order', 'lost'];
-const STAGE_HI = { inquiry: 'Inquiry', lead: 'Lead', appointment: 'Appointment booked', meeting: 'Meeting ho gayi', order: 'Order', lost: 'Lost' };
+const STAGE_HI = { inquiry: 'Inquiry', lead: 'Lead', appointment: 'Appointment booked', meeting: 'Meeting ho gayi', order: 'Order', lost: 'Band (order nahi)' };
+const VERT = [['NBD', 'NBD (naya client)'], ['CRR', 'CRR (purana client)'], ['NA', 'NA (abhi pata nahi)']];
+const MODE_HI = { live: 'In-person visit (office me)', video: 'Video call', whatsapp: 'WhatsApp update (golden client)' }, VIA_HI = { gmeet: 'Google Meet', wacall: 'WhatsApp call' };
+const modeText = m => (MODE_HI[m.mode] || m.mode).replace(/ \(.*/, '') + (m.via ? ': ' + (VIA_HI[m.via] || m.via) : '');
 const STAGE_CL = { inquiry: 'gray', lead: 'warn', appointment: 'warn', meeting: 'warn', order: 'ok', lost: 'bad' };
 const MSTAT_HI = { booked: 'Booked', confirmed: 'Confirmed', arrived: 'Client aa gaya', running: 'Meeting chal rahi hai', done: 'Ho gayi', no_show: 'Client nahi aaya', cancelled: 'Cancel' };
 const MSTAT_CL = { booked: 'gray', confirmed: 'warn', arrived: 'warn', running: 'warn', done: 'ok', no_show: 'bad', cancelled: 'bad' };
@@ -121,7 +124,7 @@ const BUCKETS = ['Current', 'Lost', 'Blacklisted', 'Office visit prospect', 'Exh
 const BUCKET_CL = { Current: 'ok', Lost: 'bad', Blacklisted: 'bad', 'Office visit prospect': 'warn', 'Exhibition prospect': 'warn', 'Other enquiry': 'gray' };
 
 const S = k => D.settings[k] || (k === 'benchmarks' || k === 'scripts' || k === 'training' ? {} : []);
-const B = () => Object.assign({ live_conv: 80, video_conv: 50, current_days: 180, cycle_days: 30, remind_before: 10, visits_per_day: 100, training_minutes: 15 }, S('benchmarks'));
+const B = () => Object.assign({ live_conv: 80, video_conv: 50, current_days: 180, cycle_days: 30, remind_before: 10, visits_per_day: 100, training_minutes: 15, followups: 3, recall_days: 90 }, S('benchmarks'));
 
 /* ---------- data ---------- */
 async function readAll(table) {
@@ -219,6 +222,7 @@ function form(o) {
 function closePop() { $('pop').innerHTML = ''; }
 const testField = () => ME.admin ? [{ k: 'is_test', type: 'check', label: 'Test entry', text: 'Yeh sirf test hai (report aur score me nahi ginegi)' }] : [];
 const execOpts = () => peopleWith('executive').map(p => [p.code.toUpperCase(), p.name]);
+const callOpts = () => D.people.filter(p => p.active && p.roles.some(r => ['coordinator', 'telecaller', 'crm', 'head'].includes(r))).map(p => [p.code.toUpperCase(), p.name]);
 
 /* ---------- actions ---------- */
 function editClient(c) {
@@ -241,39 +245,111 @@ function editClient(c) {
     onSave: async v => { v.kind = v.last_bill_date || c.last_order_date ? 'client' : 'prospect'; v.owner_name = personName(v.owner_code); if (c.id) v.id = c.id; await save('clients', v); toast('Client save ho gaya'); } });
 }
 function logCall(c, enq, kind) {
-  const b = c ? bucket(c) : 'Other enquiry', sp = (S('scripts') || {})[b];
-  form({ title: 'Call ki entry: ' + (c ? c.company : enq.company), okText: 'Call save karein',
-    top: (sp ? '<h3>' + esc(b) + ' ki speech</h3><div class="script">' + esc(sp) + '</div>' : '') + (c && c.blacklisted ? '<div class="note red">Blacklisted' + (c.cash_only ? ': sirf cash me kaam' : '') + '. ' + esc(c.black_note) + '</div>' : ''),
+  const b = c ? bucket(c) : 'Other enquiry', sp = (S('scripts') || {})[b], lim = B().followups, n = enq ? (enq.fu_done || 0) + 1 : 0;
+  const last = enq && ['inquiry', 'lead'].includes(enq.stage) && n >= lim;
+  form({ title: 'Call ka interaction: ' + (c ? c.company : enq.company), okText: 'Interaction save karein',
+    top: (enq ? '<div class="note' + (last ? ' red' : '') + '">Follow-up ' + n + ' / ' + lim + (last ? '. Yeh aakhri follow-up hai: appointment na bana to lead band ho jayegi aur ' + B().recall_days + ' din baad dobara call ke liye wapas aayegi.' : '') + '</div>' : '') +
+      (sp ? '<h3>' + esc(b) + ' ki speech</h3><div class="script">' + esc(sp) + '</div>' : '') + (c && c.blacklisted ? '<div class="note red">Blacklisted' + (c.cash_only ? ': sirf cash me kaam' : '') + '. ' + esc(c.black_note) + '</div>' : ''),
     fields: [
-      { k: 'connected', type: 'select', label: 'Call lagi?', must: 1, blank: false, opts: [['true', 'Haan, baat hui'], ['false', 'Nahi lagi']] },
+      { k: 'connected', type: 'select', label: 'Connected / Not connected', must: 1, opts: [['true', 'Connected (baat hui)'], ['false', 'Not connected (call nahi lagi)']] },
       { k: 'result', type: 'select', label: 'Nateeja', must: 1, opts: S('call_results') },
-      { k: 'next_date', type: 'date', label: 'Agli call ki date' },
+      { k: 'next_date', type: 'date', label: 'Agla follow-up kab' },
       { k: 'record_link', label: 'Recording ka link (ho to)' },
-      { k: 'note', type: 'area', label: 'Kya baat hui' } ],
+      { k: 'note', type: 'area', label: 'Kya baat hui (remark)', must: 1 } ],
     onSave: async v => {
       v.connected = v.connected === 'true'; v.kind = kind || (b === 'Lost' ? 'recovery' : 'telecall');
       v.client_id = c ? c.id : enq.client_id; v.enquiry_id = enq ? enq.id : null; v.is_test = !!((c && c.is_test) || (enq && enq.is_test));
       await save('calls', v);
-      if (v.next_date) await reload('clients', 'enquiries');
-      toast('Call save ho gayi');
+      await reload('clients', 'enquiries');
+      toast('Interaction save ho gaya');
     } });
 }
+async function enqAdd(rows, dry) { const { data, error } = await sb.rpc('sales_enq_add', { p_rows: rows, p_dry: !!dry }); if (error) throw error; return data || []; }
 function editEnquiry(e, c) {
   e = e || {}; c = c || (e.client_id && clientOf(e.client_id));
-  const row = Object.assign({ company: c ? c.company : '', contact: c ? c.contact : '', phone: c ? c.phone : '', source: c ? c.source : '', coord_code: ME.roles.includes('coordinator') ? ME.code.toUpperCase() : '' }, e);
+  const row = Object.assign({ company: c ? c.company : '', contact: c ? c.contact : '', phone: c ? c.phone : '', city: c ? c.city : '', source: c ? c.source : '', vertical: c ? (bucket(c) === 'Current' ? 'CRR' : 'NBD') : '' }, e);
   form({ title: e.id ? 'Enquiry ' + e.enq_no : 'Nayi enquiry', row, fields: [
-    { k: 'company', label: 'Company / dukaan', must: 1 }, { k: 'contact', label: 'Naam' },
-    { k: 'phone', label: 'Mobile', type: 'tel', must: 1 }, { k: 'source', label: 'Kahan se aayi', type: 'select', must: 1, opts: S('sources') },
-    { k: 'vertical', label: 'Kis tarah ki', type: 'select', must: 1, blank: false, opts: ['NBD Incoming', 'NBD Outgoing', 'NBD CRR'], hint: 'Incoming = taza enquiry. Outgoing = purane data par call. NBD CRR = chalu client ko naya maal' },
-    { k: 'expect_value', label: 'Andaza order (₹)', type: 'number' },
-    { k: 'coord_code', label: 'Sales coordinator', type: 'select', opts: peopleWith('coordinator').map(p => [p.code.toUpperCase(), p.name]) },
-    { k: 'exec_code', label: 'Sales executive', type: 'select', opts: execOpts() },
-    { k: 'next_date', label: 'Agla follow-up', type: 'date' },
+    { k: 'company', label: 'Firm / company ka naam', must: 1 }, { k: 'contact', label: 'Contact person ka naam', must: 1 },
+    { k: 'phone', label: 'Mobile (10 ank)', type: 'tel', must: 1 }, { k: 'city', label: 'Sheher', must: 1 },
+    { k: 'vertical', label: 'NBD ya CRR', type: 'select', must: 1, opts: VERT, hint: 'NBD = naya client. CRR = purana client. Pata na ho to NA chunein, baad me badal sakte hain.' },
+    { k: 'source', label: 'Kahan se aayi', type: 'select', opts: S('sources') },
+    { k: 'brand', label: 'Stree ya Rizabella', type: 'select', opts: ['Stree', 'Rizabella'] },
+    { k: 'price_range', label: 'Price range', type: 'select', opts: S('price_ranges').map(p => p.name) },
+    ...(ME.manages ? [{ k: 'coord_code', label: 'Calling kaun karega', type: 'select', opts: callOpts() }] : []),
     { k: 'requirement', label: 'Zaroorat (kya chahiye)', type: 'area' }, ...testField() ],
     onSave: async v => {
-      v.coord_name = personName(v.coord_code); v.exec_name = personName(v.exec_code);
-      if (e.id) v.id = e.id; else { v.client_id = c ? c.id : null; v.is_new = !c || bucket(c) !== 'Current'; if (ME.roles.includes('telecaller')) { v.caller_code = ME.code.toUpperCase(); v.caller_name = ME.name; } }
-      await save('enquiries', v); toast('Enquiry save ho gayi');
+      v.phone = v.phone.replace(/\D/g, '').slice(-10);
+      if (v.coord_code != null) v.coord_name = personName(v.coord_code);
+      if (e.id) {
+        v.id = e.id;
+        try { await save('enquiries', v); } catch (er) { throw new Error(/phone_once|duplicate/i.test(er.message) ? 'Yeh mobile kisi aur enquiry me pehle se register hai' : er.message); }
+        toast('Enquiry save ho gayi'); return;
+      }
+      const coord = v.coord_code, cn = v.coord_name; delete v.coord_code; delete v.coord_name;
+      const r = (await enqAdd([v], false))[0] || {};
+      if (r.status !== 'ok' && r.status !== 'review') throw new Error(r.msg || 'register nahi hui');
+      await reload('enquiries');
+      if (coord) { const n = D.enquiries.find(x => x.enq_no === r.enq_no); if (n) await save('enquiries', { id: n.id, coord_code: coord, coord_name: cn }); }
+      toast(r.enq_no + ' register ho gayi' + (r.status === 'review' ? ' (naam milta hai, admin review me bhi gayi)' : ''));
+    } });
+}
+function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Excel padhne wala hissa load nahi hua')); document.head.appendChild(s); }); }
+function csvCells(line) { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const ch = line[i]; if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; }
+function importEnq() {
+  form({ title: 'Kai enquiry ek saath (Excel se)', okText: 'Preview dekhein', fields: [
+    { k: 'v', type: 'area', label: 'Excel se rows copy karke yahan paste karein', hint: 'Column isi order me: Firm, Contact person, Mobile, Sheher, NBD / CRR / NA, Kahan se, Zaroorat, Price range. Pehle preview dikhega, uske baad hi save hoga.' },
+    { k: 'f', type: 'file', label: 'Ya Excel / CSV file chunein' } ],
+    onSave: async v => {
+      const file = $('fm').elements.f.files[0]; let grid = [];
+      if (file && /\.xlsx?$/i.test(file.name)) {
+        if (!window.XLSX) await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+        const wb = XLSX.read(await file.arrayBuffer()); grid = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+      } else {
+        const text = file ? await file.text() : v.v, tab = text.indexOf('\t') >= 0;
+        grid = text.split(/\r?\n/).map(l => tab ? l.split('\t') : csvCells(l));
+      }
+      const rows = grid.map(a => a.map(x => String(x == null ? '' : x).trim())).filter(a => a.some(Boolean) && !(/firm|company|naam|name/i.test(a[0] || '') && /mobile|phone|number|contact/i.test(a[2] || '')))
+        .map(a => ({ company: a[0] || '', contact: a[1] || '', phone: a[2] || '', city: a[3] || '', vertical: (a[4] || '').toUpperCase(), source: a[5] || '', requirement: a[6] || '', price_range: a[7] || '' }));
+      if (!rows.length) throw new Error('Koi line nahi mili');
+      if (rows.length > 1000) throw new Error('Ek baar me 1000 line tak. Is file me ' + rows.length + ' hain.');
+      setTimeout(() => previewEnq(rows), 0);
+    } });
+}
+async function previewEnq(rows) {
+  let res; try { res = await enqAdd(rows, true); } catch (e) { toast('Preview nahi bana: ' + e.message); return; }
+  const lab = { ok: ['ok', 'Theek hai'], review: ['warn', 'Save hogi, admin review me jayegi'], dup: ['bad', 'Double: nahi judegi'], bad: ['bad', 'Galti: nahi judegi'] }, good = res.filter(r => r.status === 'ok' || r.status === 'review'), cnt = s => res.filter(r => r.status === s).length;
+  $('pop').innerHTML = '<div class="overlay"><div class="modal" style="max-width:1050px"><h2>Preview: ' + rows.length + ' line</h2><p class="muted">Abhi kuch save nahi hua. Dekh lijiye, phir neeche se save karein.</p>' +
+    '<div class="kv"><div><small>Theek</small><b>' + cnt('ok') + '</b></div><div><small>Admin review (naam milta hai)</small><b>' + cnt('review') + '</b></div><div><small>Double (mobile pehle se hai)</small><b>' + cnt('dup') + '</b></div><div><small>Galti</small><b>' + cnt('bad') + '</b></div></div>' +
+    '<div class="scroll" style="max-height:48vh;overflow:auto"><table><tr><th>#</th><th>Firm</th><th>Contact person</th><th>Mobile</th><th>Sheher</th><th>NBD / CRR</th><th>Haal</th></tr>' +
+    res.map(r => { const a = rows[r.i - 1] || {}, l = lab[r.status] || lab.bad; return '<tr><td>' + r.i + '</td><td><b>' + esc(a.company) + '</b></td><td>' + esc(a.contact) + '</td><td>' + esc(a.phone) + '</td><td>' + esc(a.city) + '</td><td>' + esc(a.vertical) + '</td><td><span class="chip ' + l[0] + '">' + l[1] + '</span>' + (r.msg ? '<div class="muted">' + esc(r.msg) + '</div>' : '') + (r.client ? '<div class="muted">Data Center me yeh client pehle se hai</div>' : '') + '</td></tr>'; }).join('') +
+    '</table></div><p id="pvErr" class="neg" hidden></p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="b ghost" id="pvNo">Wapas</button>' + (good.length ? '<button class="b" id="pvOk">' + good.length + ' enquiry save karein</button>' : '') + '</div></div></div>';
+  $('pvNo').onclick = closePop;
+  if (good.length) $('pvOk').onclick = async () => {
+    $('pvOk').disabled = true;
+    try {
+      const keep = good.map(r => rows[r.i - 1]); let saved = 0;
+      for (let i = 0; i < keep.length; i += 500) saved += (await enqAdd(keep.slice(i, i + 500), false)).filter(r => r.enq_no).length;
+      await reload('enquiries'); closePop(); render(); toast(saved + ' enquiry register ho gayi');
+    } catch (e) { $('pvErr').hidden = false; $('pvErr').textContent = 'Save nahi hua: ' + e.message; $('pvOk').disabled = false; }
+  };
+}
+async function giveMany(key, ids, code) {    // give many enquiries or Data Center clients to one calling person
+  const f = key === 'enquiries' ? { coord_code: code.toUpperCase(), coord_name: personName(code) } : { owner_code: code.toUpperCase(), owner_name: personName(code) };
+  for (let i = 0; i < ids.length; i += 100) { const { error } = await sb.from(TABLES[key]).update(f).in('id', ids.slice(i, i + 100)); if (error) throw error; }
+  await reload(key);
+}
+function assignForm(key, list, isFree) {
+  const free = list.filter(isFree).length;
+  form({ title: key === 'enquiries' ? 'Enquiry calling ke liye baantein' : 'Data Center ka data calling ke liye baantein', okText: 'De dein',
+    top: '<div class="note">Abhi jo list filter karke dikh rahi hai usi me se diya jayega: ' + list.length + ' line, jinme ' + free + ' abhi kisi ko nahi di gayi.</div>',
+    row: { from: 1, to: Math.min(list.length, 100), only: true }, fields: [
+      { k: 'code', label: 'Kisko dena hai', type: 'select', must: 1, opts: callOpts() },
+      { k: 'from', label: 'List ki kaun si line se', type: 'number', must: 1 }, { k: 'to', label: 'Kaun si line tak', type: 'number', must: 1 },
+      { k: 'only', type: 'check', label: 'Sirf khali', text: 'Jo pehle se kisi ko di hai use na chhedein' } ],
+    onSave: async v => {
+      const ids = list.slice(Math.max(0, v.from - 1), v.to).filter(x => !v.only || isFree(x)).map(x => x.id);
+      if (!ids.length) throw new Error('Is hisse me dene ko koi line nahi hai');
+      await giveMany(key, ids, v.code.toLowerCase()); toast(ids.length + ' line ' + personName(v.code) + ' ko di gayi');
     } });
 }
 async function setStage(e, stage, extra) {
@@ -291,20 +367,27 @@ function lostEnquiry(e) {
 function bookMeeting(o) {                  // o: {client, enquiry, vertical}
   o = o || {}; const c = o.client || (o.enquiry && clientOf(o.enquiry.client_id)), e = o.enquiry;
   const d = new Date(); d.setMinutes(0); d.setHours(d.getHours() + 1);
-  form({ title: 'Appointment book karein', row: { company: c ? c.company : e ? e.company : '', planned_at: localDT(d), exec_code: e ? e.exec_code : (ME.roles.includes('executive') ? ME.code.toUpperCase() : ''), vertical: o.vertical || (e && e.vertical === 'NBD CRR' ? 'NBD CRR' : 'NBD') }, fields: [
+  form({ title: 'Appointment book karein', row: { company: c ? c.company : e ? e.company : '', planned_at: localDT(d), exec_code: e ? e.exec_code : (ME.roles.includes('executive') ? ME.code.toUpperCase() : ''), vertical: o.vertical || (e && e.vertical === 'CRR' ? 'CRR' : 'NBD') }, fields: [
     { k: 'company', label: 'Client', must: 1 },
-    { k: 'mode', label: 'Meeting kaise', type: 'select', must: 1, blank: false, opts: [['live', 'Live (office me)'], ['video', 'Video call']] },
+    { k: 'mode', label: 'Appointment kaisi', type: 'select', must: 1, opts: Object.keys(MODE_HI).map(k => [k, MODE_HI[k]]) },
+    { k: 'via', label: 'Video call kis par', type: 'select', must: 1, show: 'mode=video', opts: Object.keys(VIA_HI).map(k => [k, VIA_HI[k]]) },
     { k: 'planned_at', label: 'Din aur time', type: 'datetime-local', must: 1 },
-    { k: 'exec_code', label: 'Sales executive', type: 'select', must: 1, opts: execOpts() },
+    { k: 'exec_code', label: 'Sales person (kaun attend karega)', type: 'select', must: 1, opts: execOpts() },
     { k: 'vertical', label: 'NBD ya CRR', type: 'select', blank: false, opts: [['NBD', 'NBD (naya business)'], ['NBD CRR', 'NBD CRR (chalu client ko naya maal)'], ['CRR', 'CRR (repeat order)']] },
     { k: 'summary', label: 'Note (client ko kya dikhana hai)', type: 'area' }, ...testField() ],
     onSave: async v => {
-      v.planned_at = new Date(v.planned_at).toISOString(); v.exec_name = personName(v.exec_code);
+      v.planned_at = new Date(v.planned_at).toISOString(); v.exec_name = personName(v.exec_code); v.via = v.mode === 'video' ? v.via : '';
       v.client_id = c ? c.id : null; v.enquiry_id = e ? e.id : null; if (e && e.is_test) v.is_test = true;
       await save('meetings', v);
       if (e) await reload('enquiries');
       toast('Appointment book ho gaya');
     } });
+}
+function shiftMeeting(m) {
+  form({ title: 'Sales person badlein: ' + m.company, okText: 'Badal dein', top: '<div class="note">Abhi: <b>' + esc(m.exec_name || personName(m.exec_code)) + '</b> · ' + fmtD(dOf(m.planned_at)) + ' ' + fmtT(m.planned_at) + '. Badlaav ki history rakhi jayegi aur pehle wale person ko bhi dikhega.</div>', fields: [
+    { k: 'exec_code', label: 'Ab kaun attend karega', type: 'select', must: 1, opts: execOpts().filter(x => x[0] !== String(m.exec_code).toUpperCase()) },
+    { k: 'shift_reason', label: 'Kyun badla', must: 1 } ],
+    onSave: async v => { await save('meetings', { id: m.id, exec_code: v.exec_code, exec_name: personName(v.exec_code), shift_reason: v.shift_reason }); await reload('shifts', 'enquiries'); toast('Appointment ' + personName(v.exec_code) + ' ko di gayi'); } });
 }
 async function meetStep(m, status) {
   const now = new Date().toISOString(), v = { id: m.id, status };
@@ -314,20 +397,26 @@ async function meetStep(m, status) {
   try { await save('meetings', v); toast(MSTAT_HI[status]); render(); } catch (e) { toast('Nahi hua: ' + e.message); }
 }
 function finishMeeting(m) {
-  form({ title: 'Meeting poori: ' + m.company, okText: 'Meeting band karein', row: { outcome: '', record_link: m.record_link }, fields: [
-    { k: 'outcome', label: 'Nateeja', type: 'select', must: 1, opts: [['order', 'Order mila'], ['followup', 'Follow-up karna hai'], ['no_order', 'Order nahi mila']] },
+  form({ title: 'Meeting ka interaction: ' + m.company, okText: 'Save karein', row: { record_link: m.record_link }, fields: [
+    { k: 'connected', label: 'Client se asli me baat hui?', type: 'select', must: 1, opts: [['true', 'Real connected (baat hui)'], ['false', 'Not connected (baat nahi hui)']] },
+    { k: 'talk_kind', label: 'Kya baat hui', type: 'select', must: 1, show: 'connected=true', opts: S('talk_kinds') },
+    { k: 'outcome', label: 'Order', type: 'select', must: 1, show: 'connected=true', opts: [['order', 'Order diya'], ['followup', 'Abhi nahi: follow-up chalega'], ['no_order', 'Order nahi diya (' + B().recall_days + ' din baad dobara call)']] },
     { k: 'order_value', label: 'Order ki rakam (₹)', type: 'number', must: 1, show: 'outcome=order' },
     { k: 'qty', label: 'Kitne piece', type: 'number', show: 'outcome=order' },
     { k: 'price_range', label: 'Price range', type: 'select', show: 'outcome=order', opts: S('price_ranges').map(p => p.name) },
     { k: 'vastra_no', label: 'Vastra order form ka number (ho to)', show: 'outcome=order', hint: 'Order ka proof Vastra ka order form hai. Number abhi na ho to khali chhodein: Vastra me form bante hi yeh order apne aap jud jayega.' },
-    { k: 'no_reason', label: 'Order kyun nahi mila', type: 'select', must: 1, show: 'outcome=no_order', opts: S('lost_reasons') },
+    { k: 'no_reason', label: 'Order kyun nahi diya', type: 'select', must: 1, show: 'outcome=no_order', opts: S('lost_reasons') },
     { k: 'next_date', label: 'Agla follow-up', type: 'date', must: 1, show: 'outcome=followup' },
     { k: 'record_link', label: 'Recording ka link (video call / table)' },
-    { k: 'summary', label: 'Meeting ka saar', type: 'area', must: 1 },
-    { k: 'mistakes', label: 'Kya behtar ho sakta tha (galtiyan jo dobara nahi karni)', type: 'area' } ],
+    { k: 'summary', label: 'Remark (kya hua)', type: 'area', must: 1 },
+    { k: 'mistakes', label: 'Kya behtar ho sakta tha (galtiyan jo dobara nahi karni)', type: 'area', show: 'connected=true' } ],
     onSave: async v => {
       const now = new Date().toISOString();
-      await save('meetings', { id: m.id, status: 'done', next_date: v.outcome === 'followup' ? v.next_date : null, ended_at: now, started_at: m.started_at || now, outcome: v.outcome, order_value: v.outcome === 'order' ? v.order_value : 0, no_reason: v.no_reason || '', summary: v.summary, mistakes: v.mistakes, record_link: v.record_link });
+      if (v.connected !== 'true') {
+        await save('meetings', { id: m.id, status: 'no_show', connected: false, summary: v.summary, record_link: v.record_link });
+        await reload('enquiries'); toast('Not connected save hua. Lead calling person ke paas wapas gayi.'); return;
+      }
+      await save('meetings', { id: m.id, status: 'done', connected: true, talk_kind: v.talk_kind, next_date: v.outcome === 'followup' ? v.next_date : null, ended_at: now, started_at: m.started_at || now, outcome: v.outcome, order_value: v.outcome === 'order' ? v.order_value : 0, no_reason: v.no_reason || '', summary: v.summary, mistakes: v.mistakes || '', record_link: v.record_link });
       if (v.outcome === 'order') {
         await save('orders', { client_id: m.client_id, meeting_id: m.id, company: m.company, vertical: m.vertical, channel: m.mode, amount: v.order_value, qty: v.qty || 0, price_range: v.price_range || '', vastra_no: v.vastra_no || null, exec_code: m.exec_code, exec_name: m.exec_name, is_test: m.is_test });
       }
@@ -359,7 +448,7 @@ function meca(meets, orders) {            // meets: done meetings; orders: order
   const revC = costed.reduce((a, o) => a + (+o.amount || 0), 0);
   return { m, won, cr: m ? won / m * 100 : 0, clients, n: orders.length, avg: orders.length ? rev / orders.length : 0, tran: clients ? orders.length / clients : 0, rev, profit: revC - cost, margin: revC ? (revC - cost) / revC * 100 : 0, costed: costed.length };
 }
-const inMonth = (s, mon) => String(s || '').slice(0, 7) === mon;
+const inMonth = (s, mon) => mon === '@range' ? inR(s) : String(s || '').slice(0, 7) === mon;
 function monthData(mon, code) {
   const f = x => !code || String(x.exec_code || '').toLowerCase() === code;
   return { meets: scored(D.meetings).filter(m => m.status === 'done' && inMonth(dOf(m.ended_at || m.planned_at), mon) && f(m)), orders: scored(D.orders).filter(o => inMonth(o.order_date, mon) && f(o)) };
@@ -376,12 +465,68 @@ function convCheck(code) {                 // last 30 days against the benchmark
 }
 const diff = (act, plan) => plan ? '<span class="' + (act < plan ? 'neg' : 'pos') + '">' + (act < plan ? '' : '+') + pct((act - plan) / plan * 100) + '</span>' : '<span class="muted">—</span>';
 
+/* ---------- team reports: any start date to any end date ---------- */
+const lc = x => String(x || '').toLowerCase();
+const dayT = () => Object.assign({ exec_sale: 1000000, crm_orders: 10, crm_video: 10, coord_calls: 0, coord_appts: 0 }, D.settings.day_targets || {});
+const workDays = (a, b) => { let n = 0; const e = b > today() ? today() : b; for (let d = a; d <= e; d = addDays(d, 1)) if (new Date(d + 'T00:00:00').getDay() !== 0) n++; return n; };
+const inR = s => { const d = String(s || '').slice(0, 10); return d >= F.from && d <= F.to; };
+function dayNums(code, d) {               // one person's numbers of one day, from what was saved in the system
+  const by = x => lc(x.by_code) === code, ex = x => lc(x.exec_code) === code;
+  const calls = scored(D.calls).filter(k => by(k) && dOf(k.call_at) === d), mb = scored(D.meetings).filter(m => by(m) && dOf(m.created_at) === d), ma = scored(D.meetings).filter(m => ex(m) && m.status === 'done' && dOf(m.ended_at) === d), ord = scored(D.orders).filter(o => (ex(o) || by(o)) && o.order_date === d);
+  return { calls: calls.length, connected: calls.filter(k => k.connected).length, appts: mb.length, video: mb.filter(m => m.mode === 'video').length, meets: ma.length, orders: ord.length, sale: ord.reduce((a, o) => a + (+o.amount || 0), 0) };
+}
+function dayCard(code) {
+  const t = today(), n = dayNums(code, t), p = D.people.find(x => x.code === code), roles = p ? p.roles : [], T = dayT(), rep = D.dayreps.find(r => lc(r.code) === code && r.on_date === t), own = code === ME.code;
+  const box = (l, v, tg, money) => '<div><small>' + l + '</small><b>' + (money ? rs(v) : v) + '</b>' + (tg ? ' <span class="muted">/ ' + (money ? rs(tg) : tg) + '</span> ' + diff(v, tg) : '') + '</div>';
+  const isE = roles.includes('executive'), isC = roles.includes('crm'), isK = roles.some(r => ['coordinator', 'telecaller'].includes(r));
+  return '<div class="card"><h2>Aaj ki report: ' + esc(p ? p.name : code.toUpperCase()) + '</h2><div class="kv">' +
+    (isK || isC || n.calls ? box('Call', n.calls, isK ? T.coord_calls : 0) + box('Connected', n.connected) + box('Appointment book', n.appts, isK ? T.coord_appts : 0) : '') +
+    (isC ? box('Video call book', n.video, T.crm_video) : '') + (isE || n.meets ? box('Meeting attend', n.meets) : '') +
+    box('Order', n.orders, isC ? T.crm_orders : 0) + box('Sale', n.sale, isE ? T.exec_sale : 0, 1) + (isE && n.sale < T.exec_sale ? '<div><small>Loss of sale</small><b class="neg">' + rs(T.exec_sale - n.sale) + '</b></div>' : '') + '</div>' +
+    '<p class="muted">Yeh ginti system me save hui entry se apne aap banti hai.</p>' +
+    (rep ? '<div class="note"><b>Aaj ki report bhar di gayi.</b> ' + esc(rep.note) + (rep.vals && rep.vals.plan ? '<br>Kal ka plan: ' + esc(rep.vals.plan) : '') + '</div>' : '<div class="note">Aaj ki report abhi bhari nahi gayi.</div>') +
+    (own ? '<div class="noprint"><button class="b" data-do="dayrep">' + (rep ? 'Report badlein' : 'Din ki report bharein') + '</button></div>' : '') + '</div>';
+}
+function fillDayRep() {
+  const t = today(), code = ME.code, rep = D.dayreps.find(r => lc(r.code) === code && r.on_date === t) || {};
+  form({ title: 'Din ki report: ' + fmtD(t), row: { note: rep.note, plan: (rep.vals || {}).plan }, fields: [{ k: 'note', label: 'Aaj kya raha (khaas baat / dikkat)', type: 'area', must: 1 }, { k: 'plan', label: 'Kal ka plan', type: 'area' }],
+    onSave: async v => {
+      const row = { code: code.toUpperCase(), on_date: t, note: v.note, vals: Object.assign(dayNums(code, t), { plan: v.plan }) };
+      const { data, error } = await sb.from('sales_day_reports').upsert(row, { onConflict: 'code,on_date' }).select().single(); if (error) throw error;
+      const i = D.dayreps.findIndex(r => lc(r.code) === code && r.on_date === t); if (i >= 0) D.dayreps[i] = data; else D.dayreps.push(data); toast('Report save ho gayi');
+    } });
+}
+function teamCards(code) {
+  const T = dayT(), wd = workDays(F.from, F.to), sum = (l, f) => l.reduce((a, x) => a + (+f(x) || 0), 0), pc = (a, b) => b ? pct(a / b * 100) : '—';
+  const ppl = roles => D.people.filter(p => p.active && p.roles.some(r => roles.includes(r)) && (!code || p.code === code));
+  const calls = scored(D.calls).filter(k => inR(dOf(k.call_at))), meets = scored(D.meetings), orders = scored(D.orders).filter(o => inR(o.order_date)), enq = scored(D.enquiries);
+  let h = '';
+  const co = ppl(['coordinator', 'telecaller', 'crm']);
+  if (co.length) h += '<div class="card"><h2>Sales coordinator / calling report</h2><div class="scroll"><table><tr><th>Naam</th><th class="n">Lead mili</th><th class="n">Call</th><th class="n">Connected</th><th class="n">Not connected</th><th class="n">Appointment book</th><th class="n">Call se appointment</th><th class="n">Meeting hui</th><th class="n">Order aaye</th><th class="n">Appointment se order</th><th class="n">Order ₹</th></tr>' +
+    co.map(p => { const c = calls.filter(k => lc(k.by_code) === p.code), bk = meets.filter(m => lc(m.by_code) === p.code && inR(dOf(m.created_at))), won = bk.filter(m => m.outcome === 'order'), tgC = T.coord_calls * wd, tgA = T.coord_appts * wd;
+      return '<tr><td><b>' + esc(p.name) + '</b></td><td class="n">' + enq.filter(e => (lc(e.coord_code) === p.code || (!e.coord_code && lc(e.by_code) === p.code)) && inR(e.enq_date)).length + '</td><td class="n">' + c.length + (tgC ? ' ' + diff(c.length, tgC) : '') + '</td><td class="n">' + c.filter(k => k.connected).length + '</td><td class="n">' + c.filter(k => !k.connected).length + '</td><td class="n">' + bk.length + (tgA ? ' ' + diff(bk.length, tgA) : '') + '</td><td class="n">' + pc(bk.length, c.length) + '</td><td class="n">' + bk.filter(m => m.status === 'done').length + '</td><td class="n">' + won.length + '</td><td class="n">' + pc(won.length, bk.length) + '</td><td class="n">' + rs(sum(won, m => m.order_value)) + '</td></tr>'; }).join('') +
+    '</table></div><p class="muted">Call se appointment = kitni call par ek appointment bani. Appointment se order = book ki hui appointment me se kitno ne order diya.</p></div>';
+  const ex = ppl(['executive']);
+  if (ex.length) h += '<div class="card"><h2>Total sales: sales person (roz ka target ' + rs(T.exec_sale) + ', ' + wd + ' kaam ke din)</h2><div class="scroll"><table><tr><th>Sales person</th><th class="n">Appointment mili</th><th class="n">Real connected</th><th class="n">Order</th><th class="n">Conversion</th><th class="n">Kisi aur ko di gayi</th><th class="n">Sale</th><th class="n">Target</th><th class="n">Loss of sale</th><th class="n">Farq</th></tr>' +
+    ex.map(p => { const got = meets.filter(m => lc(m.exec_code) === p.code && inR(dOf(m.planned_at))), cn = got.filter(m => m.status === 'done'), won = got.filter(m => m.outcome === 'order'), sale = sum(orders.filter(o => lc(o.exec_code) === p.code), o => o.amount), tg = T.exec_sale * wd;
+      return '<tr><td><b>' + esc(p.name) + '</b></td><td class="n">' + got.length + '</td><td class="n">' + cn.length + '</td><td class="n">' + won.length + '</td><td class="n">' + pc(won.length, cn.length) + '</td><td class="n">' + D.shifts.filter(s => lc(s.from_code) === p.code && inR(dOf(s.created_at))).length + '</td><td class="n">' + rs(sale) + '</td><td class="n">' + rs(tg) + '</td><td class="n">' + (sale < tg ? '<span class="neg">' + rs(tg - sale) + '</span>' : '—') + '</td><td class="n">' + diff(sale, tg) + '</td></tr>'; }).join('') +
+    '</table></div><p class="muted">Sale me har tarah ka order gina jata hai: live, video call, WhatsApp aur Vastra order form.</p></div>';
+  const cr = ppl(['crm']);
+  if (cr.length) h += '<div class="card"><h2>CRM: order aur video call (roz ' + T.crm_orders + ' order ya ' + T.crm_video + ' video call)</h2><div class="scroll"><table><tr><th>Naam</th><th class="n">Order target</th><th class="n">Order aaye</th><th class="n">Farq</th><th class="n">Video call target</th><th class="n">Video call hui</th><th class="n">Farq</th><th class="n">Order ₹</th></tr>' +
+    cr.map(p => { const o = orders.filter(x => lc(x.by_code) === p.code || lc(x.exec_code) === p.code), v = meets.filter(m => lc(m.by_code) === p.code && m.mode === 'video' && m.status === 'done' && inR(dOf(m.ended_at)));
+      return '<tr><td><b>' + esc(p.name) + '</b></td><td class="n">' + T.crm_orders * wd + '</td><td class="n">' + o.length + '</td><td class="n">' + diff(o.length, T.crm_orders * wd) + '</td><td class="n">' + T.crm_video * wd + '</td><td class="n">' + v.length + '</td><td class="n">' + diff(v.length, T.crm_video * wd) + '</td><td class="n">' + rs(sum(o, x => x.amount)) + '</td></tr>'; }).join('') + '</table></div></div>';
+  const dr = D.dayreps.filter(r => r.on_date === F.to && (!code || lc(r.code) === code));
+  if (ME.manages || dr.length) h += '<div class="card"><h2>Din ki report jo logon ne bhari (' + fmtD(F.to) + ')</h2>' + (dr.length ? '<div class="scroll"><table><tr><th>Naam</th><th class="n">Call</th><th class="n">Connected</th><th class="n">Appointment</th><th class="n">Meeting</th><th class="n">Order</th><th class="n">Sale</th><th>Aaj kya raha</th><th>Kal ka plan</th></tr>' +
+    dr.map(r => { const v = r.vals || {}; return '<tr><td><b>' + esc(personName(r.code)) + '</b></td><td class="n">' + (v.calls || 0) + '</td><td class="n">' + (v.connected || 0) + '</td><td class="n">' + (v.appts || 0) + '</td><td class="n">' + (v.meets || 0) + '</td><td class="n">' + (v.orders || 0) + '</td><td class="n">' + rs(v.sale || 0) + '</td><td>' + esc(r.note) + '</td><td>' + esc(v.plan) + '</td></tr>'; }).join('') + '</table></div>' : '<p class="muted">Is din kisi ne report nahi bhari.</p>') + '</div>';
+  return h;
+}
+
 /* ---------- screens ---------- */
-const TABS = [['day', 'Aaj ka kaam'], ['data', 'Data Center', 'data'], ['enq', 'Enquiry / Lead', 'enq'], ['appt', 'Appointment', 'appt'], ['scot', 'Repeat order (SCOT)', 'scot'], ['rep', 'Report (MeCA)', 'report'], ['task', 'Task list', 'task'], ['set', 'Settings']];
-let TAB = 'day', F = { q: '', bucket: '', range: '', source: '', stage: 'open', when: 'today', mon: today().slice(0, 7), sc: 'due' };
+const TABS = [['day', 'Aaj ka kaam'], ['enq', 'Enquiry capture', 'enq'], ['call', 'Calling Desk', 'call'], ['appt', 'Appointment', 'appt'], ['scot', 'Repeat order (SCOT)', 'scot'], ['data', 'Data Center', 'data'], ['rep', 'Report', 'report'], ['task', 'Task list', 'task'], ['set', 'Settings']];
+let TAB = 'day', F = { q: '', bucket: '', range: '', source: '', stage: 'open', when: 'today', mon: today().slice(0, 7), sc: 'due', vert: '', cp: '', own: '', cday: today(), cconn: '', from: today().slice(0, 8) + '01', to: today() };
 function render() {
   $('nav').innerHTML = TABS.filter(t => t[0] === 'set' ? (ME.admin || ME.manages) : (!t[2] || can(t[2]))).map(t => '<button class="' + (t[0] === TAB ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>').join('');
-  $('main').innerHTML = ({ day: vDay, data: vData, enq: vEnq, appt: vAppt, scot: vScot, rep: vRep, task: vTask, set: vSet })[TAB]();
+  $('main').innerHTML = ({ day: vDay, data: vData, enq: vEnq, call: vCall, appt: vAppt, scot: vScot, rep: vRep, task: vTask, set: vSet })[TAB]();
 }
 function meetCard(m) {
   const c = clientOf(m.client_id), open = !['done', 'no_show', 'cancelled'].includes(m.status), mine = ME.admin || String(m.exec_code).toLowerCase() === ME.code;
@@ -392,13 +537,16 @@ function meetCard(m) {
     if (['booked', 'confirmed'].includes(m.status) && m.mode === 'live' && (canDesk || mine)) act += '<button class="b sm ghost" data-ms="arrived" data-id="' + m.id + '">Client aa gaya</button>';
     if (m.status !== 'running' && mine) act += '<button class="b sm" data-ms="running" data-id="' + m.id + '">Meeting shuru</button>';
     if (m.status === 'running' && mine) act += '<button class="b sm" data-fin="' + m.id + '">Meeting poori</button>';
+    if (m.status !== 'running' && mine) act += '<button class="b sm ghost" data-fin="' + m.id + '">Interaction bharein</button>';
     if (canDesk || mine) act += '<button class="b sm ghost" data-ms="no_show" data-id="' + m.id + '">Client nahi aaya</button>';
+    if (canDesk || lc(m.by_code) === ME.code) act += '<button class="b sm ghost" data-shift="' + m.id + '">Sales person badlein</button>';
   }
-  return '<div class="mt"><div class="top"><b>' + fmtT(m.planned_at) + '</b><span class="chip ' + (m.mode === 'live' ? 'ok' : 'warn') + '">' + (m.mode === 'live' ? 'Live' : 'Video call') + '</span><b>' + esc(m.company) + '</b>' +
+  return '<div class="mt"><div class="top"><b>' + fmtT(m.planned_at) + '</b><span class="chip ' + (m.mode === 'live' ? 'ok' : 'warn') + '">' + esc(modeText(m)) + '</span><b>' + esc(m.company) + '</b>' +
     '<span class="chip ' + MSTAT_CL[m.status] + '">' + MSTAT_HI[m.status] + '</span><span class="chip gray">' + esc(m.vertical) + '</span>' + (m.is_test ? '<span class="chip bad">TEST</span>' : '') + '</div>' +
     '<div class="muted">' + fmtD(dOf(m.planned_at)) + ' · ' + esc(m.exec_name || personName(m.exec_code)) + (c && c.contact ? ' · ' + esc(c.contact) : '') + (c && c.price_range ? ' · ' + esc(c.price_range) : '') +
     (m.arrived_at ? ' · aaye ' + fmtT(m.arrived_at) : '') + (m.started_at ? ' · shuru ' + fmtT(m.started_at) : '') + (m.ended_at ? ' · khatam ' + fmtT(m.ended_at) : '') + '</div>' +
-    (m.summary ? '<div>' + esc(m.summary) + '</div>' : '') + (m.status === 'done' ? '<div><b>' + ({ order: 'Order mila ' + rs(m.order_value), followup: 'Follow-up karna hai', no_order: 'Order nahi mila: ' + esc(m.no_reason) })[m.outcome] + '</b></div>' : '') +
+    (m.summary ? '<div>' + esc(m.summary) + '</div>' : '') + (m.status === 'done' ? '<div><b>' + (m.talk_kind ? esc(m.talk_kind) + ' · ' : '') + ({ order: 'Order diya ' + rs(m.order_value), followup: 'Follow-up chalega', no_order: 'Order nahi diya: ' + esc(m.no_reason) })[m.outcome] + '</b></div>' : '') + (m.status === 'no_show' && m.connected === false ? '<div><b>Not connected</b></div>' : '') +
+    D.shifts.filter(x => x.meeting_id === m.id).map(x => '<div class="muted">Sales person badla: ' + esc(x.from_name) + ' se ' + esc(x.to_name) + ' · ' + esc(x.reason) + ' · ' + esc(x.by_name) + ', ' + fmtD(dOf(x.created_at)) + '</div>').join('') +
     (m.mistakes ? '<div class="muted">Sudhaar: ' + esc(m.mistakes) + '</div>' : '') + (act ? '<div class="act">' + act + '</div>' : '') + '</div>';
 }
 function vDay() {
@@ -415,6 +563,8 @@ function vDay() {
   const need = tg && tg.avg_sale && tg.conv_pct ? Math.ceil(tg.target * 100 / (tg.avg_sale * tg.conv_pct)) : 0;
   const weak = convCheck(code), tr = S('training') || {};
   let h = '';
+  const gone = code ? D.shifts.filter(x => lc(x.from_code) === code && dOf(x.created_at) >= addDays(t, -7)) : [];
+  if (gone.length) h += '<div class="note"><b>Appointment jo pehle aapko di gayi thi, ab kisi aur ko di gayi:</b>' + gone.map(x => '<div>' + esc(x.company) + ' · ' + fmtD(dOf(x.planned_at)) + ' ' + fmtT(x.planned_at) + ' · ab ' + esc(x.to_name) + ' ke paas' + (x.reason ? ' · kaaran: ' + esc(x.reason) : '') + '</div>').join('') + '</div>';
   if (weak.length) h += '<div class="note red"><b>Pehle ' + B().training_minutes + ' minute ki training.</b> Pichhle 30 din me ' + weak.map(w => (w.mode === 'live' ? 'Live' : 'Video call') + ' conversion ' + pct(w.cr) + ' hai, chahiye ' + w.need + '%').join('; ') +
     '. Kaam shuru karne se pehle training video dekhein. ' + weak.map(w => tr[w.mode] ? '<a href="' + esc(tr[w.mode]) + '" target="_blank" rel="noopener">' + (w.mode === 'live' ? 'Live' : 'Video call') + ' training video</a>' : '').join(' ') + '</div>';
   if (can('report')) h += '<div class="card"><h2>' + esc(who) + ': is mahine ke number</h2><div class="kv">' +
@@ -426,13 +576,14 @@ function vDay() {
     (ME.money ? '<div><small>Profit (P)</small><b>' + rs(k.profit) + '</b> <span class="muted">' + pct(k.margin) + ' margin</span></div>' : '') + '</div></div>';
   if (can('appt') || can('enq')) h += '<div class="card"><h2>Aaj ki meetings (' + todayM.length + ')</h2>' + (todayM.map(meetCard).join('') || '<p class="muted">Aaj koi appointment nahi hai.</p>') +
     (lateM.length ? '<h3>Purani appointment jo band nahi hui (' + lateM.length + ')</h3>' + lateM.map(meetCard).join('') : '') +
-    '<div class="noprint">' + (can('appt') ? '<button class="b" data-do="book">+ Appointment book karein</button> ' : '') + (can('enq') ? '<button class="b ghost" data-do="enq">+ Nayi enquiry (walk-in / call)</button>' : '') + '</div></div>';
+    '<div class="noprint">' + (can('appt') ? '<button class="b" data-do="book">+ Appointment book karein</button> ' : '') + (can('enq') ? '<button class="b ghost" data-do="enq">+ Nayi enquiry</button>' : '') + '</div></div>';
   if (fol.length || fresh.length) h += '<div class="card"><h2>Follow-up jo lena hai (' + (fol.length + fresh.length) + ')</h2><div class="scroll"><table><tr><th>Enquiry</th><th>Client</th><th>Stage</th><th>Follow-up</th><th></th></tr>' +
     fol.concat(fresh).map(e => '<tr><td>' + esc(e.enq_no) + '</td><td><b>' + esc(e.company) + '</b><div class="muted">' + esc(e.requirement) + '</div></td><td><span class="chip ' + STAGE_CL[e.stage] + '">' + STAGE_HI[e.stage] + '</span></td><td>' + (e.next_date ? fmtD(e.next_date) + (e.next_date < t ? ' <span class="chip bad">follow-up baaki</span>' : '') : '<span class="chip warn">nayi</span>') + '</td><td><button class="b sm" data-eopen="' + e.id + '">Kholein</button></td></tr>').join('') + '</table></div></div>';
   if (sc.length && can('scot')) h += '<div class="card"><h2>Repeat order ka time (' + sc.length + ')</h2><p class="muted">Tab "Repeat order (SCOT)" me poori list hai.</p>' + sc.slice(0, 8).map(x => '<div class="mt"><div class="top"><b>' + esc(x.c.company) + '</b><span class="chip ' + (x.s.state === 'overdue' ? 'bad' : 'warn') + '">' + (x.s.state === 'overdue' ? x.s.late + ' din upar' : 'order ' + fmtD(x.s.due) + ' tak') + '</span></div><div class="act"><button class="b sm ghost" data-call="' + x.c.id + '" data-kind="scot">Call ki entry</button><button class="b sm" data-rep="' + x.c.id + '">Repeat order</button></div></div>').join('') + '</div>';
   const noForm = live(D.orders).filter(o => !o.vastra_no && String(o.exec_code).toLowerCase() === code);
   if (noForm.length) h += '<div class="card"><h2>Order jinka Vastra order form baaki hai (' + noForm.length + ')</h2><p class="muted">Order ka proof Vastra ka order form hai. Form bante hi yeh apne aap jud jayega.</p>' + noForm.map(o => '<div class="mt"><div class="top"><b>' + esc(o.company) + '</b><span>' + rs(o.amount) + '</span><span class="muted">' + fmtD(o.order_date) + '</span><span class="chip warn">form baaki</span></div></div>').join('') + '</div>';
   if (tasks.length) h += '<div class="card"><h2>Aaj ke task</h2>' + taskRows(tasks, t, code) + '</div>';
+  if (code) h += dayCard(code);
   return h || '<div class="card">Aaj ke liye abhi kuch nahi hai.</div>';
 }
 function taskDue(k, t) {
@@ -445,43 +596,81 @@ function taskRows(tasks, t, code) {
   return tasks.sort((a, b) => a.sort - b.sort).map(k => { const dn = D.done.some(x => x.task_id === k.id && x.on_date === t && x.code.toLowerCase() === code); const own = code === ME.code;
     return '<div class="mt"><div class="top"><span class="chip ' + (dn ? 'ok' : 'gray') + '">' + (dn ? 'Ho gaya' : 'Baaki') + '</span><b>' + esc(k.title) + '</b><span class="muted">' + ({ daily: 'Roz', weekly: 'Har ' + k.due, monthly: 'Har mahine ' + k.due + ' tareekh' })[k.freq] + '</span>' + (own ? '<button class="b sm ' + (dn ? 'ghost' : '') + '" data-tick="' + k.id + '" data-dn="' + (dn ? 1 : 0) + '">' + (dn ? 'Wapas' : 'Kaam ho gaya') + '</button>' : '') + '</div></div>'; }).join('');
 }
+function dataList() {
+  const q = F.q.toLowerCase(); return live(D.clients).map(c => ({ c, b: bucket(c) })).filter(x => (!F.bucket || x.b === F.bucket) && (!F.range || x.c.price_range === F.range) && (!F.source || x.c.source === F.source || x.c.source_detail === F.source) && (!q || (x.c.company + ' ' + x.c.contact + ' ' + x.c.phone + ' ' + x.c.city).toLowerCase().includes(q)) && (!F.own || (F.own === '-' ? !x.c.owner_code : lc(x.c.owner_code) === F.own)));
+}
 function vData() {
-  const q = F.q.toLowerCase(), list = live(D.clients).map(c => ({ c, b: bucket(c) })).filter(x => (!F.bucket || x.b === F.bucket) && (!F.range || x.c.price_range === F.range) && (!F.source || x.c.source === F.source || x.c.source_detail === F.source) && (!q || (x.c.company + ' ' + x.c.contact + ' ' + x.c.phone + ' ' + x.c.city).toLowerCase().includes(q)));
+  const list = dataList();
   const cnt = {}; live(D.clients).forEach(c => { const b = bucket(c); cnt[b] = (cnt[b] || 0) + 1; });
   return '<div class="card"><h2>Data Center (' + list.length + ')</h2><div class="kv" style="margin-bottom:10px">' + BUCKETS.map(b => '<div><small>' + b + '</small><b>' + (cnt[b] || 0) + '</b></div>').join('') + '</div>' +
     '<div class="filters"><label>Dhoondhein<input id="fq" value="' + esc(F.q) + '" placeholder="naam, mobile, sheher"></label>' +
     '<label>Bucket<select data-f="bucket"><option value="">Sab</option>' + BUCKETS.map(b => '<option' + (F.bucket === b ? ' selected' : '') + '>' + b + '</option>').join('') + '</select></label>' +
     '<label>Price range<select data-f="range"><option value="">Sab</option>' + S('price_ranges').map(p => '<option' + (F.range === p.name ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' +
     '<label>Kahan se<select data-f="source"><option value="">Sab</option>' + S('sources').concat(S('exhibitions')).map(s => '<option' + (F.source === s ? ' selected' : '') + '>' + esc(s) + '</option>').join('') + '</select></label>' +
-    '<button class="b" data-do="client">+ Naya client</button>' + (ME.admin || ME.manages ? '<button class="b ghost" data-do="import">Excel se paste</button>' : '') + '<button class="b ghost" data-do="csv-data">Excel</button><button class="b ghost" data-do="print">PDF / Print</button></div>' +
-    '<div class="scroll"><table><tr><th>Client</th><th>Mobile</th><th>Bucket</th><th>Price range</th><th>Kahan se</th><th class="n">Kul order</th><th class="n">Kul kharid</th><th class="n">Avg order</th><th>Aakhri kharid</th><th>Agli call</th><th class="noprint"></th></tr>' +
-    list.slice(0, 300).map(x => { const c = x.c; return '<tr><td><b>' + esc(c.company) + '</b>' + (c.is_test ? ' <span class="chip bad">TEST</span>' : '') + '<div class="muted">' + esc(c.contact) + (c.city ? ' · ' + esc(c.city) : '') + '</div></td><td>' + esc(c.phone) + '</td><td><span class="chip ' + BUCKET_CL[x.b] + '">' + x.b + '</span>' + (c.cash_only ? ' <span class="chip bad">sirf cash</span>' : '') + '</td><td>' + esc(c.price_range) + '</td><td>' + esc(c.source) + (c.source_detail ? '<div class="muted">' + esc(c.source_detail) + '</div>' : '') + '</td><td class="n">' + (c.hist_orders || '') + '</td><td class="n">' + (c.hist_amount ? rs(c.hist_amount) : '') + '</td><td class="n">' + (c.avg_order ? rs(c.avg_order) : '') + '</td><td>' + fmtD(lastBuy(c)) + '</td><td>' + fmtD(c.next_call_date) + '</td>' +
+    (ME.manages ? '<label>Calling kaun<select data-f="own"><option value="">Sab</option><option value="-"' + (F.own === '-' ? ' selected' : '') + '>Kisi ko nahi diya</option>' + callOpts().map(x => '<option value="' + x[0].toLowerCase() + '"' + (F.own === x[0].toLowerCase() ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('') + '</select></label>' : '') +
+    '<button class="b" data-do="client">+ Naya client</button>' + (ME.admin || ME.manages ? '<button class="b ghost" data-do="import">Excel se paste</button><button class="b ghost" data-do="data-assign">Calling ke liye baantein</button>' : '') + '<button class="b ghost" data-do="csv-data">Excel</button><button class="b ghost" data-do="print">PDF / Print</button></div>' +
+    '<div class="scroll"><table><tr><th>Client</th><th>Mobile</th><th>Bucket</th><th>Price range</th><th>Kahan se</th><th class="n">Kul order</th><th class="n">Kul kharid</th><th class="n">Avg order</th><th>Aakhri kharid</th><th>Agli call</th><th>Calling kaun</th><th class="noprint"></th></tr>' +
+    list.slice(0, 300).map(x => { const c = x.c; return '<tr><td><b>' + esc(c.company) + '</b>' + (c.is_test ? ' <span class="chip bad">TEST</span>' : '') + '<div class="muted">' + esc(c.contact) + (c.city ? ' · ' + esc(c.city) : '') + '</div></td><td>' + esc(c.phone) + '</td><td><span class="chip ' + BUCKET_CL[x.b] + '">' + x.b + '</span>' + (c.cash_only ? ' <span class="chip bad">sirf cash</span>' : '') + '</td><td>' + esc(c.price_range) + '</td><td>' + esc(c.source) + (c.source_detail ? '<div class="muted">' + esc(c.source_detail) + '</div>' : '') + '</td><td class="n">' + (c.hist_orders || '') + '</td><td class="n">' + (c.hist_amount ? rs(c.hist_amount) : '') + '</td><td class="n">' + (c.avg_order ? rs(c.avg_order) : '') + '</td><td>' + fmtD(lastBuy(c)) + '</td><td>' + fmtD(c.next_call_date) + '</td><td>' + esc(c.owner_name) + '</td>' +
       '<td class="noprint" style="white-space:nowrap"><button class="b sm" data-call="' + c.id + '">Call</button> ' + (can('enq') ? '<button class="b sm ghost" data-cenq="' + c.id + '">Enquiry</button> ' : '') + (can('appt') ? '<button class="b sm ghost" data-cbook="' + c.id + '">Appointment</button> ' : '') + '<button class="b sm ghost" data-cedit="' + c.id + '">Badlein</button></td></tr>'; }).join('') +
     '</table></div>' + (list.length > 300 ? '<p class="muted">Pehle 300 dikh rahe hain. Filter ya search se chhota karein.</p>' : '') + (list.length ? '' : '<p class="muted">Abhi koi client nahi hai. "+ Naya client" ya "Excel se paste" se data daalein.</p>') + '</div>';
 }
+function enqList() {
+  return live(D.enquiries).filter(e => mineBy(e, 'exec_code', 'coord_code', 'caller_code', 'by_code') && (F.stage === 'all' || (F.stage === 'open' ? !['order', 'lost'].includes(e.stage) : e.stage === F.stage)) && (!F.vert || e.vertical === F.vert) && (!F.cp || (F.cp === '-' ? !e.coord_code : String(e.coord_code).toLowerCase() === F.cp))).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
+}
 function vEnq() {
-  const list = live(D.enquiries).filter(e => mineBy(e, 'exec_code', 'coord_code', 'caller_code', 'by_code') && (F.stage === 'all' || (F.stage === 'open' ? !['order', 'lost'].includes(e.stage) : e.stage === F.stage))).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
+  const list = enqList(), lim = B().followups;
   const all = scored(D.enquiries).filter(e => mineBy(e, 'exec_code', 'coord_code', 'caller_code', 'by_code')), n = s => all.filter(e => STAGES.indexOf(e.stage) >= STAGES.indexOf(s) && e.stage !== 'lost' || (e.stage === 'lost' && e[{ lead: 'lead_at', appointment: 'appt_at', meeting: 'meet_at' }[s]])).length;
   const steps = [['Inquiry', all.length], ['Lead', n('lead')], ['Appointment', n('appointment')], ['Meeting', n('meeting')], ['Order', all.filter(e => e.stage === 'order').length]];
+  const rv = ME.manages ? live(D.enquiries).filter(e => e.review) : [];
   return '<div class="card"><h2>Enquiry se order tak</h2><div class="kv">' + steps.map((s, i) => '<div><small>' + s[0] + '</small><b>' + s[1] + '</b>' + (i ? ' <span class="muted">' + pct(steps[i - 1][1] ? s[1] / steps[i - 1][1] * 100 : 0) + '</span>' : '') + '</div>').join('') + '</div></div>' +
-    '<div class="card"><div class="filters"><label>Stage<select data-f="stage"><option value="open"' + (F.stage === 'open' ? ' selected' : '') + '>Chalu</option><option value="all"' + (F.stage === 'all' ? ' selected' : '') + '>Sab</option>' + STAGES.map(s => '<option value="' + s + '"' + (F.stage === s ? ' selected' : '') + '>' + STAGE_HI[s] + '</option>').join('') + '</select></label><button class="b" data-do="enq">+ Nayi enquiry</button><button class="b ghost" data-do="csv-enq">Excel</button><button class="b ghost" data-do="print">PDF / Print</button></div>' +
-    '<div class="scroll"><table><tr><th>No.</th><th>Date</th><th>Client</th><th>Kis tarah</th><th>Stage</th><th>Executive</th><th>Follow-up</th><th class="n">Andaza</th></tr>' +
-    list.map(e => '<tr class="click" data-eopen="' + e.id + '"><td>' + esc(e.enq_no) + (e.is_test ? ' <span class="chip bad">TEST</span>' : '') + '</td><td>' + fmtD(e.enq_date) + '</td><td><b>' + esc(e.company) + '</b><div class="muted">' + esc(e.requirement) + '</div></td><td>' + esc(e.vertical) + '<div class="muted">' + esc(e.source) + '</div></td><td><span class="chip ' + STAGE_CL[e.stage] + '">' + STAGE_HI[e.stage] + '</span>' + (e.lost_reason ? '<div class="muted">' + esc(e.lost_reason) + '</div>' : '') + '</td><td>' + esc(e.exec_name) + '</td><td>' + fmtD(e.next_date) + (e.next_date && e.next_date < today() && !['order', 'lost'].includes(e.stage) ? ' <span class="chip bad">baaki</span>' : '') + '</td><td class="n">' + (e.expect_value ? rs(e.expect_value) : '') + '</td></tr>').join('') +
-    '</table></div>' + (list.length ? '' : '<p class="muted">Is filter me koi enquiry nahi hai.</p>') + '</div>';
+    (rv.length ? '<div class="card"><h2>Admin review: naam ek jaisa, mobile alag (' + rv.length + ')</h2><p class="muted">Yeh enquiry save ho chuki hain. Bas yeh tay karna hai ki yeh alag log hain ya ek hi.</p><div class="scroll"><table><tr><th>No.</th><th>Firm</th><th>Contact person</th><th>Mobile</th><th>Sheher</th><th>Kyun</th><th>Kisne daali</th><th class="noprint"></th></tr>' +
+      rv.map(e => '<tr><td>' + esc(e.enq_no) + '</td><td><b>' + esc(e.company) + '</b></td><td>' + esc(e.contact) + '</td><td>' + esc(e.phone) + '</td><td>' + esc(e.city) + '</td><td>' + esc(e.review_note) + '</td><td>' + esc(e.by_name) + '</td><td class="noprint" style="white-space:nowrap"><button class="b sm" data-rv="ok" data-id="' + e.id + '">Dono alag hain</button>' + (ME.admin ? ' <button class="b sm ghost" data-rv="del" data-id="' + e.id + '">Ek hi hai: yeh hata dein</button>' : '') + '</td></tr>').join('') + '</table></div></div>' : '') +
+    '<div class="card"><h2>Enquiry capture (' + list.length + ')</h2><div class="filters"><label>Stage<select data-f="stage"><option value="open"' + (F.stage === 'open' ? ' selected' : '') + '>Chalu</option><option value="all"' + (F.stage === 'all' ? ' selected' : '') + '>Sab</option>' + STAGES.map(s => '<option value="' + s + '"' + (F.stage === s ? ' selected' : '') + '>' + STAGE_HI[s] + '</option>').join('') + '</select></label>' +
+    '<label>NBD / CRR<select data-f="vert"><option value="">Sab</option>' + VERT.map(x => '<option value="' + x[0] + '"' + (F.vert === x[0] ? ' selected' : '') + '>' + x[0] + '</option>').join('') + '</select></label>' +
+    (ME.manages ? '<label>Calling kaun<select data-f="cp"><option value="">Sab</option><option value="-"' + (F.cp === '-' ? ' selected' : '') + '>Kisi ko nahi di</option>' + callOpts().map(x => '<option value="' + x[0].toLowerCase() + '"' + (F.cp === x[0].toLowerCase() ? ' selected' : '') + '>' + esc(x[1]) + '</option>').join('') + '</select></label>' : '') +
+    (can('enq') ? '<button class="b" data-do="enq">+ Nayi enquiry</button><button class="b ghost" data-do="enq-bulk">Kai ek saath (Excel)</button>' : '') + (ME.manages ? '<button class="b ghost" data-do="enq-assign">Calling ke liye baantein</button>' : '') + '<button class="b ghost" data-do="csv-enq">Excel</button><button class="b ghost" data-do="print">PDF / Print</button></div>' +
+    '<div class="scroll"><table><tr><th>No.</th><th>Date</th><th>Firm</th><th>Mobile</th><th>NBD / CRR</th><th>Stage</th><th>Calling kaun</th><th>Follow-up</th><th>Sales person</th><th>Kisne daali</th></tr>' +
+    list.slice(0, 500).map(e => '<tr class="click" data-eopen="' + e.id + '"><td>' + esc(e.enq_no) + (e.is_test ? ' <span class="chip bad">TEST</span>' : '') + (e.review ? ' <span class="chip warn">review</span>' : '') + '</td><td>' + fmtD(e.enq_date) + '</td><td><b>' + esc(e.company) + '</b><div class="muted">' + esc(e.contact) + (e.city ? ' · ' + esc(e.city) : '') + '</div></td><td>' + esc(e.phone) + '</td><td><span class="chip gray">' + esc(e.vertical) + '</span><div class="muted">' + esc(e.source) + '</div></td><td><span class="chip ' + STAGE_CL[e.stage] + '">' + STAGE_HI[e.stage] + '</span>' + (e.lost_reason ? '<div class="muted">' + esc(e.lost_reason) + '</div>' : '') + '</td><td>' + (esc(e.coord_name) || '<span class="muted">kisi ko nahi di</span>') + '</td><td>' + (e.fu_done || 0) + ' / ' + lim + (e.next_date ? '<div class="muted">' + fmtD(e.next_date) + (e.next_date < today() && !['order', 'lost'].includes(e.stage) ? ' <span class="chip bad">baaki</span>' : '') + '</div>' : '') + (e.recall_date ? '<div class="muted">dobara call ' + fmtD(e.recall_date) + '</div>' : '') + '</td><td>' + esc(e.exec_name) + '</td><td>' + esc(e.by_name) + '</td></tr>').join('') +
+    '</table></div>' + (list.length > 500 ? '<p class="muted">Pehli 500 dikh rahi hain. Filter se chhota karein.</p>' : '') + (list.length ? '' : '<p class="muted">Is filter me koi enquiry nahi hai.</p>') + '</div>';
 }
 function openEnquiry(e) {
   const c = clientOf(e.client_id), calls = D.calls.filter(x => x.enquiry_id === e.id).sort((a, b) => a.call_at < b.call_at ? 1 : -1), meets = D.meetings.filter(m => m.enquiry_id === e.id), open = !['order', 'lost'].includes(e.stage);
   $('pop').innerHTML = '<div class="overlay"><div class="modal"><h2>' + esc(e.enq_no) + ' · ' + esc(e.company) + ' <span class="chip ' + STAGE_CL[e.stage] + '">' + STAGE_HI[e.stage] + '</span></h2>' +
-    '<div class="kv"><div><small>Naam</small>' + esc(e.contact) + '</div><div><small>Mobile</small>' + esc(e.phone) + '</div><div><small>Kis tarah</small>' + esc(e.vertical) + '</div><div><small>Kahan se</small>' + esc(e.source) + '</div><div><small>Coordinator</small>' + esc(e.coord_name) + '</div><div><small>Executive</small>' + esc(e.exec_name) + '</div><div><small>Follow-up</small>' + fmtD(e.next_date) + '</div><div><small>Banaya</small>' + esc(e.by_name) + '</div></div>' +
-    (e.requirement ? '<p>' + esc(e.requirement) + '</p>' : '') +
-    (open ? '<div class="mt"><div class="act"><button class="b sm" data-x="call">Call ki entry</button>' + (e.stage === 'inquiry' ? '<button class="b sm" data-x="lead">Lead pakki (qualify)</button>' : '') + (can('appt') ? '<button class="b sm" data-x="book">Appointment book karein</button>' : '') + '<button class="b sm ghost" data-x="edit">Badlein</button><button class="b sm ghost" data-x="lost">Order nahi mila</button></div></div>' : '') +
-    (meets.length ? '<h3>Meetings</h3>' + meets.map(meetCard).join('') : '') +
-    '<h3>Calls (' + calls.length + ')</h3>' + (calls.map(k => '<div class="mt"><div class="top"><b>' + fmtD(dOf(k.call_at)) + ' ' + fmtT(k.call_at) + '</b><span class="chip ' + (k.connected ? 'ok' : 'gray') + '">' + (k.connected ? 'Baat hui' : 'Nahi lagi') + '</span><span>' + esc(k.result) + '</span><span class="muted">' + esc(k.by_name) + '</span></div>' + (k.note ? '<div>' + esc(k.note) + '</div>' : '') + '</div>').join('') || '<p class="muted">Abhi koi call nahi.</p>') +
+    '<div class="kv"><div><small>Contact person</small>' + esc(e.contact) + '</div><div><small>Mobile</small>' + esc(e.phone) + '</div><div><small>Sheher</small>' + esc(e.city) + '</div><div><small>NBD / CRR</small>' + esc(e.vertical) + '</div><div><small>Kahan se</small>' + esc(e.source) + '</div><div><small>Stree / Rizabella</small>' + esc(e.brand) + '</div><div><small>Price range</small>' + esc(e.price_range) + '</div><div><small>Calling kaun</small>' + esc(e.coord_name) + '</div><div><small>Sales person</small>' + esc(e.exec_name) + '</div><div><small>Follow-up</small>' + (e.fu_done || 0) + ' / ' + B().followups + (e.next_date ? ' · agla ' + fmtD(e.next_date) : '') + '</div><div><small>Kisne daali</small>' + esc(e.by_name) + '</div></div>' +
+    (c && (c.hist_orders || c.avg_order) ? '<div class="note">Purana client: ' + (c.hist_orders || 0) + ' order, kul ' + rs(c.hist_amount || 0) + ', average ' + rs(c.avg_order || 0) + (lastBuy(c) ? ', aakhri kharid ' + fmtD(lastBuy(c)) : '') + (c.price_range ? ' · ' + esc(c.price_range) : '') + '</div>' : '') +
+    (e.requirement ? '<p>' + esc(e.requirement) + '</p>' : '') + (e.lost_reason ? '<p class="muted">Band hone ka kaaran: ' + esc(e.lost_reason) + (e.recall_date ? ' · dobara call ' + fmtD(e.recall_date) : '') + '</p>' : '') +
+    '<div class="mt"><div class="act">' + (open ? '<button class="b sm" data-x="call">Call ka interaction</button>' + (can('appt') ? '<button class="b sm" data-x="book">Appointment book karein</button>' : '') + '<button class="b sm ghost" data-x="lost">Band karein (order nahi)</button>' : '') + (e.stage === 'lost' ? '<button class="b sm" data-x="again">Dobara shuru karein</button>' : '') + '<button class="b sm ghost" data-x="edit">Badlein</button></div></div>' +
+    (meets.length ? '<h3>Appointment</h3>' + meets.map(meetCard).join('') : '') +
+    '<h3>Interaction (' + calls.length + ')</h3>' + (calls.map(k => '<div class="mt"><div class="top"><b>' + fmtD(dOf(k.call_at)) + ' ' + fmtT(k.call_at) + '</b><span class="chip ' + (k.connected ? 'ok' : 'gray') + '">' + (k.connected ? 'Connected' : 'Not connected') + '</span><span>' + esc(k.result) + '</span><span class="muted">' + esc(k.by_name) + '</span></div>' + (k.note ? '<div>' + esc(k.note) + '</div>' : '') + '</div>').join('') || '<p class="muted">Abhi koi call nahi.</p>') +
     '<div style="text-align:right"><button class="b ghost" id="xNo">Band karein</button></div></div></div>';
   $('xNo').onclick = closePop;
   $('pop').querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { const x = b.dataset.x;
     if (x === 'call') logCall(c, e, 'followup'); else if (x === 'book') bookMeeting({ enquiry: e }); else if (x === 'edit') editEnquiry(e); else if (x === 'lost') lostEnquiry(e);
-    else if (x === 'lead') { try { await setStage(e, 'lead'); toast('Lead pakki'); closePop(); render(); } catch (er) { toast('Nahi hua: ' + er.message); } } });
+    else if (x === 'again') { try { await reopenEnq(e); closePop(); render(); } catch (er) { toast('Nahi hua: ' + er.message); } } });
+}
+async function reopenEnq(e) { await save('enquiries', { id: e.id, stage: 'lead', fu_done: 0, recall_date: null, lost_reason: '', closed_at: null, next_date: today() }); toast('Lead dobara shuru hui'); }
+function vCall() {
+  const t = today(), code = AS || ME.code, all = !code, lim = B().followups, lc = x => String(x || '').toLowerCase();
+  const enq = live(D.enquiries).filter(e => all || lc(e.coord_code) === code || lc(e.caller_code) === code || (!e.coord_code && lc(e.by_code) === code)), openS = ['inquiry', 'lead', 'meeting'];
+  const due = enq.filter(e => openS.includes(e.stage) && (!e.next_date || e.next_date <= t)).sort((a, b) => (a.next_date || '') < (b.next_date || '') ? -1 : 1);
+  const later = enq.filter(e => openS.includes(e.stage) && e.next_date && e.next_date > t).sort((a, b) => a.next_date < b.next_date ? -1 : 1);
+  const recall = enq.filter(e => e.stage === 'lost' && e.recall_date && e.recall_date <= t);
+  const cl = live(D.clients).filter(c => all ? c.owner_code : lc(c.owner_code) === code), clDue = cl.filter(c => !c.next_call_date || c.next_call_date <= t);
+  const mineK = k => all || lc(k.by_code) === code, tc = scored(D.calls).filter(k => mineK(k) && dOf(k.call_at) === t), ta = scored(D.meetings).filter(m => mineK(m) && dOf(m.created_at) === t).length;
+  const reg = live(D.calls).filter(k => mineK(k) && dOf(k.call_at) === F.cday && (!F.cconn || String(k.connected) === F.cconn)).sort((a, b) => a.call_at < b.call_at ? 1 : -1);
+  const nameOf = k => { const e = k.enquiry_id && D.enquiries.find(x => x.id === k.enquiry_id), c = k.client_id && clientOf(k.client_id); return e ? e.company : c ? c.company : ''; };
+  const row = e => '<tr><td>' + esc(e.enq_no) + '</td><td><b>' + esc(e.company) + '</b><div class="muted">' + esc(e.contact) + (e.city ? ' · ' + esc(e.city) : '') + '</div></td><td>' + esc(e.phone) + '</td><td><span class="chip gray">' + esc(e.vertical) + '</span></td><td><span class="chip ' + STAGE_CL[e.stage] + '">' + STAGE_HI[e.stage] + '</span></td><td>' + (e.fu_done || 0) + ' / ' + lim + '</td><td>' + (e.next_date ? fmtD(e.next_date) + (e.next_date < t ? ' <span class="chip bad">baaki</span>' : '') : e.recall_date ? fmtD(e.recall_date) : '<span class="chip warn">nayi</span>') + '</td>' + (all ? '<td>' + esc(e.coord_name) + '</td>' : '') +
+    '<td class="noprint" style="white-space:nowrap">' + (e.stage === 'lost' ? '<button class="b sm" data-again="' + e.id + '">Dobara shuru</button> ' : '<button class="b sm" data-ecall="' + e.id + '">Call</button> ' + (can('appt') ? '<button class="b sm ghost" data-ebook="' + e.id + '">Appointment</button> ' : '')) + '<button class="b sm ghost" data-eopen="' + e.id + '">Kholein</button></td></tr>';
+  const tbl = l => '<div class="scroll"><table><tr><th>No.</th><th>Firm</th><th>Mobile</th><th>NBD / CRR</th><th>Stage</th><th>Follow-up</th><th>Kab</th>' + (all ? '<th>Calling kaun</th>' : '') + '<th class="noprint"></th></tr>' + l.slice(0, 300).map(row).join('') + '</table></div>';
+  return '<div class="card"><h2>Stree Calling Desk: ' + esc(all ? 'poori team' : AS ? personName(AS) : ME.name) + '</h2><div class="kv"><div><small>Aaj ki call</small><b>' + tc.length + '</b></div><div><small>Connected</small><b>' + tc.filter(k => k.connected).length + '</b></div><div><small>Not connected</small><b>' + tc.filter(k => !k.connected).length + '</b></div><div><small>Aaj appointment book</small><b>' + ta + '</b></div><div><small>Aaj call karni hai</small><b>' + (due.length + recall.length) + '</b></div></div>' +
+    '<p class="muted">Har call ke baad uska interaction save karein. Bina interaction save kiye call hui nahi maani jayegi. Ek lead par ' + lim + ' follow-up hain.</p></div>' +
+    '<div class="card"><h2>Aaj call karni hai (' + due.length + ')</h2>' + (due.length ? tbl(due) : '<p class="muted">Abhi koi lead baaki nahi hai.</p>') + '</div>' +
+    (recall.length ? '<div class="card"><h2>Dobara call: ' + B().recall_days + ' din ho gaye (' + recall.length + ')</h2><p class="muted">In se pehle baat hui thi par order nahi aaya tha. Ab dobara connect karna hai.</p>' + tbl(recall) + '</div>' : '') +
+    (later.length ? '<div class="card"><h2>Aage ke follow-up (' + later.length + ')</h2>' + tbl(later) + '</div>' : '') +
+    (cl.length ? '<div class="card"><h2>Data Center se mila data (' + cl.length + ', aaj call ' + clDue.length + ')</h2><div class="scroll"><table><tr><th>Client</th><th>Mobile</th><th>Bucket</th><th>Aakhri kharid</th><th class="n">Avg order</th><th>Agli call</th>' + (all ? '<th>Calling kaun</th>' : '') + '<th class="noprint"></th></tr>' +
+      clDue.concat(cl.filter(c => !clDue.includes(c))).slice(0, 300).map(c => { const b = bucket(c); return '<tr><td><b>' + esc(c.company) + '</b><div class="muted">' + esc(c.contact) + (c.city ? ' · ' + esc(c.city) : '') + '</div></td><td>' + esc(c.phone) + '</td><td><span class="chip ' + BUCKET_CL[b] + '">' + b + '</span></td><td>' + fmtD(lastBuy(c)) + '</td><td class="n">' + (c.avg_order ? rs(c.avg_order) : '') + '</td><td>' + (c.next_call_date ? fmtD(c.next_call_date) : '<span class="chip warn">abhi tak nahi</span>') + '</td>' + (all ? '<td>' + esc(c.owner_name) + '</td>' : '') + '<td class="noprint" style="white-space:nowrap"><button class="b sm" data-call="' + c.id + '">Call</button>' + (can('appt') ? ' <button class="b sm ghost" data-cbook="' + c.id + '">Appointment</button>' : '') + '</td></tr>'; }).join('') + '</table></div>' + (cl.length > 300 ? '<p class="muted">Pehle 300 dikh rahe hain.</p>' : '') + '</div>' : '') +
+    '<div class="card"><h2>Interaction register (' + reg.length + ')</h2><div class="filters"><label>Din<input type="date" data-f="cday" value="' + F.cday + '"></label><label>Connected<select data-f="cconn"><option value="">Sab</option><option value="true"' + (F.cconn === 'true' ? ' selected' : '') + '>Connected</option><option value="false"' + (F.cconn === 'false' ? ' selected' : '') + '>Not connected</option></select></label><button class="b ghost" data-do="csv-calls">Excel</button><button class="b ghost" data-do="print">PDF / Print</button></div>' +
+    '<div class="scroll"><table><tr><th>Time</th><th>Kisse</th><th>Connected</th><th>Nateeja</th><th>Kya baat hui</th><th>Agla follow-up</th>' + (all ? '<th>Kisne ki</th>' : '') + '</tr>' + reg.map(k => '<tr><td>' + fmtT(k.call_at) + '</td><td><b>' + esc(nameOf(k)) + '</b></td><td><span class="chip ' + (k.connected ? 'ok' : 'gray') + '">' + (k.connected ? 'Connected' : 'Not connected') + '</span></td><td>' + esc(k.result) + '</td><td>' + esc(k.note) + '</td><td>' + fmtD(k.next_date) + '</td>' + (all ? '<td>' + esc(k.by_name) + '</td>' : '') + '</tr>').join('') + '</table></div>' + (reg.length ? '' : '<p class="muted">Is din koi interaction save nahi hua.</p>') + '</div>';
 }
 function vAppt() {
   const t = today(), list = live(D.meetings).filter(m => mineBy(m, 'exec_code', 'by_code')).filter(m => { const d = dOf(m.planned_at); return F.when === 'today' ? d === t : F.when === 'next' ? d > t : F.when === 'open' ? !['done', 'no_show', 'cancelled'].includes(m.status) : d < t; }).sort((a, b) => (a.planned_at < b.planned_at ? -1 : 1) * (F.when === 'past' ? -1 : 1));
@@ -505,18 +694,21 @@ function vScot() {
     lost.slice(0, 200).map(c => '<tr><td><b>' + esc(c.company) + '</b><div class="muted">' + esc(c.contact) + ' · ' + esc(c.phone) + '</div></td><td>' + fmtD(lastBuy(c)) + ' <span class="muted">(' + daysSince(lastBuy(c)) + ' din)</span></td><td class="n">' + (c.avg_order ? rs(c.avg_order) : '') + '</td><td>' + fmtD(c.next_call_date) + '</td><td class="noprint"><button class="b sm" data-call="' + c.id + '" data-kind="recovery">Recovery call</button></td></tr>').join('') + '</table></div></div>';
 }
 function vRep() {
-  const mon = F.mon, code = AS, md = monthData(mon, code), k = meca(md.meets, md.orders);
+  if (!F.from || !F.to || F.from > F.to) { F.from = today().slice(0, 8) + '01'; F.to = today(); }
+  F.mon = F.to.slice(0, 7);
+  const mon = '@range', tmon = F.mon, code = AS, md = monthData(mon, code), k = meca(md.meets, md.orders);
   const part = v => { const m = md.meets.filter(x => v === 'CRR' ? x.vertical === 'CRR' : x.vertical !== 'CRR'), o = md.orders.filter(x => v === 'CRR' ? x.vertical === 'CRR' : x.vertical !== 'CRR'); return meca(m, o); };
   const nbd = part('NBD'), crr = part('CRR');
   const row = (lab, f, money) => money && !ME.money ? '' : '<tr><td><b>' + lab + '</b></td><td class="n">' + f(nbd) + '</td><td class="n">' + f(crr) + '</td><td class="n"><b>' + f(k) + '</b></td></tr>';
-  let h = '<div class="card"><div class="filters"><label>Mahina<input type="month" data-f="mon" value="' + mon + '"></label><button class="b ghost" data-do="csv-rep">Excel</button><button class="b ghost" data-do="print">PDF / Print</button></div>' +
-    '<h2>MeCA / MCAP: ' + (code ? esc(personName(code)) : 'poori team') + ' · ' + mon + '</h2><div class="scroll"><table><tr><th></th><th class="n">NBD (naya)</th><th class="n">CRR (repeat)</th><th class="n">Total</th></tr>' +
+  let h = '<div class="card"><div class="filters"><label>Kab se<input type="date" data-f="from" value="' + F.from + '"></label><label>Kab tak<input type="date" data-f="to" value="' + F.to + '"></label><button class="b ghost" data-do="csv-rep">Excel</button><button class="b ghost" data-do="print">PDF / Print</button></div>' +
+    '<h2>MeCA / MCAP: ' + (code ? esc(personName(code)) : 'poori team') + ' · ' + fmtD(F.from) + ' se ' + fmtD(F.to) + '</h2><div class="scroll"><table><tr><th></th><th class="n">NBD (naya)</th><th class="n">CRR (repeat)</th><th class="n">Total</th></tr>' +
     row('ME: Meetings', x => x.m) + row('C: Conversion ratio', x => pct(x.cr)) + row('Clients', x => x.clients) + row('A: Average ₹ sale', x => rs(x.avg)) + row('Transactions (order / client)', x => x.tran.toFixed(1)) + row('Revenue', x => rs(x.rev)) + row('Margin (G.P.)', x => pct(x.margin), 1) + row('P: Profit', x => rs(x.profit), 1) +
     '</table></div>' + (ME.money && k.n > k.costed ? '<p class="muted">' + (k.n - k.costed) + ' order ki cost abhi nahi bhari, isliye profit sirf ' + k.costed + ' order ka hai.</p>' : '') + '</div>';
-  // sales rep monitoring: plan against actual
+  h += teamCards(code);
+  // sales rep monitoring: plan against actual (target of the month of the end date)
   const reps = peopleWith('executive').filter(p => !code || p.code === code);
-  h += '<div class="card"><h2>Sales rep monitoring (plan ke saamne asli)</h2><div class="scroll"><table><tr><th>Sales person</th><th class="n">Target</th><th class="n">Meetings chahiye</th><th class="n">Meetings hui</th><th class="n">Farq</th><th class="n">Conv. plan</th><th class="n">Conv. asli</th><th class="n">Farq</th><th class="n">Avg ₹ plan</th><th class="n">Avg ₹ asli</th><th class="n">Farq</th><th class="n">Sale</th><th class="n">Farq</th>' + (ME.manages ? '<th class="noprint"></th>' : '') + '</tr>' +
-    reps.map(p => { const d = monthData(mon, p.code), a = meca(d.meets, d.orders), t = D.targets.find(x => x.code.toLowerCase() === p.code && x.month === mon) || {}, need = t.avg_sale && t.conv_pct ? Math.ceil(t.target * 100 / (t.avg_sale * t.conv_pct)) : 0;
+  h += '<div class="card"><h2>Sales rep monitoring (plan ke saamne asli, target ' + tmon + ' ka)</h2><div class="scroll"><table><tr><th>Sales person</th><th class="n">Target</th><th class="n">Meetings chahiye</th><th class="n">Meetings hui</th><th class="n">Farq</th><th class="n">Conv. plan</th><th class="n">Conv. asli</th><th class="n">Farq</th><th class="n">Avg ₹ plan</th><th class="n">Avg ₹ asli</th><th class="n">Farq</th><th class="n">Sale</th><th class="n">Farq</th>' + (ME.manages ? '<th class="noprint"></th>' : '') + '</tr>' +
+    reps.map(p => { const d = monthData(mon, p.code), a = meca(d.meets, d.orders), t = D.targets.find(x => x.code.toLowerCase() === p.code && x.month === tmon) || {}, need = t.avg_sale && t.conv_pct ? Math.ceil(t.target * 100 / (t.avg_sale * t.conv_pct)) : 0;
       return '<tr><td><b>' + esc(p.name) + '</b></td><td class="n">' + (t.target ? rs(t.target) : '—') + '</td><td class="n">' + (need || '—') + '</td><td class="n">' + a.m + '</td><td class="n">' + diff(a.m, need) + '</td><td class="n">' + (t.conv_pct ? pct(t.conv_pct) : '—') + '</td><td class="n">' + pct(a.cr) + '</td><td class="n">' + diff(a.cr, t.conv_pct) + '</td><td class="n">' + (t.avg_sale ? rs(t.avg_sale) : '—') + '</td><td class="n">' + rs(a.avg) + '</td><td class="n">' + diff(a.avg, t.avg_sale) + '</td><td class="n">' + rs(a.rev) + '</td><td class="n">' + diff(a.rev, t.target) + '</td>' + (ME.manages ? '<td class="noprint"><button class="b sm ghost" data-tgt="' + p.code + '">Target</button></td>' : '') + '</tr>'; }).join('') +
     '</table></div><p class="muted">Meetings chahiye = (Target × 100) ÷ (Average ₹ sale × Conversion %). Farq minus me = plan se kam.</p></div>';
   // benchmark: live and video conversion
@@ -551,7 +743,7 @@ function vRep() {
   }
   // orders of the month and their proof (Vastra order form)
   const wait = md.orders.filter(o => !o.vastra_no).length;
-  h += '<div class="card"><h2>Is mahine ke order (' + md.orders.length + ')</h2>' + (wait ? '<div class="note">' + wait + ' order ka Vastra order form abhi nahi mila. Proof Vastra ka order form hi hai.</div>' : '') + '<div class="scroll"><table><tr><th>Date</th><th>Client</th><th>NBD / CRR</th><th>Sales person</th><th class="n">Rakam</th><th class="n">Piece</th><th>Proof (Vastra order form)</th></tr>' +
+  h += '<div class="card"><h2>Is samay ke order (' + md.orders.length + ')</h2>' + (wait ? '<div class="note">' + wait + ' order ka Vastra order form abhi nahi mila. Proof Vastra ka order form hi hai.</div>' : '') + '<div class="scroll"><table><tr><th>Date</th><th>Client</th><th>NBD / CRR</th><th>Sales person</th><th class="n">Rakam</th><th class="n">Piece</th><th>Proof (Vastra order form)</th></tr>' +
     md.orders.slice().sort((a, b) => a.order_date < b.order_date ? 1 : -1).map(o => '<tr><td>' + fmtD(o.order_date) + '</td><td><b>' + esc(o.company) + '</b></td><td>' + esc(o.vertical) + '</td><td>' + (esc(o.exec_name) || '<span class="muted">naam nahi</span>') + '</td><td class="n">' + rs(o.amount) + '</td><td class="n">' + (o.qty || '') + '</td><td>' + (o.vastra_no ? '<span class="chip ok">' + esc(o.vastra_no) + '</span>' + (o.bill_no ? ' <span class="muted">bill ' + esc(o.bill_no) + '</span>' : '') : '<span class="chip warn">form baaki</span>') + '</td></tr>').join('') + '</table></div></div>';
   // cost entry (money right)
   if (ME.money) h += '<div class="card noprint"><h2>Order ki cost (sirf jinhe paise wala right mila hai)</h2><div class="scroll"><table><tr><th>Date</th><th>Client</th><th>Sales person</th><th class="n">Sale</th><th class="n">Cost</th><th class="n">Margin</th><th></th></tr>' +
@@ -565,10 +757,11 @@ function vTask() {
     [['daily', 'Roz ke task'], ['weekly', 'Hafte ke task'], ['monthly', 'Mahine ke task']].map(g => '<h3>' + g[1] + '</h3>' + (grp(g[0]).length ? grp(g[0]).map(k => taskDue(k, t) ? taskRows([k], t, code) : '<div class="mt"><div class="top"><span class="chip gray">Aaj nahi</span><b>' + esc(k.title) + '</b><span class="muted">' + (k.freq === 'weekly' ? 'Har ' + k.due : 'Har mahine ' + k.due + ' tareekh') + '</span></div></div>').join('') : '<p class="muted">Abhi koi task nahi banaya gaya.</p>')).join('') + '</div>';
 }
 function vSet() {
-  const st = D.settings, listKeys = ['sources', 'exhibitions', 'call_results', 'lost_reasons'], b = B();
+  const st = D.settings, listKeys = ['sources', 'exhibitions', 'call_results', 'lost_reasons', 'talk_kinds'], b = B(), dt = dayT();
   let h = '<div class="card"><h2>Sales team aur unka kaam</h2><p class="muted">Yahan sirf kaam (role) tay hota hai. System aur uske har hisse (Data Center, Enquiry, Appointment, Repeat order, Report, Task list) ka right ERP &gt; Employee Master &gt; Manage se milta hai.</p><div class="scroll"><table><tr><th>Code</th><th>Naam</th><th>Kaam</th><th>Chalu</th><th></th></tr>' +
     D.people.map(p => '<tr><td>' + esc(p.code.toUpperCase()) + '</td><td><b>' + esc(p.name) + '</b></td><td>' + p.roles.map(r => '<span class="chip gray">' + ROLE_HI[r] + '</span>').join(' ') + '</td><td>' + (p.active ? 'Haan' : 'Nahi') + '</td><td>' + (ME.admin ? '<button class="b sm ghost" data-person="' + p.code + '">Badlein</button>' : '') + '</td></tr>').join('') + '</table></div>' + (ME.admin ? '<button class="b" data-do="person">+ Naya person</button>' : '') + '</div>';
-  h += '<div class="card"><h2>Benchmark aur din</h2><div class="kv">' + [['live_conv', 'Live conversion %'], ['video_conv', 'Video call conversion %'], ['current_days', 'Current client: kitne din'], ['cycle_days', 'Re-order: kitne din'], ['remind_before', 'Kitne din pehle yaad'], ['visits_per_day', 'Roz ki meetings ka lakshya'], ['training_minutes', 'Training: minute']].map(x => '<div><small>' + x[1] + '</small><b>' + b[x[0]] + '</b></div>').join('') + '</div>' + (ME.admin ? '<p><button class="b ghost" data-do="bench">Badlein</button></p>' : '') + '</div>';
+  h += '<div class="card"><h2>Benchmark aur din</h2><div class="kv">' + [['live_conv', 'Live conversion %'], ['video_conv', 'Video call conversion %'], ['current_days', 'Current client: kitne din'], ['cycle_days', 'Re-order: kitne din'], ['remind_before', 'Kitne din pehle yaad'], ['visits_per_day', 'Roz ki meetings ka lakshya'], ['training_minutes', 'Training: minute'], ['followups', 'Ek lead par kitne follow-up'], ['recall_days', 'Order na aaye to kitne din baad dobara call']].map(x => '<div><small>' + x[1] + '</small><b>' + b[x[0]] + '</b></div>').join('') + '</div>' + (ME.admin ? '<p><button class="b ghost" data-do="bench">Badlein</button></p>' : '') + '</div>';
+  h += '<div class="card"><h2>Roz ke target</h2><div class="kv">' + [['exec_sale', 'Sales person: roz ki sale (₹)'], ['crm_orders', 'CRM: roz ke order'], ['crm_video', 'CRM: roz ki video call'], ['coord_calls', 'Calling person: roz ki call (0 = target nahi)'], ['coord_appts', 'Calling person: roz ki appointment (0 = target nahi)']].map(x => '<div><small>' + x[1] + '</small><b>' + dt[x[0]] + '</b></div>').join('') + '</div>' + (ME.admin ? '<p><button class="b ghost" data-do="daytgt">Badlein</button></p>' : '') + '</div>';
   h += '<div class="card"><h2>Price range</h2><div class="kv">' + S('price_ranges').map(p => '<div><small>' + esc(p.name) + '</small><b>₹' + p.from + ' – ₹' + p.to + '</b></div>').join('') + '</div>' + (ME.admin ? '<p><button class="b ghost" data-list="price_ranges">Badlein</button></p>' : '') + '</div>';
   h += '<div class="card"><h2>Dropdown ki list</h2>' + listKeys.map(k => '<h3>' + esc(D.settingLabels[k] || k) + '</h3><div>' + (st[k] || []).map(x => '<span class="chip gray">' + esc(x) + '</span>').join(' ') + '</div>' + (ME.admin ? '<p><button class="b sm ghost" data-list="' + k + '">Badlein</button></p>' : '')).join('') + '</div>';
   h += '<div class="card"><h2>Har bucket ki calling speech</h2>' + BUCKETS.map(k => '<h3>' + k + '</h3><div class="script">' + (esc((st.scripts || {})[k]) || '<span class="muted">Abhi speech nahi likhi gayi.</span>') + '</div>').join('') + (ME.admin ? '<button class="b ghost" data-do="scripts">Speech badlein</button>' : '') + '</div>';
@@ -612,7 +805,7 @@ function editPerson(p) {
   p = p || {};
   form({ title: p.code ? 'Kaam badlein: ' + p.name : 'Naya person', row: Object.assign({ active: true }, p, { code: (p.code || '').toUpperCase(), ...Object.fromEntries(ROLES.map(r => ['r_' + r, (p.roles || []).includes(r)])) }), fields: [
     { k: 'code', label: 'Employee code (jaise SL04)', must: 1 }, { k: 'name', label: 'Naam', must: 1 },
-    ...ROLES.map(r => ({ k: 'r_' + r, type: 'check', label: ROLE_HI[r], text: ({ head: 'Sabka kaam dekhega, target aur task banayega', coordinator: 'Appointment book karega, sabki enquiry dekhega', telecaller: 'Data center par call karega', executive: 'Live aur video call meeting lega', crm: 'Repeat order lega', reception: 'Client ke aane ka time likhega' })[r] })),
+    ...ROLES.map(r => ({ k: 'r_' + r, type: 'check', label: ROLE_HI[r], text: ({ head: 'Sabka kaam dekhega, target aur task banayega', coordinator: 'Apni lead par call karega aur appointment book karega', telecaller: 'Diye gaye data par call karega', executive: 'Live aur video call meeting lega', crm: 'Repeat order lega', reception: 'Client ke aane ka time likhega' })[r] })),
     { k: 'active', type: 'check', label: 'Chalu', text: 'Team me chalu hai' } ],
     onSave: async v => { const row = { code: v.code.toLowerCase(), name: v.name, roles: ROLES.filter(r => v['r_' + r]), active: v.active };
       const { data, error } = await sb.from('sales_people').upsert(row).select().single(); if (error) throw error;
@@ -654,7 +847,7 @@ function csv(name, head, rows) {
 
 /* ---------- clicks ---------- */
 document.addEventListener('click', async ev => {
-  const b = ev.target.closest('[data-tab],[data-do],[data-ms],[data-fin],[data-call],[data-cenq],[data-cbook],[data-cedit],[data-eopen],[data-rep],[data-tick],[data-list],[data-person],[data-tgt],[data-cost]'); if (!b) return;
+  const b = ev.target.closest('[data-tab],[data-do],[data-ms],[data-fin],[data-call],[data-cenq],[data-cbook],[data-cedit],[data-eopen],[data-rep],[data-tick],[data-list],[data-person],[data-tgt],[data-cost],[data-ecall],[data-ebook],[data-shift],[data-rv],[data-again]'); if (!b) return;
   const d = b.dataset, cl = id => D.clients.find(c => c.id === id);
   if (d.tab) { TAB = d.tab; render(); }
   else if (d.ms) meetStep(D.meetings.find(m => m.id === d.id), d.ms);
@@ -664,6 +857,16 @@ document.addEventListener('click', async ev => {
   else if (d.cbook) bookMeeting({ client: cl(d.cbook), vertical: d.v || (bucket(cl(d.cbook)) === 'Current' ? 'NBD CRR' : 'NBD') });
   else if (d.cedit) editClient(cl(d.cedit));
   else if (d.eopen) openEnquiry(D.enquiries.find(e => e.id === d.eopen));
+  else if (d.ecall) { const e = D.enquiries.find(x => x.id === d.ecall); logCall(clientOf(e.client_id), e, 'followup'); }
+  else if (d.ebook) bookMeeting({ enquiry: D.enquiries.find(x => x.id === d.ebook) });
+  else if (d.shift) shiftMeeting(D.meetings.find(m => m.id === d.shift));
+  else if (d.again) { try { await reopenEnq(D.enquiries.find(x => x.id === d.again)); render(); } catch (e) { toast('Nahi hua: ' + e.message); } }
+  else if (d.rv) {
+    const e = D.enquiries.find(x => x.id === d.id);
+    if (d.rv === 'ok') { try { await save('enquiries', { id: e.id, review: false }); toast('Alag maan liya gaya'); render(); } catch (er) { toast('Nahi hua: ' + er.message); } }
+    else form({ title: 'Yeh enquiry hata dein?', okText: 'Haan, hata dein', top: '<div class="note red">' + esc(e.enq_no) + ' · ' + esc(e.company) + ' hamesha ke liye hat jayegi. ' + esc(e.review_note) + '</div>', fields: [],
+      onSave: async () => { const { error } = await sb.from('sales_enquiries').delete().eq('id', e.id); if (error) throw error; D.enquiries = D.enquiries.filter(x => x.id !== e.id); toast('Hata di gayi'); } });
+  }
   else if (d.rep) repeatOrder(cl(d.rep));
   else if (d.list) editList(d.list);
   else if (d.person) editPerson(D.people.find(p => p.code === d.person));
@@ -678,18 +881,24 @@ document.addEventListener('click', async ev => {
   }
   else if (d.do === 'book') bookMeeting();
   else if (d.do === 'enq') editEnquiry();
+  else if (d.do === 'enq-bulk') importEnq();
+  else if (d.do === 'enq-assign') assignForm('enquiries', enqList().slice().reverse(), e => !e.coord_code);
+  else if (d.do === 'data-assign') assignForm('clients', dataList().map(x => x.c), c => !c.owner_code);
+  else if (d.do === 'dayrep') fillDayRep();
+  else if (d.do === 'daytgt') editObj('day_targets', 'Roz ke target', [['exec_sale', 'Sales person: roz ki sale (₹)'], ['crm_orders', 'CRM: roz ke order'], ['crm_video', 'CRM: roz ki video call'], ['coord_calls', 'Calling person: roz ki call (0 = target nahi)'], ['coord_appts', 'Calling person: roz ki appointment (0 = target nahi)']].map(x => ({ k: x[0], label: x[1], type: 'number' })));
+  else if (d.do === 'csv-calls') csv('sales-interaction-' + F.cday, ['Date', 'Time', 'Firm', 'Connected', 'Result', 'Remark', 'Next follow-up', 'By'], live(D.calls).filter(k => dOf(k.call_at) === F.cday && (!AS || lc(k.by_code) === AS)).map(k => { const e = k.enquiry_id && D.enquiries.find(x => x.id === k.enquiry_id), c = k.client_id && clientOf(k.client_id); return [dOf(k.call_at), fmtT(k.call_at), e ? e.company : c ? c.company : '', k.connected ? 'Connected' : 'Not connected', k.result, k.note, k.next_date, k.by_name]; }));
   else if (d.do === 'client') editClient();
   else if (d.do === 'import') importClients();
   else if (d.do === 'print') window.print();
   else if (d.do === 'person') editPerson();
   else if (d.do === 'task') editTask();
-  else if (d.do === 'bench') editObj('benchmarks', 'Benchmark aur din', [['live_conv', 'Live conversion %'], ['video_conv', 'Video call conversion %'], ['current_days', 'Current client: kitne din ke andar bill'], ['cycle_days', 'Re-order: kitne din'], ['remind_before', 'Kitne din pehle yaad dilana'], ['visits_per_day', 'Roz ki meetings ka lakshya'], ['training_minutes', 'Training: minute']].map(x => ({ k: x[0], label: x[1], type: 'number', must: 1 })));
+  else if (d.do === 'bench') editObj('benchmarks', 'Benchmark aur din', [['live_conv', 'Live conversion %'], ['video_conv', 'Video call conversion %'], ['current_days', 'Current client: kitne din ke andar bill'], ['cycle_days', 'Re-order: kitne din'], ['remind_before', 'Kitne din pehle yaad dilana'], ['visits_per_day', 'Roz ki meetings ka lakshya'], ['training_minutes', 'Training: minute'], ['followups', 'Ek lead par kitne follow-up'], ['recall_days', 'Order na aaye to kitne din baad dobara call']].map(x => ({ k: x[0], label: x[1], type: 'number', must: 1 })));
   else if (d.do === 'scripts') editObj('scripts', 'Har bucket ki calling speech', BUCKETS.map(k => ({ k, label: k, type: 'area' })));
   else if (d.do === 'spnames') editSpNames();
   else if (d.do === 'training') editObj('training', 'Training video ke link', [['speech', 'Calling speech ka video'], ['live', 'Live meeting ka video'], ['video', 'Video call ka video']].map(x => ({ k: x[0], label: x[1] })));
   else if (d.do === 'csv-data') csv('sales-data-center', ['Company', 'Contact', 'Mobile', 'City', 'Bucket', 'Price range', 'Source', 'Detail', 'Orders', 'Total bought', 'Avg order', 'First order', 'Last buy', 'Next call'], live(D.clients).map(c => [c.company, c.contact, c.phone, c.city, bucket(c), c.price_range, c.source, c.source_detail, c.hist_orders, c.hist_amount, c.avg_order, c.first_order_date, lastBuy(c), c.next_call_date]));
-  else if (d.do === 'csv-enq') csv('sales-enquiries', ['No', 'Date', 'Company', 'Mobile', 'Type', 'Source', 'Stage', 'Lost reason', 'Coordinator', 'Executive', 'Follow-up', 'Expected'], live(D.enquiries).map(e => [e.enq_no, e.enq_date, e.company, e.phone, e.vertical, e.source, STAGE_HI[e.stage], e.lost_reason, e.coord_name, e.exec_name, e.next_date, e.expect_value]));
-  else if (d.do === 'csv-rep') csv('sales-meca-' + F.mon, ['Sales person', 'Target', 'Meetings', 'Conversion %', 'Clients', 'Avg sale', 'Orders', 'Revenue'], peopleWith('executive').map(p => { const m = monthData(F.mon, p.code), a = meca(m.meets, m.orders), t = D.targets.find(x => x.code.toLowerCase() === p.code && x.month === F.mon) || {}; return [p.name, t.target || '', a.m, Math.round(a.cr), a.clients, Math.round(a.avg), a.n, a.rev]; }));
+  else if (d.do === 'csv-enq') csv('sales-enquiries', ['No', 'Date', 'Firm', 'Contact person', 'Mobile', 'City', 'NBD / CRR', 'Source', 'Stage', 'Reason', 'Calling person', 'Follow-ups', 'Next follow-up', 'Sales person', 'Entered by'], enqList().map(e => [e.enq_no, e.enq_date, e.company, e.contact, e.phone, e.city, e.vertical, e.source, STAGE_HI[e.stage], e.lost_reason, e.coord_name, e.fu_done, e.next_date, e.exec_name, e.by_name]));
+  else if (d.do === 'csv-rep') csv('sales-meca-' + F.from + '-' + F.to, ['Sales person', 'Target', 'Meetings', 'Conversion %', 'Clients', 'Avg sale', 'Orders', 'Revenue'], peopleWith('executive').map(p => { const m = monthData('@range', p.code), a = meca(m.meets, m.orders), t = D.targets.find(x => x.code.toLowerCase() === p.code && x.month === F.mon) || {}; return [p.name, t.target || '', a.m, Math.round(a.cr), a.clients, Math.round(a.avg), a.n, a.rev]; }));
 });
 document.addEventListener('change', ev => { const f = ev.target.dataset && ev.target.dataset.f; if (f) { F[f] = ev.target.value; render(); } if (ev.target.id === 'asSel') { AS = ev.target.value; render(); } });
 document.addEventListener('input', ev => { if (ev.target.id === 'fq') { F.q = ev.target.value; clearTimeout(F.t); F.t = setTimeout(() => { render(); const e = $('fq'); e.focus(); e.setSelectionRange(e.value.length, e.value.length); }, 250); } });
