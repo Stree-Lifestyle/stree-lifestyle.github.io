@@ -70,6 +70,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #
   header,nav,.filters,.noprint,button{display:none !important}
   body{background:#fff;font-size:12pt} .card{border:0;padding:0} table{font-size:12pt}
 }
+tr.tot td{background:#f3e3bd;font-weight:700}
 </style>
 </head>
 <body>
@@ -491,19 +492,21 @@ function dayCard(code) {
 }
 /* evening report, in the words the team already uses in its WhatsApp group */
 const EVE = {
-  sales: [['calls', 'Total Calls'], ['connected', 'Connected Calls'], ['leads', 'Total Leads wtsp/Vc/Live'], ['live', 'Total Live Entries'], ['live_orders', 'Total Live Entries Orders'], ['video', 'Total Video Calls'], ['video_orders', 'Total Video Calls Orders'], ['wa', 'Total Wtsp Update'], ['wa_orders', 'Total Wtsp Orders'], ['qty', 'Total Quantity'], ['amount', 'Total Amount']],
-  crm: [['orders', 'Total orders'], ['qty', 'Total qnty'], ['amount', 'Total amount'], ['wa', "What's app update"], ['queries', 'Customer Query solve'], ['calls', 'Total calls'], ['connected', 'Connected calls'], ['video_plan', 'Video call plan'], ['video', 'Video call actual']],
+  sales: [['calls', 'Total Calls'], ['connected', 'Connected Calls'], ['leads', 'Total Leads wtsp/Vc/Live'], ['lead_plan', 'Planned Lead of the Day (aaj ke liye plan)'], ['lead_actual', 'Actual Lead of the Day (jo aaj hui)'], ['live', 'Total Live Entries'], ['live_orders', 'Total Live Entries Orders'], ['live_amount', 'Live Order Amount'], ['video', 'Total Video Calls'], ['video_orders', 'Total Video Calls Orders'], ['vc_amount', 'Video Call Order Amount'], ['wa', 'Total Wtsp Update'], ['wa_orders', 'Total Wtsp Orders'], ['wa_amount', 'Wtsp Order Amount'], ['qty', 'Total Quantity'], ['amount', 'Total Amount']],
+  crm: [['orders', 'Total orders'], ['qty', 'Total qnty'], ['amount', 'Total amount'], ['wa', "What's app update"], ['queries', 'Customer Query solve'], ['calls', 'Total calls'], ['connected', 'Connected calls'], ['leads', 'Total Leads'], ['video_plan', 'Video call plan'], ['video', 'Video call actual']],
   crmText: [['order_done', 'Order Done (client ka naam)']],
   crmTick: [['pay_fu', 'Payment followup'], ['disp_fu', 'Dispatch follow up'], ['sheet', 'CRM sheet update']] };
+const EVEM = ['amount', 'vc_amount', 'live_amount', 'wa_amount'];
 const eveKind = code => { const p = D.people.find(x => x.code === code); return p && p.roles.includes('crm') ? 'crm' : 'sales'; };
 function eveAuto(code, d) {                 // what the Sales Desk already knows about this person's day
   const n = dayNums(code, d), mt = scored(D.meetings).filter(m => (lc(m.exec_code) === code || lc(m.by_code) === code) && m.status === 'done' && dOf(m.ended_at) === d), of = k => mt.filter(m => m.mode === k), won = l => l.filter(m => m.outcome === 'order').length;
   const ord = scored(D.orders).filter(o => (lc(o.exec_code) === code || lc(o.by_code) === code) && o.order_date === d);
-  return { calls: n.calls, connected: n.connected, leads: n.appts, live: of('live').length, live_orders: won(of('live')), video: of('video').length, video_orders: won(of('video')), wa: of('whatsapp').length, wa_orders: won(of('whatsapp')), orders: ord.length, qty: ord.reduce((a, o) => a + (+o.qty || 0), 0), amount: n.sale, video_plan: scored(D.meetings).filter(m => lc(m.by_code) === code && m.mode === 'video' && dOf(m.planned_at) === d).length };
+  const amt = l => l.filter(m => m.outcome === 'order').reduce((a, m) => a + (+m.order_value || 0), 0), pl = scored(D.meetings).filter(m => (lc(m.exec_code) === code || lc(m.by_code) === code) && dOf(m.planned_at) === d && m.status !== 'cancelled');
+  return { lead_plan: pl.length, lead_actual: pl.filter(m => m.status === 'done').length, vc_amount: amt(of('video')), live_amount: amt(of('live')), wa_amount: amt(of('whatsapp')), calls: n.calls, connected: n.connected, leads: n.appts, live: of('live').length, live_orders: won(of('live')), video: of('video').length, video_orders: won(of('video')), wa: of('whatsapp').length, wa_orders: won(of('whatsapp')), orders: ord.length, qty: ord.reduce((a, o) => a + (+o.qty || 0), 0), amount: n.sale, video_plan: scored(D.meetings).filter(m => lc(m.by_code) === code && m.mode === 'video' && dOf(m.planned_at) === d).length };
 }
 function eveShow(r) {
   const v = r.vals || {}, k = v.kind === 'crm' ? 'crm' : 'sales';
-  return EVE[k].map(x => x[1] + ': <b>' + (x[0] === 'amount' ? rs(v[x[0]] || 0) : (v[x[0]] || 0)) + '</b>').concat(k === 'crm' ? EVE.crmText.filter(x => v[x[0]]).map(x => x[1] + ': <b>' + esc(v[x[0]]) + '</b>').concat(EVE.crmTick.filter(x => v[x[0]]).map(x => x[1] + ' ✓')) : []).join(' · ') + (r.note ? '<br>Remark: ' + esc(r.note) : '');
+  return EVE[k].map(x => x[1] + ': <b>' + (EVEM.includes(x[0]) ? rs(v[x[0]] || 0) : (v[x[0]] || 0)) + '</b>').concat(k === 'crm' ? EVE.crmText.filter(x => v[x[0]]).map(x => x[1] + ': <b>' + esc(v[x[0]]) + '</b>').concat(EVE.crmTick.filter(x => v[x[0]]).map(x => x[1] + ' ✓')) : []).join(' · ') + (r.note ? '<br>Remark: ' + esc(r.note) : '');
 }
 function fillDayRep() {
   const t = today(), code = ME.code, rep = D.dayreps.find(r => lc(r.code) === code && r.on_date === t), kind = eveKind(code), auto = eveAuto(code, t);
@@ -513,6 +516,7 @@ function fillDayRep() {
     fields: EVE[kind].map(x => ({ k: x[0], label: x[1], type: 'number' })).concat(kind === 'crm' ? EVE.crmText.map(x => ({ k: x[0], label: x[1] })).concat(EVE.crmTick.map(x => ({ k: x[0], type: 'check', label: x[1], text: 'Aaj kiya' }))) : [], [{ k: 'note', label: 'Remark', type: 'area' }]),
     onSave: async v => {
       const note = v.note || ''; delete v.note;
+      if (kind === 'sales' && (v.vc_amount || v.live_amount || v.wa_amount)) v.amount = v.vc_amount + v.live_amount + v.wa_amount;   // total = video + live + WhatsApp
       const r = { code: code.toUpperCase(), on_date: t, note, vals: Object.assign(v, { kind, auto }) };
       const { data, error } = await sb.from('sales_day_reports').upsert(r, { onConflict: 'code,on_date' }).select().single(); if (error) throw error;
       const i = D.dayreps.findIndex(x => lc(x.code) === code && x.on_date === t); if (i >= 0) D.dayreps[i] = data; else D.dayreps.push(data); toast('Shaam ki report submit ho gayi');
@@ -539,19 +543,58 @@ function teamCards(code) {
       return '<tr><td><b>' + esc(p.name) + '</b></td><td class="n">' + T.crm_orders * wd + '</td><td class="n">' + o.length + '</td><td class="n">' + diff(o.length, T.crm_orders * wd) + '</td><td class="n">' + T.crm_video * wd + '</td><td class="n">' + v.length + '</td><td class="n">' + diff(v.length, T.crm_video * wd) + '</td><td class="n">' + rs(sum(o, x => x.amount)) + '</td></tr>'; }).join('') + '</table></div></div>';
   const dr = D.dayreps.filter(r => inR(r.on_date) && (!code || lc(r.code) === code)).sort((x, y) => x.on_date < y.on_date ? 1 : x.on_date > y.on_date ? -1 : lc(x.code) < lc(y.code) ? -1 : 1);
   const eveTbl = (k, title) => { const l = dr.filter(r => ((r.vals || {}).kind === 'crm' ? 'crm' : 'sales') === k), cols = EVE[k].concat(k === 'crm' ? EVE.crmText.concat(EVE.crmTick) : []); if (!l.length) return '';
-    return '<h3>' + title + ' (' + l.length + ')</h3><div class="scroll"><table><tr><th>Date</th><th>Name</th>' + cols.map(x => '<th class="n">' + esc(x[1]) + '</th>').join('') + '<th>Remark</th></tr>' + l.map(r => { const v = r.vals || {}; return '<tr><td>' + fmtD(r.on_date) + '</td><td><b>' + esc(personName(r.code)) + '</b></td>' + cols.map(x => '<td class="n">' + (x[0] === 'amount' ? rs(v[x[0]] || 0) : v[x[0]] === true ? '✓' : v[x[0]] === false ? '' : esc(v[x[0]] == null ? '' : v[x[0]])) + '</td>').join('') + '<td>' + esc(r.note) + '</td></tr>'; }).join('') +
-      '<tr><td colspan="2"><b>Total</b></td>' + cols.map(x => '<td class="n"><b>' + (EVE[k].includes(x) ? (x[0] === 'amount' ? rs(sum(l, r => (r.vals || {})[x[0]])) : sum(l, r => (r.vals || {})[x[0]])) : '') + '</b></td>').join('') + '<td></td></tr></table></div>'; };
+    return '<h3>' + title + ' (' + l.length + ')</h3><div class="scroll"><table><tr><th>Date</th><th>Name</th>' + cols.map(x => '<th class="n">' + esc(x[1]) + '</th>').join('') + '<th>Remark</th></tr>' + l.map(r => { const v = r.vals || {}; return '<tr><td>' + fmtD(r.on_date) + '</td><td><b>' + esc(personName(r.code)) + '</b></td>' + cols.map(x => '<td class="n">' + (EVEM.includes(x[0]) ? rs(v[x[0]] || 0) : v[x[0]] === true ? '✓' : v[x[0]] === false ? '' : esc(v[x[0]] == null ? '' : v[x[0]])) + '</td>').join('') + '<td>' + esc(r.note) + '</td></tr>'; }).join('') +
+      '<tr><td colspan="2"><b>Total</b></td>' + cols.map(x => '<td class="n"><b>' + (EVE[k].includes(x) ? (EVEM.includes(x[0]) ? rs(sum(l, r => (r.vals || {})[x[0]])) : sum(l, r => (r.vals || {})[x[0]])) : '') + '</b></td>').join('') + '<td></td></tr></table></div>'; };
   const due = ME.manages && F.to === today() ? D.people.filter(p => p.active && !D.dayreps.some(r => lc(r.code) === p.code && r.on_date === F.to)).map(p => p.name) : [];
   if (ME.manages || dr.length) h += '<div class="card"><h2>Shaam ki report jo team ne submit ki (' + fmtD(F.from) + ' se ' + fmtD(F.to) + ')</h2>' + (dr.length ? eveTbl('sales', 'Sales person report') + eveTbl('crm', 'CRM report') + '<p class="noprint"><button class="b ghost" data-do="csv-dayrep">Excel</button></p>' : '<p class="muted">Is samay me kisi ne report submit nahi ki.</p>') + (due.length ? '<p class="muted">Aaj abhi tak submit nahi ki: ' + esc(due.join(', ')) + '</p>' : '') + '</div>';
   return h;
 }
 
+/* ---------- Smart Sales Dashboard: scoring of the team from the evening reports (format of the daily Sales Report sheet) ---------- */
+const mp = (act, base) => base ? (act - base) / base * 100 : null;      // how far below: 0 best, -100 worst
+const mpc = v => v == null ? '' : '<span class="' + (v < 0 ? 'neg' : 'pos') + '">' + v.toFixed(2) + '%</span>';
+function dashData() {
+  const reps = D.dayreps.filter(r => inR(r.on_date)), by = {}, keys = ['calls', 'connected', 'leads', 'lead_plan', 'lead_actual', 'live', 'live_orders', 'live_amount', 'video', 'video_orders', 'vc_amount', 'wa', 'wa_orders', 'wa_amount', 'qty', 'amount', 'orders', 'video_plan', 'queries'];
+  reps.forEach(r => { const c = lc(r.code), v = r.vals || {}, o = by[c] = by[c] || { code: c, n: 0, crm: false }; o.n++; if (v.kind === 'crm') o.crm = true; keys.forEach(k => o[k] = (o[k] || 0) + (+v[k] || 0)); });
+  const ppl = D.people.filter(p => p.active).map(p => p.code).concat(Object.keys(by)).filter((c, i, a) => a.indexOf(c) === i);
+  const rows = ppl.map(c => { const p = D.people.find(x => x.code === c) || { roles: [] }, o = Object.assign({ code: c, n: 0 }, Object.fromEntries(keys.map(k => [k, 0])), by[c] || {});
+    o.name = personName(c); o.roles = p.roles; o.crm = o.crm || (p.roles.includes('crm') && !p.roles.includes('executive'));
+    if (o.crm) { o.wa_orders = o.orders; o.wa_amount = o.amount; o.lead_plan = o.video_plan; o.lead_actual = o.video; o.video = 0; }     // CRM format: orders are WhatsApp orders, video call plan / actual are its planned and actual leads
+    o.isExec = p.roles.includes('executive') || o.video + o.live > 0; o.isCall = p.roles.some(r => ['coordinator', 'telecaller', 'crm'].includes(r)) || o.calls > 0;
+    o.sale = o.vc_amount + o.live_amount + o.wa_amount; o.ordersAll = o.video_orders + o.live_orders + o.wa_orders; o.target = p.roles.includes('executive') ? dayT().exec_sale * workDays(F.from, F.to) : 0;
+    return o; }).sort((a, b) => a.name < b.name ? -1 : 1);
+  return { rows, reps };
+}
+function vDash() {
+  if (!F.from || !F.to || F.from > F.to) { F.from = today(); F.to = today(); }
+  const { rows, reps } = dashData(), S2 = (l, k) => l.reduce((a, o) => a + (+o[k] || 0), 0), n = v => v || 0, avg = (a, c) => c ? rs(a / c) : '';
+  const ex = rows.filter(o => o.isExec), co = rows.filter(o => o.isCall), ts = rows.filter(o => o.target || o.sale || o.ordersAll || o.isExec || o.crm), rsn = v => (v < 0 ? '-' : '') + rs(Math.abs(v)), wa = rows.filter(o => o.isExec || o.isCall);
+  const tgt = S2(ts, 'target'), sale = S2(ts, 'sale'), waU = S2(wa, 'wa'), waO = S2(wa, 'wa_orders');
+  const th = l => '<tr>' + l.map((x, i) => '<th' + (i ? ' class="n"' : '') + '>' + x + '</th>').join('') + '</tr>', td = l => l.map((x, i) => '<td' + (i ? ' class="n"' : '') + '>' + x + '</td>').join('');
+  const late = F.from === F.to ? D.people.filter(p => p.active && !reps.some(r => lc(r.code) === p.code)).map(p => p.name) : [];
+  let h = '<div class="card"><div class="filters"><label>Kab se<input type="date" data-f="from" value="' + F.from + '"></label><label>Kab tak<input type="date" data-f="to" value="' + F.to + '"></label><button class="b ghost" data-do="dash-today">Aaj</button><button class="b ghost" data-do="dash-yday">Kal</button><button class="b ghost" data-do="csv-dash">Excel</button><button class="b ghost" data-do="print">PDF / Print</button></div>' +
+    '<h2>Smart Sales Dashboard · ' + (F.from === F.to ? fmtD(F.from) : fmtD(F.from) + ' se ' + fmtD(F.to)) + '</h2><div class="kv"><div><small>Total actual sales</small><b>' + rs(sale) + '</b></div><div><small>Planned sales (target)</small><b>' + rs(tgt) + '</b></div><div><small>Loss of sales</small><b class="neg">' + (tgt ? rsn(sale - tgt) : '—') + '</b></div><div><small>Loss of sales %</small><b>' + (mpc(mp(sale, tgt)) || '—') + '</b></div><div><small>WhatsApp update se order</small><b>' + (mpc(mp(waO, waU)) || '—') + '</b></div><div><small>Report submit hui</small><b>' + reps.length + '</b></div></div>' +
+    '<p class="muted">Yeh scoring team ki shaam ki report se banti hai. Har % minus me hai: 0% sabse achha, -100% sabse kharab.' + (late.length ? ' <b>Is din report nahi aayi:</b> ' + esc(late.join(', ')) + '.' : '') + '</p></div>';
+  h += '<div class="card"><h2>Daily Report of Sales Person</h2><div class="scroll"><table>' + th(['Sales Person', 'Video Calls', 'Video calls order', 'Video Calls Conversion Ratio %', 'VC order amount', 'Average Value', 'Live Entries', 'Live Entries order', 'Live Entries Conversion Ratio %', 'Live order amount', 'Average Value']) +
+    ex.map(o => '<tr>' + td(['<b>' + esc(o.name) + '</b>', o.video, o.video_orders, mpc(mp(o.video_orders, o.video)), rs(o.vc_amount), avg(o.vc_amount, o.video_orders), o.live, o.live_orders, mpc(mp(o.live_orders, o.live)), rs(o.live_amount), avg(o.live_amount, o.live_orders)]) + '</tr>').join('') +
+    '<tr class="tot">' + td(['<b>Total</b>', S2(ex, 'video'), S2(ex, 'video_orders'), mpc(mp(S2(ex, 'video_orders'), S2(ex, 'video'))), rs(S2(ex, 'vc_amount')), avg(S2(ex, 'vc_amount'), S2(ex, 'video_orders')), S2(ex, 'live'), S2(ex, 'live_orders'), mpc(mp(S2(ex, 'live_orders'), S2(ex, 'live'))), rs(S2(ex, 'live_amount')), avg(S2(ex, 'live_amount'), S2(ex, 'live_orders'))]) + '</tr></table></div><p class="muted">Conversion % = (order − call) ÷ call. 2 video call me 1 order = -50%.</p></div>';
+  h += '<div class="card"><h2>Daily Report of Sales Coordinator</h2><div class="scroll"><table>' + th(['Sales Coordinator', 'Total Calls', 'Calls Connected', 'Connected Calls %', 'Lead Generate', 'Leads Generated %', 'Planned Lead of the Day', 'Planned Leads %', 'Actual Lead of the Day', 'Actual Leads %']) +
+    co.map(o => '<tr>' + td(['<b>' + esc(o.name) + '</b>', o.calls, o.connected, mpc(mp(o.connected, o.calls)), o.leads, mpc(mp(o.leads, o.connected)), o.lead_plan, mpc(mp(o.lead_plan, o.leads)), o.lead_actual, mpc(mp(o.lead_actual, o.lead_plan))]) + '</tr>').join('') +
+    '<tr class="tot">' + td(['<b>Total</b>', S2(co, 'calls'), S2(co, 'connected'), mpc(mp(S2(co, 'connected'), S2(co, 'calls'))), S2(co, 'leads'), mpc(mp(S2(co, 'leads'), S2(co, 'connected'))), S2(co, 'lead_plan'), mpc(mp(S2(co, 'lead_plan'), S2(co, 'leads'))), S2(co, 'lead_actual'), mpc(mp(S2(co, 'lead_actual'), S2(co, 'lead_plan')))]) + '</tr></table></div><p class="muted">Connected % = call ke saamne connected. Leads % = connected ke saamne lead. Planned % = lead ke saamne plan. Actual % = plan ke saamne jo sach me hui.</p></div>';
+  h += '<div class="card"><h2>Whatsapp Order Report</h2><div class="scroll"><table>' + th(['Name', 'Total Updates', 'Total Orders', 'Total Amount', 'Conversion of Update to Order']) +
+    wa.map(o => '<tr>' + td(['<b>' + esc(o.name) + '</b>', o.wa, o.wa_orders, rs(o.wa_amount), mpc(mp(o.wa_orders, o.wa)) || '0%']) + '</tr>').join('') + '<tr class="tot">' + td(['<b>Total</b>', waU, waO, rs(S2(wa, 'wa_amount')), mpc(mp(waO, waU)) || '0%']) + '</tr></table></div></div>';
+  h += '<div class="card"><h2>Total Sales</h2><div class="scroll"><table>' + th(['Sales Person', 'Total Orders', 'Video Call Order Amount', 'Live Order Amount', 'Whatsapp Order Amount', 'Planned Sales (Target)', 'Total Actual Sales (video + Live + Whatsapp)', 'Loss Of Sales Amount', 'Loss of Sales %']) +
+    ts.map(o => '<tr>' + td(['<b>' + esc(o.name) + '</b>', o.ordersAll, rs(o.vc_amount), rs(o.live_amount), rs(o.wa_amount), o.target ? rs(o.target) : '-', rs(o.sale), o.target ? '<span class="neg">' + rsn(o.sale - o.target) + '</span>' : '-', o.target ? mpc(mp(o.sale, o.target)) : '-']) + '</tr>').join('') +
+    '<tr class="tot">' + td(['<b>Total</b>', S2(ts, 'ordersAll'), rs(S2(ts, 'vc_amount')), rs(S2(ts, 'live_amount')), rs(S2(ts, 'wa_amount')), rs(tgt), rs(sale), tgt ? '<span class="neg">' + rsn(sale - tgt) + '</span>' : '-', mpc(mp(sale, tgt)) || '-']) + '</tr></table></div><p class="muted">Target: har sales person ' + rs(dayT().exec_sale) + ' roz (Settings se badalta hai), Sunday chhod kar. CRM ka sale target nahi hai.</p></div>';
+  return h;
+}
+
 /* ---------- screens ---------- */
-const TABS = [['day', 'Aaj ka kaam', 'day'], ['enq', 'Enquiry capture', 'enq'], ['call', 'Calling Desk', 'call'], ['appt', 'Appointment', 'appt'], ['scot', 'Repeat order (SCOT)', 'scot'], ['data', 'Data Center', 'data'], ['rep', 'Report', 'report'], ['task', 'Task list', 'task'], ['set', 'Settings']];
+const TABS = [['day', 'Aaj ka kaam', 'day'], ['enq', 'Enquiry capture', 'enq'], ['call', 'Calling Desk', 'call'], ['appt', 'Appointment', 'appt'], ['scot', 'Repeat order (SCOT)', 'scot'], ['data', 'Data Center', 'data'], ['rep', 'Report', 'report'], ['dash', 'Smart Dashboard', 'dash'], ['task', 'Task list', 'task'], ['set', 'Settings']];
 let TAB = 'day', F = { q: '', bucket: '', range: '', source: '', stage: 'open', when: 'today', mon: today().slice(0, 7), sc: 'due', vert: '', cp: '', own: '', cday: today(), cconn: '', from: today().slice(0, 8) + '01', to: today() };
 function render() {
   $('nav').innerHTML = TABS.filter(t => t[0] === 'set' ? (ME.admin || ME.manages || canSet()) : (!t[2] || can(t[2]))).map(t => '<button class="' + (t[0] === TAB ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>').join('');
-  $('main').innerHTML = ({ day: vDay, data: vData, enq: vEnq, call: vCall, appt: vAppt, scot: vScot, rep: vRep, task: vTask, set: vSet })[TAB]();
+  $('main').innerHTML = ({ day: vDay, data: vData, enq: vEnq, call: vCall, dash: vDash, appt: vAppt, scot: vScot, rep: vRep, task: vTask, set: vSet })[TAB]();
 }
 function meetCard(m) {
   const c = clientOf(m.client_id), open = !['done', 'no_show', 'cancelled'].includes(m.status), mine = ME.admin || String(m.exec_code).toLowerCase() === ME.code;
@@ -912,6 +955,9 @@ document.addEventListener('click', async ev => {
   else if (d.do === 'enq-assign') assignForm('enquiries', enqList().slice().reverse(), e => !e.coord_code);
   else if (d.do === 'data-assign') assignForm('clients', dataList().map(x => x.c), c => !c.owner_code);
   else if (d.do === 'dayrep') fillDayRep();
+  else if (d.do === 'dash-today') { F.from = F.to = today(); render(); }
+  else if (d.do === 'dash-yday') { F.from = F.to = addDays(today(), -1); render(); }
+  else if (d.do === 'csv-dash') csv('smart-sales-dashboard-' + F.from + '-' + F.to, ['Name', 'Reports', 'Total Calls', 'Calls Connected', 'Lead Generate', 'Planned Lead', 'Actual Lead', 'Video Calls', 'Video calls order', 'VC order amount', 'Live Entries', 'Live Entries order', 'Live order amount', 'Wtsp Updates', 'Wtsp Orders', 'Wtsp Order Amount', 'Total Orders', 'Planned Sales (Target)', 'Total Actual Sales', 'Loss Of Sales Amount', 'Loss of Sales %'], dashData().rows.map(o => [o.name, o.n, o.calls, o.connected, o.leads, o.lead_plan, o.lead_actual, o.video, o.video_orders, o.vc_amount, o.live, o.live_orders, o.live_amount, o.wa, o.wa_orders, o.wa_amount, o.ordersAll, o.target || '', o.sale, o.target ? o.sale - o.target : '', o.target ? mp(o.sale, o.target).toFixed(2) : '']));
   else if (d.do === 'csv-dayrep') { const cols = EVE.sales.concat(EVE.crm.filter(x => !EVE.sales.some(y => y[0] === x[0])), EVE.crmText, EVE.crmTick); csv('sales-shaam-ki-report-' + F.from + '-' + F.to, ['Date', 'Name', 'Format'].concat(cols.map(x => x[1]), ['Remark']), D.dayreps.filter(r => inR(r.on_date) && (!AS || lc(r.code) === AS)).map(r => { const v = r.vals || {}; return [r.on_date, personName(r.code), v.kind === 'crm' ? 'CRM' : 'Sales person'].concat(cols.map(x => v[x[0]] === true ? 'Yes' : v[x[0]] == null || v[x[0]] === false ? '' : v[x[0]]), [r.note]); })); }
   else if (d.do === 'daytgt') editObj('day_targets', 'Roz ke target', [['exec_sale', 'Sales person: roz ki sale (₹)'], ['crm_orders', 'CRM: roz ke order'], ['crm_video', 'CRM: roz ki video call'], ['coord_calls', 'Calling person: roz ki call (0 = target nahi)'], ['coord_appts', 'Calling person: roz ki appointment (0 = target nahi)']].map(x => ({ k: x[0], label: x[1], type: 'number' })));
   else if (d.do === 'csv-calls') csv('sales-interaction-' + F.cday, ['Date', 'Time', 'Firm', 'Connected', 'Result', 'Remark', 'Next follow-up', 'By'], live(D.calls).filter(k => dOf(k.call_at) === F.cday && (!AS || lc(k.by_code) === AS)).map(k => { const e = k.enquiry_id && D.enquiries.find(x => x.id === k.enquiry_id), c = k.client_id && clientOf(k.client_id); return [dOf(k.call_at), fmtT(k.call_at), e ? e.company : c ? c.company : '', k.connected ? 'Connected' : 'Not connected', k.result, k.note, k.next_date, k.by_name]; }));
