@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stree Asset Desk</title>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<!-- One login of the whole site. Rights: assets = the desk, assets_mail = mail IDs. ?demo=1 = sample data, no login, no Supabase. -->
+<script>
+if (!/[?&]demo=1/.test(location.search)) document.write('<script src="../gate.js" data-need="assets|assets_mail" data-root="../"><\/script>');
+</script>
+<style>
+:root{--ink:#2a2017;--mute:#7b6b56;--line:#e8d9bb;--card:#fffdf9;--brand:#8c6b3a;--pale:#faf2e0;--gold:#f1dfb8;
+--ok:#4d6b3c;--okbg:#e9edd9;--warn:#8a6420;--bad:#a32a24;--badbg:#f6e2da}
+*{box-sizing:border-box} [hidden]{display:none !important}
+body{margin:0;font:16px/1.45 "Open Sans","Noto Sans Devanagari",system-ui,sans-serif;color:var(--ink);min-height:100vh;
+  background:linear-gradient(120deg,#fbf7ef 0%,#f6efe2 45%,#efe0c4 100%) fixed}
+header{background:#fff;border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header h1{font-size:20px;font-weight:600;margin:0;letter-spacing:1.6px} header .sp{flex:1}
+header a{color:var(--brand);font-weight:600;text-decoration:none}
+nav{display:flex;gap:2px;padding:8px 14px 0;border-bottom:1px solid var(--line);background:var(--card);flex-wrap:wrap}
+nav button{border:0;background:none;padding:10px 13px;font:inherit;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;cursor:pointer}
+nav button.on{color:var(--brand);border-color:var(--brand)}
+main{padding:16px;max-width:1400px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+h2{font-size:18px;margin:0 0 10px} h2 small{font-weight:400;color:var(--mute);font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+td.n,th.n{text-align:right} td.act{white-space:nowrap;text-align:right;position:sticky;right:0;background:var(--card)} td.no{white-space:nowrap;font-weight:700}
+.scroll{overflow-x:auto}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--pale);color:var(--warn)}
+.chip.ok{background:var(--okbg);color:var(--ok)} .chip.bad{background:var(--badbg);color:var(--bad)}
+.chip button{border:0;background:none;color:inherit;font-weight:700;cursor:pointer;padding:0 0 0 6px;font-size:14px}
+button.b{background:var(--gold);color:#4b3516;border:1px solid #e3cb96;border-radius:10px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+button.b.g{background:#fff;color:var(--ink);border-color:var(--line)} button.b.r{background:#fff;color:var(--bad);border-color:var(--line)}
+button.b.s{padding:4px 10px;font-size:13px} button.b:hover{border-color:#b9975b} button.b:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;padding:8px 9px;border:1px solid #d3c6ab;border-radius:8px;background:#fff;color:var(--ink);max-width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #d9c59c;outline-offset:1px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:end} .bar .sp{flex:1}
+.bar label{font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+.overlay{position:fixed;inset:0;background:rgba(43,29,20,.45);display:flex;z-index:10;padding:10px}
+.modal{background:var(--card);width:min(640px,100%);max-height:94vh;overflow:auto;margin:auto;border-radius:16px;padding:18px}
+.f{margin-bottom:12px} .f>label{display:block;font-weight:600;margin-bottom:4px} .f>input,.f>select,.f>textarea{width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.pick{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff} .pick label{display:block;padding:3px 0}
+.err{background:var(--badbg);color:var(--bad);border-radius:10px;padding:8px 11px;margin-bottom:10px}
+.muted{color:var(--mute);font-size:13px} .empty{padding:22px;text-align:center;color:var(--mute)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:99px;font-size:14px;z-index:30}
+.ponly{display:none}
+@media(max-width:640px){.two{grid-template-columns:1fr} main{padding:10px}}
+@page{size:A4 landscape;margin:10mm}
+@media print{
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  header,nav,.bar,.np,button,#pop,#toast{display:none !important} .ponly{display:block}
+  body{background:#fff;font-size:12pt} main{padding:0;max-width:none} .card{border:0;padding:0} table{font-size:12pt} th{font-size:10pt;background:var(--gold)} tr{break-inside:avoid} .scroll{overflow:visible}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>STREE ASSET DESK</h1><span class="chip bad" id="demoChip" hidden>DEMO: nakli data</span>
+  <span class="sp"></span><span class="muted" id="who"></span><a href="../">← Dashboard</a>
+</header>
+<nav id="nav"></nav>
+<main id="main"><div class="card">Load ho raha hai…</div></main>
+<div id="pop"></div><div id="toast" hidden></div>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

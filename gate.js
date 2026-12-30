@@ -32,7 +32,7 @@
     .then(function (sess) {
       if (!sess) { location.replace(root); return; }
       return Portal.access(sess).then(function (list) {
-        if (list.indexOf(need) < 0) block("Is system ka access aapko nahi mila hai. Admin se access maangein.");
+        if (!need.split("|").some(function (k) { return list.indexOf(k) >= 0; })) block("Is system ka access aapko nahi mila hai. Admin se access maangein.");
         else document.documentElement.classList.remove("gate-wait");
       });
     })
