@@ -547,7 +547,7 @@ function teamCards(code) {
 }
 
 /* ---------- screens ---------- */
-const TABS = [['day', 'Aaj ka kaam'], ['enq', 'Enquiry capture', 'enq'], ['call', 'Calling Desk', 'call'], ['appt', 'Appointment', 'appt'], ['scot', 'Repeat order (SCOT)', 'scot'], ['data', 'Data Center', 'data'], ['rep', 'Report', 'report'], ['task', 'Task list', 'task'], ['set', 'Settings']];
+const TABS = [['day', 'Aaj ka kaam', 'day'], ['enq', 'Enquiry capture', 'enq'], ['call', 'Calling Desk', 'call'], ['appt', 'Appointment', 'appt'], ['scot', 'Repeat order (SCOT)', 'scot'], ['data', 'Data Center', 'data'], ['rep', 'Report', 'report'], ['task', 'Task list', 'task'], ['set', 'Settings']];
 let TAB = 'day', F = { q: '', bucket: '', range: '', source: '', stage: 'open', when: 'today', mon: today().slice(0, 7), sc: 'due', vert: '', cp: '', own: '', cday: today(), cconn: '', from: today().slice(0, 8) + '01', to: today() };
 function render() {
   $('nav').innerHTML = TABS.filter(t => t[0] === 'set' ? (ME.admin || ME.manages || canSet()) : (!t[2] || can(t[2]))).map(t => '<button class="' + (t[0] === TAB ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>').join('');
@@ -946,6 +946,7 @@ document.addEventListener('input', ev => { if (ev.target.id === 'fq') { F.q = ev
   $('roleChip').textContent = admin ? 'Admin' : (roles.map(r => ROLE_HI[r]).join(', ') || 'Sales team');
   if (ME.seesAll) { $('asWrap').hidden = false; $('asSel').innerHTML = '<option value="">Sabka</option>' + D.people.filter(p => p.active).map(p => '<option value="' + p.code + '">' + esc(p.name) + '</option>').join(''); }
   if (!admin && !TABS.some(t => t[2] && can(t[2]))) { $('main').innerHTML = '<div class="card">Sales Desk ka koi hissa abhi aapko nahi diya gaya hai. Admin se ERP ke Manage me right maangein.</div>'; return; }
+  if (!can(TAB)) { const f = TABS.find(t => t[2] && can(t[2])); if (f) TAB = f[0]; }   // no "Aaj ka kaam" right: open the first tab he holds
   if (!ME.seesAll) AS = ME.code;            // an employee sees his own lines everywhere; the administrator sees all
   render();
 })();
