@@ -28,6 +28,7 @@
   (window.supabase ? Promise.resolve() : load("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"))
     .then(function () { return window.MTO_CONFIG ? 0 : load(root + "mto/config.js"); })
     .then(function () { return window.Portal ? 0 : load(root + "portal.js"); })
+    .then(function () { return Portal.linkLogin ? Portal.linkLogin() : 0; })
     .then(function () { return Portal.session(); })
     .then(function (sess) {
       if (!sess) { location.replace(root); return; }

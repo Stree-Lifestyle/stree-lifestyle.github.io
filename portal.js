@@ -52,6 +52,15 @@
     const { error } = await sb.auth.verifyOtp({ token_hash: r.token_hash, type: "email" });
     if (error) throw new Error("Could not finish signing in. Please try again.");
   }
+  /* Coming from the ERP employee portal (already signed in there): the link ends in "#th=<one-time ticket>".
+     The ticket is made by the ERP for that employee, works once, and is taken out of the address at once. */
+  async function linkLogin() {
+    const m = /^#th=([A-Za-z0-9_-]{16,200})$/.exec(location.hash || "");
+    if (!m || !sb) return false;
+    history.replaceState(null, "", location.pathname + location.search);
+    const { error } = await sb.auth.verifyOtp({ token_hash: m[1], type: "email" });
+    return !error;
+  }
   async function signOut() { if (sb) await sb.auth.signOut(); }
 
   function meta(sess) { return (sess && sess.user && sess.user.app_metadata) || {}; }
@@ -71,5 +80,5 @@
   }
   function canSeeIMS(sess) { return isAdmin(sess); }   // kept for ims/index.html
 
-  window.Portal = { ready, db: sb, session, signIn, signOut, isAdmin, canSeeIMS, access, who, SYSTEMS, company: C.COMPANY_NAME || "Stree Lifestyle" };
+  window.Portal = { ready, db: sb, session, signIn, linkLogin, signOut, isAdmin, canSeeIMS, access, who, SYSTEMS, company: C.COMPANY_NAME || "Stree Lifestyle" };
 })();

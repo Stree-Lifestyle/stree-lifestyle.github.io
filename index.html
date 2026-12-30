@@ -106,6 +106,7 @@ $('loginForm').addEventListener('submit', async e => {
 });
 $('btnLogout').addEventListener('click', async () => { await Portal.signOut(); showLogin(''); });
 (async () => {
+  await Portal.linkLogin();               // arriving from the ERP portal with a one-time ticket
   const sess = await Portal.session();
   if (sess) showApp(sess);
   else showLogin(Portal.ready ? '' : 'Login is not set up yet.');
