@@ -111,12 +111,12 @@ const db = {
     if(!sb) return JSON.parse(localStorage.getItem('scd_'+t)||'[]');
     const {data,error} = await sb.from('crm_'+t).select('*'); if(error) throw error; return data;
   },
-  async upsert(t,row){
+  async upsert(t,row){ noWrite();
     if(!sb){const a=await this.all(t);const i=a.findIndex(r=>r.id===row.id);i<0?a.push(row):a[i]=row;localStorage.setItem('scd_'+t,JSON.stringify(a));return}
     const {error} = await sb.from('crm_'+t).upsert(row); if(error) throw error;
   },
   // sirf ek khaana badalna (jise poori line likhne ka haq nahi, jaise CRM ko dropdown ke option)
-  async patch(t,id,part){
+  async patch(t,id,part){ noWrite();
     if(!sb){const a=await this.all(t);Object.assign(a.find(r=>r.id===id),part);localStorage.setItem('scd_'+t,JSON.stringify(a));return}
     const {data,error} = await sb.from('crm_'+t).update(part).eq('id',id).select('id'); if(error) throw error; if(!data.length) throw Error('Is list ko badalne ka access nahi hai.');
   }
@@ -240,6 +240,9 @@ function scoreTask(t){
 /* ===================== 6. STATE ===================== */
 // ROLE: admin = sab kuch + Settings · crm = poora CRM Desk (Settings nahi) · staff = sirf apne tasks
 const S={}; let me=localStorage.getItem('scd_me')||'Doli Patel', role='staff', tab='tasks', showAll=null, canLists=false;
+// SIRF DEKHNA: ERP Manage ka right "Open CRM FMS: only see" (portal_access me 'crm_view'). Database bhi inhe sirf padhne deta hai.
+let viewOnly=/[?&]view=1/.test(location.search)&&CFG.DEMO;
+const noWrite=()=>{ if(viewOnly) throw Error('Aapke paas sirf dekhne ka access hai.'); };
 const $=s=>document.querySelector(s);
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dt=v=>v?new Date(v).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
@@ -260,11 +263,11 @@ async function load(){
   // Saari tables EK SAATH maangte hain (pehle ek ke baad ek jaati thi: 8 chakkar = 7-8 second)
   const [rows]=await Promise.all([Promise.all(TABLES.map(t=>db.all(t))),loadNews()]); TABLES.forEach((t,i)=>S[t]=rows[i]);
   let changed=false;
-  for(const [id,label,applies_to,items] of LIST_DEFS) if(!S.settings_lists.some(l=>l.id===id)&&(!sb||role==='admin')){await db.upsert('settings_lists',{id,label,applies_to,items,crm_can_edit:CRM_LISTS.includes(id)});changed=true}
+  for(const [id,label,applies_to,items] of LIST_DEFS) if(!viewOnly&&!S.settings_lists.some(l=>l.id===id)&&(!sb||role==='admin')){await db.upsert('settings_lists',{id,label,applies_to,items,crm_can_edit:CRM_LISTS.includes(id)});changed=true}
   if(changed) S.settings_lists=await db.all('settings_lists');
   applyValues();
   // KICKSTART: Vastra se naya order aate hi Data + Process 1 ke task apne aap bante hain
-  for(const o of S.orders) if(!S.tasks.some(t=>t.id===o.id+'|FILL')){
+  if(!viewOnly) for(const o of S.orders) if(!S.tasks.some(t=>t.id===o.id+'|FILL')){
     await mkTask(o.id,'FILL',crmOf(o.id),o.kickstart_at); await mkTask(o.id,'P1',crmOf(o.id),o.kickstart_at); changed=true;
   }
   if(changed) S.tasks=await db.all('tasks');
@@ -357,13 +360,13 @@ function taskRow(t,withOrder=true){
   const o=S.orders.find(x=>x.id===t.order_no)||{};
   const people=[...new Set([...list('task_people'),...list('crm_name'),t.assignee])];
   return `<tr><td><b>${STEPS[t.step].n}</b></td><td>${h(t.title)}${withOrder?`<br><a href="#" data-order="${h(o.id)}">${h(o.order_no)}</a> · ${h(o.customer)}`:''}</td>
-    <td>${t.done_at||role==='staff'?h(t.assignee):`<select data-assign="${h(t.id)}">${people.map(p=>`<option ${p===t.assignee?'selected':''}>${h(p)}</option>`).join('')}</select>`}</td>
+    <td>${t.done_at||role==='staff'||viewOnly?h(t.assignee):`<select data-assign="${h(t.id)}">${people.map(p=>`<option ${p===t.assignee?'selected':''}>${h(p)}</option>`).join('')}</select>`}</td>
     <td>${dt(t.planned_at)}<br><small>Buffer: ${dt(t.buffer_at)}</small></td><td>${t.done_at?dt(t.done_at):'—'}</td><td>${chip(t)}</td>
-    <td>${t.done_at?(timing(t)==='late'?'<b class="short">Late hua</b>':'<b>Samay par ✓</b>'):`<button class="b sm" data-do="${h(t.id)}">Karein ✓</button>`}</td></tr>`;
+    <td>${t.done_at?(timing(t)==='late'?'<b class="short">Late hua</b>':'<b>Samay par ✓</b>'):viewOnly?'Baaki':`<button class="b sm" data-do="${h(t.id)}">Karein ✓</button>`}</td></tr>`;
 }
 const taskHead='<tr><th>Step</th><th>Kaam</th><th>Kiska kaam</th><th>Planned</th><th>Actual</th><th>Status</th><th>Action</th></tr>';
 function vTasks(){
-  if(showAll===null) showAll=role==='admin';   // Admin ko shuru se sabke tasks dikhein
+  if(showAll===null) showAll=role==='admin'||viewOnly;   // Admin ko shuru se sabke tasks dikhein
   const all=showAll&&role!=='staff';
   const open=S.tasks.filter(t=>!t.done_at&&(all||t.assignee===me)).sort((a,b)=>new Date(a.planned_at)-new Date(b.planned_at));
   return `<div class="card"><div class="filters"><h2 style="flex:1;margin:0">${all?'Sabke':h(me)+' ke'} pending tasks (${open.length})</h2>
@@ -418,11 +421,11 @@ function grCard(g){
     <div class="kv" style="margin:8px 0"><div><small>Order</small>${h(g.order_no)}</div><div><small>GR Date</small>${dt(g.created_at)}</div><div><small>GR Qty</small>${h(g.qty)}</div><div><small>GR Amount</small>${rs(g.amount)}</div><div><small>Reason</small>${h(g.reason)}</div></div>
     <div class="scroll"><table>${taskHead}${ts.map(t=>taskRow(t,false)).join('')}</table></div>
     <h3>Remarks (purane remark mit-te nahi)</h3>${g.remarks.map(r=>`<div class="lockbar"><b>${h(r.by)}</b> · ${dt(r.at)}<br>${h(r.text)}</div>`).join('')||'<div class="hint">Abhi koi remark nahi.</div>'}
-    <div class="f"><div class="row"><input id="rm_${h(g.id)}" placeholder="Naya remark likhein…"><button class="b sm" data-grremark="${h(g.id)}">Remark jodein</button></div></div></div>`;
+    ${viewOnly?'':`<div class="f"><div class="row"><input id="rm_${h(g.id)}" placeholder="Naya remark likhein…"><button class="b sm" data-grremark="${h(g.id)}">Remark jodein</button></div></div>`}</div>`;
 }
 function vGR(){
   const gs=[...S.goods_returns].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
-  return `<div class="card"><div class="filters"><h2 style="flex:1;margin:0">Goods Return (${gs.length})</h2><button class="b" id="newgr">+ Naya Goods Return</button></div>
+  return `<div class="card"><div class="filters"><h2 style="flex:1;margin:0">Goods Return (${gs.length})</h2>${viewOnly?'':'<button class="b" id="newgr">+ Naya Goods Return</button>'}</div>
     <div class="hint">Decision chunte hi task apne aap sahi vyakti ko chala jaata hai: Accept → Rahul Jain · Reject / Replace → Anita Shah</div></div>${gs.map(grCard).join('')||'<div class="empty">Abhi koi Goods Return nahi.</div>'}`;
 }
 function custStats(){const m={};S.orders.forEach(o=>{const c=m[o.customer]||(m[o.customer]={name:o.customer,phone:o.phone,orders:0,amount:0,grs:0,grQty:0,grAmt:0});c.orders++;c.amount+=+o.amount||0});
@@ -504,7 +507,7 @@ function openOrder(id){
     ${d?'<h3>Order Details</h3>'+kv(FIELDS.FILL.map(f=>[f.l,f.type==='datetime'&&d.data[f.k]!=='NA'?dt(d.data[f.k]):d.data[f.k]])):''}
     <h3>Stock &amp; Shortfall — Vastra se</h3>${stockHtml(id)}
     <h3>Process Flow — yahin se kaam karein</h3>${LEGEND}<div class="scroll"><table>${taskHead}${FLOW.map(s=>{const t=ts.find(x=>x.step===s);return t?taskRow(t,false):`<tr style="opacity:.55"><td><b>${STEPS[s].n}</b></td><td>${h(STEPS[s].t)}</td><td colspan="4">🔒 Abhi band hai — ${h(WHEN[s])} khulega (samay: ${stepTime(s)})</td><td>—</td></tr>`}).join('')}</table></div>
-    <h3>Goods Return</h3><button class="b sm" data-newgr="${h(id)}">+ Is order ka Goods Return</button>${S.goods_returns.filter(g=>g.order_no===id).map(grCard).join('')}</div></div>`;
+    <h3>Goods Return</h3>${viewOnly?'':`<button class="b sm" data-newgr="${h(id)}">+ Is order ka Goods Return</button>`}${S.goods_returns.filter(g=>g.order_no===id).map(grCard).join('')}</div></div>`;
   $('#dclose').onclick=closeLayer; $('#ov').onclick=e=>{if(e.target.id==='ov')closeLayer()};
 }
 function newGR(orderNo){
@@ -522,14 +525,14 @@ function render(){
   $('#mode').textContent=sb?'LIVE · Supabase':'DEMO · sirf is browser me';
   if(sb) $('#who').innerHTML=`<b>${h(me)}</b><button class="b ghost sm" id="logout">Logout</button>`;
   else{ // DEMO: login ki jagah naam chunein, taaki har role ka view dekh sakein
-    role=me==='Admin'?'admin':list('crm_name').includes(me)?'crm':'staff'; canLists=role!=='staff';
+    role=me==='Admin'?'admin':list('crm_name').includes(me)?'crm':'staff'; canLists=role!=='staff'; if(viewOnly){role='crm';canLists=false}
     const people=[...new Set(['Admin',...list('crm_name'),...list('task_people'),me])];
     $('#who').innerHTML=`<label for="me">Demo login:</label><select id="me">${people.map(p=>`<option ${p===me?'selected':''}>${h(p)}</option>`).join('')}</select>`;
   }
   const tabs=TABS.filter(([k])=>role==='admin'||(role==='crm'&&k!=='settings')||k==='tasks'||k==='news'||(k==='settings'&&canLists));
   if(!tabs.some(([k])=>k===tab)) tab='tasks';
   // pehle panna, phir tab: What's new kholte hi uski ginti hat jaaye
-  $('#main').innerHTML={tasks:vTasks,orders:vOrders,gr:vGR,customers:vCustomers,score:vScore,flow:vFlow,settings:vSettings,news:vNews}[tab]();
+  $('#main').innerHTML=(viewOnly?'<div class="msg">Aapke paas CRM FMS ko <b>sirf dekhne</b> ka access hai. Aap yahan kuch bhar ya badal nahi sakte.</div>':'')+{tasks:vTasks,orders:vOrders,gr:vGR,customers:vCustomers,score:vScore,flow:vFlow,settings:vSettings,news:vNews}[tab]();
   const nu=newsUnread();
   $('#nav').innerHTML=tabs.map(([k,l])=>`<button class="${k===tab?'on':''}" data-tab="${k}">${l}${k==='news'&&nu?`<span class="ndot">${nu}</span>`:''}</button>`).join('');
 }
@@ -565,7 +568,9 @@ async function start(){
       if(role!=='admin'){
         const {data:a}=m.erp_code?await sb.from('portal_access').select('systems').eq('code',String(m.erp_code).toLowerCase()).maybeSingle():{data:null};
         canLists=!!(a&&a.systems.includes('crm_settings'));   // ERP Manage ka right: CRM FMS ki Settings (dropdown)
-        if(!(a&&a.systems.includes('crm'))){ $('#nav').innerHTML=''; $('#who').innerHTML=''; $('#main').innerHTML='<div class="msg">CRM FMS ka access aapko nahi mila hai. Admin se access maangein. <a href="../">← Dashboard</a></div>'; return; }
+        // 'crm' nahi par 'crm_view' hai: sab dikhega (Settings chhodkar), koi button nahi
+        if(a&&!a.systems.includes('crm')&&a.systems.includes('crm_view')){ viewOnly=true; role='crm'; canLists=false; showAll=true; }
+        else if(!(a&&a.systems.includes('crm'))){ $('#nav').innerHTML=''; $('#who').innerHTML=''; $('#main').innerHTML='<div class="msg">CRM FMS ka access aapko nahi mila hai. Admin se access maangein. <a href="../">← Dashboard</a></div>'; return; }
       }
     } else seedDemo();
     await refresh();
