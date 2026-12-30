@@ -19,7 +19,7 @@ let db, CAN = { assets: true, mail: true }, tab = 'inv', F = { q: '', type: '', 
 /* When an asset comes back: which stock should the form suggest for its condition?
    Returns 'stock' (can be given again) or 'damaged' (Damage Inventory). The person can still change it. */
 function stockAfterReturn(condition) {
-  // TODO(human): decide which conditions go to Damage Inventory by themselves
+  // Decided by Ajita, 30 Dec 2026: only a damaged item goes to Damage Inventory; Average goes back to Main Inventory.
   return /damage|broken|kharab/i.test(condition) ? 'damaged' : 'stock';
 }
 
