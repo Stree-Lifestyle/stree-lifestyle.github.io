@@ -14,7 +14,7 @@ const DEMO = /[?&]demo=1/.test(location.search);
 const TABS = [['inv', 'Main Inventory'], ['dept', 'Department-wise'], ['emp', 'Employee-wise'], ['dam', 'Damage Inventory'], ['mail', 'Mail ID & Password'], ['hist', 'History'], ['set', 'Settings']];
 const ACT = { add: 'Naya joda', give: 'Diya', return: 'Wapas liya', damage: 'Damage me dala', repair: 'Theek hua', edit: 'Badla', delete: 'Hataya' };
 const D = { types: [], lists: {}, people: [], assets: [], moves: [], mails: [], mlog: [] };
-let db, CAN = { assets: true, mail: true }, tab = 'inv', F = { q: '', type: '', place: '', pick: '' }, SEL = new Set(), REPORT = null;
+let db, CAN = { assets: true, mail: true, edit: true, down: true, set: true }, tab = 'inv', F = { q: '', type: '', place: '', pick: '' }, SEL = new Set(), REPORT = null;
 
 /* When an asset comes back: which stock should the form suggest for its condition?
    Returns 'stock' (can be given again) or 'damaged' (Damage Inventory). The person can still change it. */
@@ -63,8 +63,8 @@ function table(cols, rows, act, pick) {
       cols.map(c => `<td class="${c[2] || ''}">${c[0] === COL.where[0] && r.asset_no ? chip(r) : esc(c[1](r))}</td>`).join('') + (act ? `<td class="act np">${act(r)}</td>` : '') + '</tr>').join('') + '</tbody></table></div>';
 }
 const btn = (d, id, t, c) => `<button class="b s ${c || 'g'}" data-do="${d}" data-id="${esc(id)}">${t}</button> `;
-const actions = a => (a.status === 'stock' ? btn('give', a.id, 'Dein', '') + btn('damage', a.id, 'Damage') : a.status === 'damaged' ? btn('repair', a.id, 'Theek ho gaya', '') : btn('return', a.id, 'Wapas lein', '')) + btn('edit', a.id, 'Edit') + btn('one', a.id, 'History');
-const reportBtns = '<button class="b g" data-do="excel">Excel</button><button class="b g" data-do="print">Print / PDF</button>';
+const actions = a => (!CAN.edit ? '' : a.status === 'stock' ? btn('give', a.id, 'Dein', '') + btn('damage', a.id, 'Damage') : a.status === 'damaged' ? btn('repair', a.id, 'Theek ho gaya', '') : btn('return', a.id, 'Wapas lein', '')) + (CAN.edit ? btn('edit', a.id, 'Edit') : '') + btn('one', a.id, 'History');
+const reportBtns = () => CAN.down ? '<button class="b g" data-do="excel">Excel</button><button class="b g" data-do="print">Print / PDF</button>' : '';
 function setReport(name, cols, rows) { REPORT = { name, cols, rows }; return `<div class="ponly"><h2>Stree Lifestyle: ${esc(name)} <small>${fmtD(today())} · ${rows.length} line</small></h2></div>`; }
 const opts = (L, v, first) => (first == null ? '' : `<option value="">${first}</option>`) + L.map(x => { const k = Array.isArray(x) ? x : [x, x]; return `<option value="${esc(k[0])}" ${k[0] === v ? 'selected' : ''}>${esc(k[1])}</option>`; }).join('');
 const typeOpts = (v, first, all) => opts(D.types.filter(t => all || t.active).map(t => [t.code, t.name + ' (' + t.code + ')']), v, first);
@@ -81,25 +81,25 @@ const VIEW = {
     return (sum.length ? `<div class="card np"><h2>Ek nazar me</h2><div class="scroll"><table><thead><tr><th>Asset</th><th class="n">Kul</th><th class="n">Inventory me</th><th class="n">Department ke paas</th><th class="n">Employee ke paas</th><th class="n">Damage</th></tr></thead><tbody>` +
       sum.map(t => `<tr><td>${esc(t.name)}</td>${['', 'stock', 'dept', 'person', 'damaged'].map(s => `<td class="n">${n(t.code, s)}</td>`).join('')}</tr>`).join('') + '</tbody></table></div></div>' : '') +
       `<div class="card"><div class="bar">${searchBar()}<label>Kahan hai<select data-f="place">${opts([['stock', 'Inventory me'], ['dept', 'Department ke paas'], ['person', 'Employee ke paas'], ['damaged', 'Damage']], F.place, 'Sab')}</select></label><span class="sp"></span>
-      <button class="b" data-do="add">+ Naya asset</button><button class="b" data-do="giveSel" id="giveSel" ${SEL.size ? '' : 'disabled'}>Chune hue dein (${SEL.size})</button>${reportBtns}</div>${setReport('Main Inventory', cols, rows)}${table(cols, rows, actions, true)}</div>`;
+      ${CAN.edit ? `<button class="b" data-do="add">+ Naya asset</button><button class="b" data-do="giveSel" id="giveSel" ${SEL.size ? '' : 'disabled'}>Chune hue dein (${SEL.size})</button>` : ''}${reportBtns()}</div>${setReport('Main Inventory', cols, rows)}${table(cols, rows, actions, CAN.edit)}</div>`;
   },
   dept() { return grouped('dept', 'Department-wise', D.lists.departments || [], a => a.dept, x => x); },
   emp() { return grouped('person', 'Employee-wise', D.people.map(p => p.code), a => a.person_code, pname); },
   dam() {
     const rows = D.assets.filter(a => a.status === 'damaged' && hit(a)).sort(byNo), cols = [COL.no, COL.type, COL.company, COL.model, COL.serial, COL.cond, COL.remark, ['Damage me kab aaya', a => { const m = D.moves.find(m => m.asset_id === a.id && ['damage', 'return'].includes(m.action)); return m ? fmtD(m.on_date) + (m.remark ? ': ' + m.remark : '') : ''; }]];
-    return `<div class="card"><div class="bar">${searchBar()}<span class="sp"></span>${reportBtns}</div>${setReport('Damage Inventory', cols, rows)}${table(cols, rows, actions)}</div>`;
+    return `<div class="card"><div class="bar">${searchBar()}<span class="sp"></span>${reportBtns()}</div>${setReport('Damage Inventory', cols, rows)}${table(cols, rows, actions)}</div>`;
   },
   mail() {
     const q = F.q.trim().toLowerCase(), rows = D.mails.filter(m => !q || [m.email, pname(m.person_code), m.dept, m.remark].join(' ').toLowerCase().includes(q));
     const cols = [['Mail ID', m => m.email], ['Employee', m => pname(m.person_code)], ['Department', m => m.dept], ['Remark', m => m.remark], ['Status', m => m.active ? 'Chalu' : 'Band'], ['Password kab bhara', m => fmtD(m.pass_at)]];
     const act = m => (m.pass_at ? btn('show', m.id, 'Password dekhein', '') : '') + btn('mailEdit', m.id, 'Edit') + btn('mailDel', m.id, 'Hatayein', 'r');
     const lcols = [['Kab', l => fmtDT(l.at)], ['Mail ID', l => l.email], ['Kya hua', l => ({ added: 'Joda', edited: 'Badla', 'password changed': 'Password badla', 'password seen': 'Password dekha', deleted: 'Hataya' }[l.what] || l.what)], ['Kisne', l => l.by_name]];
-    return `<div class="card"><div class="bar"><label>Khojein<input id="q" type="search" placeholder="Mail ID ya naam"></label><span class="sp"></span><button class="b" data-do="mailAdd">+ Nayi mail ID</button>${reportBtns}</div>${setReport('Mail IDs', cols, rows)}${table(cols, rows, act)}<p class="muted np">Password Excel aur print me kabhi nahi aata.</p></div>
+    return `<div class="card"><div class="bar"><label>Khojein<input id="q" type="search" placeholder="Mail ID ya naam"></label><span class="sp"></span><button class="b" data-do="mailAdd">+ Nayi mail ID</button>${reportBtns()}</div>${setReport('Mail IDs', cols, rows)}${table(cols, rows, act)}<p class="muted np">Password Excel aur print me kabhi nahi aata.</p></div>
       <div class="card np"><h2>Kisne kya dekha ya badla</h2>${table(lcols, D.mlog.slice(0, 50))}</div>`;
   },
   hist() {
     const q = F.q.trim().toLowerCase(), rows = D.moves.filter(m => !q || [m.asset_no, m.from_text, m.to_text, m.remark, m.by_name].join(' ').toLowerCase().includes(q));
-    return `<div class="card"><div class="bar"><label>Khojein<input id="q" type="search" placeholder="Asset ID, naam"></label><span class="sp"></span>${reportBtns}</div>${setReport('History', HCOL, rows)}${table(HCOL, rows.slice(0, 300))}${rows.length > 300 ? '<p class="muted">Screen par naye 300 dikh rahe hain. Excel me sab aayenge.</p>' : ''}</div>`;
+    return `<div class="card"><div class="bar"><label>Khojein<input id="q" type="search" placeholder="Asset ID, naam"></label><span class="sp"></span>${reportBtns()}</div>${setReport('History', HCOL, rows)}${table(HCOL, rows.slice(0, 300))}${rows.length > 300 ? '<p class="muted">Screen par naye 300 dikh rahe hain. Excel me sab aayenge.</p>' : ''}</div>`;
   },
   set() {
     const tcols = [['Code', t => t.code, 'no'], ['Asset', t => t.name], ['Model wale box ka naam', t => t.model_label], ['Company ki list', t => t.companies.join(', ')], ['Status', t => t.active ? 'Chalu' : 'Band']];
@@ -115,11 +115,11 @@ function grouped(status, title, keys, keyOf, label) {
   const all = D.assets.filter(a => a.status === status && hit(a) && (!F.pick || keyOf(a) === F.pick)).sort((x, y) => label(keyOf(x)).localeCompare(label(keyOf(y))) || byNo(x, y));
   const cols = [[status === 'dept' ? 'Department' : 'Employee', a => label(keyOf(a))], COL.no, COL.type, COL.company, COL.model, COL.serial, COL.cond, COL.given, COL.remark];
   const groups = [...new Set(all.map(keyOf))], empty = F.pick && !groups.length ? [F.pick] : [];
-  return `<div class="card np"><div class="bar"><label>${status === 'dept' ? 'Department' : 'Employee'}<select data-f="pick">${opts(keys.map(k => [k, label(k)]), F.pick, 'Sab')}</select></label>${searchBar()}<span class="sp"></span><button class="b" data-do="giveTo" data-id="${status}">+ Asset dein</button>${reportBtns}</div>${all.length || empty.length ? '' : '<div class="empty">Abhi kisi ko kuch diya nahi hai.</div>'}</div>${setReport(title, cols, all)}` +
+  return `<div class="card np"><div class="bar"><label>${status === 'dept' ? 'Department' : 'Employee'}<select data-f="pick">${opts(keys.map(k => [k, label(k)]), F.pick, 'Sab')}</select></label>${searchBar()}<span class="sp"></span>${CAN.edit ? `<button class="b" data-do="giveTo" data-id="${status}">+ Asset dein</button>` : ''}${reportBtns()}</div>${all.length || empty.length ? '' : '<div class="empty">Abhi kisi ko kuch diya nahi hai.</div>'}</div>${setReport(title, cols, all)}` +
     groups.concat(empty).map(g => { const L = all.filter(a => keyOf(a) === g), p = status === 'person' && person(g); return `<div class="card"><h2>${esc(label(g))} <small>${L.length} asset</small> ${p && !p.active && L.length ? '<span class="chip bad">Band employee: wapas lena baaki</span>' : ''}</h2>${table(cols.slice(1), L, actions)}</div>`; }).join('');
 }
 function render(keep) {
-  const TT = TABS.filter(t => t[0] === 'mail' ? CAN.mail : CAN.assets);
+  const TT = TABS.filter(t => t[0] === 'mail' ? CAN.mail : t[0] === 'set' ? CAN.assets && CAN.set : CAN.assets);
   if (!TT.some(t => t[0] === tab)) tab = TT[0][0];
   $('nav').innerHTML = TT.map(t => `<button data-tab="${t[0]}" class="${t[0] === tab ? 'on' : ''}">${t[1]}</button>`).join('');
   $('main').innerHTML = VIEW[tab]();
@@ -253,14 +253,19 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 async function start() {
   if (!$('main')) return;                      // the doorkeeper has shown "no access"
   try {
-    if (DEMO) { db = AssetDemo(); $('demoChip').hidden = false; }
+    if (DEMO) {
+      db = AssetDemo(); $('demoChip').hidden = false;
+      const c = new URLSearchParams(location.search).get('can');   // ?demo=1&can=assets,edit shows the page as a person with those rights sees it
+      if (c != null) Object.keys(CAN).forEach(k => CAN[k] = c.split(',').includes(k));
+    }
     else {
-      const s = await Portal.session(), keys = await Portal.access(s), adm = Portal.isAdmin(s);
-      CAN = { assets: adm || keys.includes('assets'), mail: adm || keys.includes('assets_mail') };
+      const s = await Portal.session(), keys = await Portal.access(s), adm = Portal.isAdmin(s), has = k => adm || keys.includes(k);
+      CAN = { assets: has('assets'), mail: has('assets_mail'), edit: has('assets_edit'), down: has('assets_download'), set: has('assets_settings') };
       $('who').textContent = Portal.who(s).name; db = live(Portal.db);
       try { await db.rpc('asset_people_sync'); } catch (x) { console.warn(x); }
     }
-    if (/mail/.test(location.hash)) tab = 'mail';
+    if (/mail/.test(location.hash) || /[?&]tab=mail\b/.test(location.search)) tab = 'mail';
+    document.documentElement.classList.toggle('noprint', !CAN.down);
     await load(); render();
   } catch (x) { $('main').innerHTML = `<div class="card err">Data load nahi hua: ${esc(plain(x.message))}</div>`; }
 }

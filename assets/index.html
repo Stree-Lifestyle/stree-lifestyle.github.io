@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stree Asset Desk</title>
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
-<!-- One login of the whole site. Rights: assets = the desk, assets_mail = mail IDs. ?demo=1 = sample data, no login, no Supabase. -->
+<!-- One login of the whole site. Rights: assets = open and see; assets_edit, assets_download, assets_settings on top of it; assets_mail = mail IDs. ?demo=1 = sample data, no login, no Supabase. -->
 <script>
 if (!/[?&]demo=1/.test(location.search)) document.write('<script src="../gate.js" data-need="assets|assets_mail" data-root="../"><\/script>');
 </script>
@@ -53,7 +53,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid #
 @media print{
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   header,nav,.bar,.np,button,#pop,#toast{display:none !important} .ponly{display:block}
-  body{background:#fff;font-size:12pt} main{padding:0;max-width:none} .card{border:0;padding:0} table{font-size:12pt} th{font-size:10pt;background:var(--gold)} tr{break-inside:avoid} .scroll{overflow:visible}
+  body{background:#fff;font-size:12pt} main{padding:0;max-width:none} .card{border:0;padding:0} table{font-size:12pt} th{font-size:10pt;background:var(--gold)} tr{break-inside:avoid} .scroll{overflow:visible} html.noprint body{display:none}
 }
 </style>
 </head>
