@@ -390,6 +390,7 @@ function renderNews(){
     loadIMS(false);
     return;
   }
+  await Portal.linkLogin();               // arriving from the ERP portal with a one-time ticket
   const sess = await Portal.session();
   if (!sess) { location.replace('../'); return; }
   const email = sess.user && sess.user.email || '';

@@ -106,6 +106,9 @@ const db = {
     if(CFG.DEMO||!CFG.SUPABASE_URL) return;
     await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
     sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+    // ERP portal ke button se aaye: link ke ant me '#th=<ek baar ka ticket>' (wahi tareeka jo portal.js ke linkLogin me hai)
+    const th=/^#th=([A-Za-z0-9_-]{16,200})$/.exec(location.hash||'');
+    if(th){ history.replaceState(null,'',location.pathname+location.search); await sb.auth.verifyOtp({token_hash:th[1],type:'email'}); }
   },
   async all(t){
     if(!sb) return JSON.parse(localStorage.getItem('scd_'+t)||'[]');
