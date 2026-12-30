@@ -39,6 +39,9 @@ button.b{background:var(--gold);color:#4b3516;border:1px solid #e3cb96;border-ra
 button.b:hover{border-color:#b9975b}
 button.b.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
 .card{border-radius:18px}
+.ndot{display:inline-block;min-width:18px;padding:1px 6px;margin-left:6px;border-radius:9px;background:#b3261e;color:#fff;font-size:12px;font-weight:700;text-align:center}
+.nkind{display:inline-block;padding:2px 8px;border-radius:9px;border:1px solid var(--line);font-size:12px;font-weight:700}
+.nnew{border-left:4px solid #b3261e}
 button.b.sm{padding:4px 10px;font-size:13px}
 input,select,textarea{font:inherit;padding:8px 9px;border:1px solid #d3c6ab;border-radius:8px;background:#fff;color:var(--ink)}
 input:focus,select:focus,button:focus-visible{outline:3px solid #d9c59c;outline-offset:1px}
@@ -255,7 +258,7 @@ async function mkTask(orderNo,step,assignee,start,grId){
 }
 async function load(){
   // Saari tables EK SAATH maangte hain (pehle ek ke baad ek jaati thi: 8 chakkar = 7-8 second)
-  const rows=await Promise.all(TABLES.map(t=>db.all(t))); TABLES.forEach((t,i)=>S[t]=rows[i]);
+  const [rows]=await Promise.all([Promise.all(TABLES.map(t=>db.all(t))),loadNews()]); TABLES.forEach((t,i)=>S[t]=rows[i]);
   let changed=false;
   for(const [id,label,applies_to,items] of LIST_DEFS) if(!S.settings_lists.some(l=>l.id===id)&&(!sb||role==='admin')){await db.upsert('settings_lists',{id,label,applies_to,items,crm_can_edit:CRM_LISTS.includes(id)});changed=true}
   if(changed) S.settings_lists=await db.all('settings_lists');
@@ -267,6 +270,23 @@ async function load(){
   if(changed) S.tasks=await db.all('tasks');
 }
 async function refresh(){ await load(); render(); }
+/* WHAT'S NEW: is system ke note Supabase table portal_news (system='crm') me hain. Page sirf padhta hai.
+   "Padha" har browser me yaad rehta hai: sabse badi id jo is login ne tab kholkar dekhi. */
+const newsKey=()=>'scd_news_seen_'+me, newsSeen=()=>+localStorage.getItem(newsKey())||0;
+const newsUnread=()=>(S.news||[]).filter(n=>n.id>newsSeen()).length;
+async function loadNews(){
+  try{
+    if(!sb){ S.news=[{id:2,kind:'New',title:'What\'s new tab (demo)',body:'Yahan CRM FMS me jo naya juda ya badla, woh likha milega.',created_at:new Date().toISOString()},{id:1,kind:'Change',title:'Score ab minus % me (demo)',body:'Kaam nahi hua % aur kaam late hua %.',created_at:'2026-12-29T10:00:00Z'}]; return; }
+    const {data,error}=await sb.from('portal_news').select('id,kind,title,body,created_at').eq('system','crm').order('id',{ascending:false}).limit(100);
+    if(error) throw error; S.news=data;
+  }catch(e){ S.news=[]; console.warn("What's new:",e.message); }
+}
+function vNews(){
+  const seen=newsSeen(), list=S.news||[];
+  if(list.length) localStorage.setItem(newsKey(),Math.max(...list.map(n=>n.id)));
+  return '<div class="card"><h2>What\'s new</h2><div class="hint">CRM FMS me jo bhi naya juda ya badla, yahan likha milta hai.</div></div>'+
+    (list.map(n=>`<div class="card ${n.id>seen?'nnew':''}"><span class="nkind">${h(n.kind||'New')}</span> <b>${h(n.title)}</b>${n.id>seen?' <span class="ndot">NEW</span>':''}<small style="float:right">${dt(n.created_at)}</small><div style="margin-top:6px;white-space:pre-wrap">${h(n.body)}</div></div>`).join('')||'<div class="card">Abhi koi update nahi hai.</div>');
+}
 
 /* ===================== 7. COMPLETE A TASK ===================== */
 async function completeTask(t,vals){
@@ -332,7 +352,7 @@ function doTask(id){
 async function reassign(id,who){const t=S.tasks.find(x=>x.id===id);t.assignee=who;await db.upsert('tasks',t);await refresh()}
 
 /* ===================== 9. VIEWS ===================== */
-const TABS=[['tasks','My Tasks'],['orders','Orders (Kickstart)'],['flow','Flow (FMS Board)'],['gr','Goods Return'],['customers','Customers'],['score','Scoreboard'],['settings','Settings']];
+const TABS=[['tasks','My Tasks'],['orders','Orders (Kickstart)'],['flow','Flow (FMS Board)'],['gr','Goods Return'],['customers','Customers'],['score','Scoreboard'],['settings','Settings'],['news',"What's new"]];
 function taskRow(t,withOrder=true){
   const o=S.orders.find(x=>x.id===t.order_no)||{};
   const people=[...new Set([...list('task_people'),...list('crm_name'),t.assignee])];
@@ -506,10 +526,12 @@ function render(){
     const people=[...new Set(['Admin',...list('crm_name'),...list('task_people'),me])];
     $('#who').innerHTML=`<label for="me">Demo login:</label><select id="me">${people.map(p=>`<option ${p===me?'selected':''}>${h(p)}</option>`).join('')}</select>`;
   }
-  const tabs=TABS.filter(([k])=>role==='admin'||(role==='crm'&&k!=='settings')||k==='tasks'||(k==='settings'&&canLists));
+  const tabs=TABS.filter(([k])=>role==='admin'||(role==='crm'&&k!=='settings')||k==='tasks'||k==='news'||(k==='settings'&&canLists));
   if(!tabs.some(([k])=>k===tab)) tab='tasks';
-  $('#nav').innerHTML=tabs.map(([k,l])=>`<button class="${k===tab?'on':''}" data-tab="${k}">${l}</button>`).join('');
-  $('#main').innerHTML={tasks:vTasks,orders:vOrders,gr:vGR,customers:vCustomers,score:vScore,flow:vFlow,settings:vSettings}[tab]();
+  // pehle panna, phir tab: What's new kholte hi uski ginti hat jaaye
+  $('#main').innerHTML={tasks:vTasks,orders:vOrders,gr:vGR,customers:vCustomers,score:vScore,flow:vFlow,settings:vSettings,news:vNews}[tab]();
+  const nu=newsUnread();
+  $('#nav').innerHTML=tabs.map(([k,l])=>`<button class="${k===tab?'on':''}" data-tab="${k}">${l}${k==='news'&&nu?`<span class="ndot">${nu}</span>`:''}</button>`).join('');
 }
 function showLogin(msg=''){
   $('#nav').innerHTML=''; $('#who').innerHTML='';
