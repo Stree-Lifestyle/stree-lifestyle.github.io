@@ -129,9 +129,10 @@ function addBiz(from,mins){ // 10:00-19:00, Somvar-Shanivar (database ke crm_add
     if(d<s)d=s; const room=(e-d)/60000; if(left<=room)return new Date(d.getTime()+left*60000); left-=room;d=new Date(e);
   } return d;
 }
-const ZL={green:'Green · 9 ghante me hal',blue:'Blue · 18 ghante me hal',red:'Red · der se hal',black:'Black · koi hal nahi',wait:'Samay chal raha hai'};
+const ZL={green:'Green · 9 ghante me hal',blue:'Blue · 18 ghante me hal',red:'Red · 27 ghante me hal',black:'Black · 3 din ki seema paar',wait:'Samay chal raha hai'};
+const lmax=d=>{const x=new Date(d);return new Date(x-x.getTimezoneOffset()*60000).toISOString().slice(0,16)};
 function zone(t){
-  if(t.resolved_at){const a=new Date(t.resolved_at);return a<=new Date(t.due_green)?'green':a<=new Date(t.due_blue)?'blue':'red'}
+  if(t.resolved_at){const a=new Date(t.resolved_at);return a<=new Date(t.due_green)?'green':a<=new Date(t.due_blue)?'blue':a<=new Date(t.due_red)?'red':'black'}
   return new Date()>new Date(t.due_red)?'black':'wait';
 }
 function zoneChip(t){
@@ -163,7 +164,7 @@ const api=DEMO?(()=>{ // nakli backend: wahi niyam, sirf is browser me
       msg(d,id,'ask',problem,photos);put(d);return id},
     async reply(id,text,photos,promised){const d=get(),t=d.t.find(x=>x.id===id);if(t.status==='closed')throw Error('Yeh ticket band ho chuki hai.');
       if((text||'').trim().length<2&&!(photos||[]).length&&!promised)throw Error('Kuch likhiye ya photo jodiye.');
-      if(promised){if(me.code!==t.to_code)throw Error('Tareekh wahi de sakta hai jisse madad maangi gayi hai.');if(new Date(promised)<new Date())throw Error('Tareekh aage ki honi chahiye.');t.promised_at=promised}
+      if(promised){if(me.code!==t.to_code)throw Error('Tareekh wahi de sakta hai jisse madad maangi gayi hai.');if(new Date(promised)<new Date())throw Error('Tareekh aage ki honi chahiye.');if(new Date(promised)>new Date(t.due_red))throw Error('Sabse lambi deadline 3 din ki hai: '+dt(t.due_red)+' tak. Isse aage ki tareekh nahi de sakte.');t.promised_at=promised}
       if(me.code===t.to_code&&!t.first_reply_at)t.first_reply_at=new Date().toISOString();msg(d,id,promised?'deadline':'reply',text,photos);put(d)},
     async resolve(id,remark,photos){const d=get(),t=d.t.find(x=>x.id===id);if(me.code!==t.to_code)throw Error('Hal wahi kar sakta hai jisse madad maangi gayi hai.');
       if(!(photos||[]).length&&!TEXT_OK(remark))throw Error('Poora likhiye ki kaam kaise hua (kam se kam 5 shabd, 25 akshar), ya photo jodiye. "Done", "ho gaya" jaisa remark nahi chalega.');
@@ -250,7 +251,7 @@ function report(){
   for(const t of T){const p=by[t.to_code]||(by[t.to_code]={name:t.to_name,n:0,green:0,blue:0,red:0,black:0,wait:0,re:0});p.n++;p[zone(t)]++;p.re+=t.reopened}
   const alarm=T.filter(t=>t.status!=='closed'&&(zone(t)==='black'||(t.status==='open'&&new Date()>new Date(t.due_blue)))).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
   const stuck=T.filter(t=>t.status==='resolved');
-  return `<div class="legend"><span class="chip z-green">Green: 9 kaam ke ghante me hal</span><span class="chip z-blue">Blue: 18 ghante me</span><span class="chip z-red">Red: 27 ghante me ya der se</span><span class="chip z-black">Black: 27 ghante baad bhi hal nahi</span></div>
+  return `<div class="legend"><span class="chip z-green">Green: 9 kaam ke ghante me hal</span><span class="chip z-blue">Blue: 18 ghante me</span><span class="chip z-red">Red: 27 ghante (3 din) me</span><span class="chip z-black">Black: 27 ghante (3 din) ki seema paar, hal hua ho ya nahi</span></div>
    <div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 8px;color:var(--red)">Alarm · der ho rahi hai (${alarm.length})</h3>${alarm.map(card).join('')||'<div class="muted">Abhi koi ticket der me nahi hai.</div>'}</div>
    <div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 8px">Hal ho gayi, par maangne wale ne "haan" nahi kaha (${stuck.length})</h3>${stuck.map(card).join('')||'<div class="muted">Koi nahi.</div>'}</div>
    <div class="card"><h3 style="margin:0 0 8px">Kaun kaise madad karta hai</h3><div class="scroll"><table><tr><th>Jisse madad maangi gayi</th><th class="n">Kul ticket</th><th class="n">Green</th><th class="n">Blue</th><th class="n">Red</th><th class="n">Black</th><th class="n">Abhi samay me</th><th class="n">Dobara khuli</th></tr>
@@ -294,7 +295,7 @@ async function openTicket(id){
   else{
     const ackBox=iAsk&&t.status==='resolved'?`<div class="info"><b>${h(t.to_name)}</b> ne kaha hai ki kaam ho gaya. Kya aapki problem hal ho gayi? Aapke "haan" kehne par hi ticket band hogi.<div class="row"><button class="b ok" data-ack="1">Haan, hal ho gayi</button><button class="b" data-ack="0">Nahi, abhi baaki hai</button></div></div>`:'';
     act=ackBox+`<label class="l" for="tx">${iHelp&&t.status==='open'?'Jawab, ya kaam kaise hua':'Aapka jawab'}</label><textarea id="tx" placeholder="Yahan likhiye…"></textarea>${photoPicker(PICK,'tk')}
-      ${iHelp&&t.status==='open'?`<label class="l" for="pr">Kab tak ho jayega? (chahein to tareekh dein)</label><input type="datetime-local" id="pr">`:''}
+      ${iHelp&&t.status==='open'?`<label class="l" for="pr">Kab tak ho jayega? (chahein to tareekh dein · sabse aage ${dt(t.due_red)} tak)</label><input type="datetime-local" id="pr" max="${lmax(t.due_red)}">`:''}
       <div id="terr"></div><div class="row"><button class="b" data-send>Jawab bhejein</button>${iHelp&&t.status==='open'?`<button class="b rose" data-resolve>Hal ho gaya ✓</button>`:''}</div>
       ${iHelp&&t.status==='open'?`<small class="muted" style="display:block;margin-top:8px">"Hal ho gaya" ke liye poora likhiye ki kaam kaise hua (kam se kam 5 shabd), ya photo jodiye. "Done" jaisa remark nahi chalega.</small>`:''}`;
   }
@@ -304,7 +305,7 @@ async function openTicket(id){
   $('#tb').onclick=async e=>{
     const b=e.target.closest('button'); if(!b||b.dataset.unpick)return;
     try{
-      if(b.hasAttribute('data-send')){b.disabled=true;const p=$('#pr')&&$('#pr').value?new Date($('#pr').value).toISOString():null;await api.reply(id,$('#tx').value,await photosOut(PICK.tk),p);await done()}
+      if(b.hasAttribute('data-send')){b.disabled=true;const p=$('#pr')&&$('#pr').value?new Date($('#pr').value).toISOString():null;if(p&&new Date(p)>new Date(t.due_red))throw Error('Sabse lambi deadline 3 din ki hai: '+dt(t.due_red)+' tak. Isse aage ki tareekh nahi de sakte.');await api.reply(id,$('#tx').value,await photosOut(PICK.tk),p);await done()}
       else if(b.hasAttribute('data-resolve')){b.disabled=true;await api.resolve(id,$('#tx').value,await photosOut(PICK.tk));await done()}
       else if(b.dataset.ack==='1'){b.disabled=true;await api.ack(id,true,$('#tx').value);await done()}
       else if(b.dataset.ack==='0'){if($('#tx').value.trim().length<15){$('#tx').focus();throw Error('Neeche likhiye ki kya baaki hai (kam se kam 15 akshar), phir "Nahi, abhi baaki hai" dabaiye.')}b.disabled=true;await api.ack(id,false,$('#tx').value);await done()}
