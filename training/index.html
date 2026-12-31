@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Training Desk · Stree Lifestyle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Open+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../portal.css">
+<style>
+:root{--green:#2e7d4f;--red:#b3261e;--blue:#2f6fb3}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:600;color:var(--muted)}
+.tabs button.on{background:var(--gold-soft);border-color:#e3cb96;color:#4b3516}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.it{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.it h3{margin:0;font-size:16px}
+.it .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--line);background:#fff;color:var(--muted);white-space:nowrap}
+.chip.ok{background:#e4f3ea;color:var(--green);border-color:#b9dcc6}
+.chip.bad{background:#fbe6e4;color:var(--red);border-color:#f0bdb8}
+.chip.info{background:#e3eefa;color:var(--blue);border-color:#b9d2ee}
+.muted{color:var(--muted)} .sec{font-family:"DM Serif Display",serif;font-weight:400;font-size:24px;margin:22px 0 10px}
+.empty{padding:24px;text-align:center;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:16px}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--gold-pale);font-weight:700}
+td.n,th.n{text-align:right;white-space:nowrap}
+.scroll{overflow:auto;border-radius:12px}
+.ov{position:fixed;inset:0;background:rgba(42,32,23,.5);display:flex;align-items:flex-start;justify-content:center;padding:20px 10px;overflow:auto;z-index:50}
+.modal{background:#fffdf9;border-radius:20px;width:100%;max-width:820px;border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.mh{display:flex;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--gold-pale);border-radius:20px 20px 0 0}
+.mh h3{margin:0;font-size:17px;flex:1;min-width:0}
+.mb{padding:16px 18px}
+.f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.f label{font-weight:600;font-size:13px}
+.f textarea{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;min-height:140px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stage{position:relative;aspect-ratio:16/9;width:100%;border-radius:12px;background:#1d1711;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#f1dfb8;text-align:center;-webkit-user-select:none;user-select:none}
+.stage.audio{aspect-ratio:auto;height:120px}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.8}
+.stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.stage .shield{position:absolute;top:0;right:0;width:68px;height:60px;z-index:2}
+.playbtn{position:relative;z-index:1;border:0;border-radius:999px;padding:14px 26px;font:inherit;font-weight:700;font-size:17px;background:#fffdf9;color:#4b3516;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.read{white-space:pre-wrap;word-break:break-word;line-height:1.7;font-size:16px}
+.bar{height:8px;background:var(--gold-pale);border-radius:8px;overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;background:var(--brand-2)}
+.q{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:#fff}
+.q p{margin:0 0 8px;font-weight:600}
+.q label{display:flex;gap:8px;align-items:center;padding:5px 0;font-weight:400;cursor:pointer}
+.q input[type=text]{flex:1}
+.pick{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}
+.pick label{display:flex;gap:8px;align-items:center;padding:4px 0}
+.pick b{display:block;margin-top:8px;color:var(--brand);font-size:13px}
+.demo{background:#FBE0DE;color:#A32A24;border:1px solid #f0bdb8;border-radius:12px;padding:8px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.err{padding:14px;background:#fbe6e4;border:1px solid #f0bdb8;border-radius:12px;color:var(--red)}
+.minus{font-weight:700;color:var(--red)} .zero{font-weight:700;color:var(--green)}
+@media(max-width:700px){.two{grid-template-columns:1fr}}
+@media print{header.top,.tabs,.noprint,.demo{display:none !important} body{background:#fff} *{-webkit-print-color-adjust:exact;print-color-adjust:exact} table{font-size:12pt}}
+</style>
+</head>
+<body>
+<header class="top"><h1>TRAINING DESK</h1><span class="sp"></span><span class="who" id="who"></span><a class="btn sm" href="../">← Dashboard</a></header>
+<main><div id="main"><div class="empty">Khul raha hai…</div></div></main>
+<div id="layer"></div>
+<script>
+"use strict";
+const DEMO=/[?&]demo=1(&|$)/.test(location.search);
+const $=s=>document.querySelector(s), h=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
+const dmy=d=>{if(!d)return"";const p=String(d).slice(0,10).split("-");return p[2]+"-"+p[1]+"-"+p[0]};
+const KIND={text:"Padhna",audio:"Sunna",video:"Video"};
+let api,me={code:"",name:"",rights:{}},S={tab:"my",my:null,ad:null},timer=null;
+
+/* ---------- live: every call is one database function ---------- */
+function liveApi(sb){
+  const rpc=async(fn,args)=>{const{data,error}=await sb.rpc(fn,args||{});if(error)throw Error(error.message);return data};
+  return{
+    my:()=>rpc("train_my"), open:id=>rpc("train_open",{p_id:id}), tick:(id,s)=>rpc("train_tick",{p_id:id,p_secs:s}), done:id=>rpc("train_done",{p_id:id}),
+    testGet:id=>rpc("train_test_get",{p_id:id}), testSubmit:(id,a)=>rpc("train_test_submit",{p_id:id,p_answers:a}),
+    admin:()=>rpc("train_admin"), saveMaterial:m=>rpc("train_save_material",{p:m}), saveTest:t=>rpc("train_save_test",{p:t}),
+    assign:p=>rpc("train_assign_many",{p}), cancel:(k,id)=>rpc("train_cancel",{p_kind:k,p_id:id}), set:(id,v)=>rpc("train_set",{p_id:id,p_value:v})
+  };
+}
+/* ---------- demo (?demo=1): data only in this tab, same rules as the database ---------- */
+function demoApi(){
+  const D={need_pct:80,n:100,
+    people:[{code:"sl16",name:"Malvika Patel",dept:"Production"},{code:"sl22",name:"Naresh Parmar",dept:"Production"},{code:"sl08",name:"Renuka Soni",dept:"HR"},{code:"sl31",name:"Naya Employee",dept:"Sales"}],
+    materials:[{id:1,title:"Company ke niyam aur samay",kind:"text",topic:"New joiner",body:"1. Office ka samay 10:00 se 7:00.\n2. Har kaam ERP portal par mark karna hai.\n3. Photo ke bina task poora nahi maana jata.",drive_id:"",minutes:0,new_joiner:true,active:true},
+      {id:2,title:"ERP portal kaise chalayein",kind:"video",topic:"New joiner",body:"",drive_id:"DEMO_FILE_ID_0000000001",minutes:1,new_joiner:true,active:true},
+      {id:3,title:"Quality check ke 5 point",kind:"audio",topic:"Production",body:"",drive_id:"DEMO_FILE_ID_0000000002",minutes:1,new_joiner:false,active:true}],
+    tests:[{id:1,title:"New joiner test",pass_pct:60,max_tries:2,new_joiner:true,active:true,questions:[
+      {q:"Office ka samay kya hai?",options:["9 se 6","10 se 7","11 se 8"],answer:1},
+      {q:"Task kab poora maana jata hai?",options:["Bol dene par","Photo ke saath mark karne par"],answer:1}]}],
+    assigns:[{id:1,material_id:1,code:"sl31",name:"Naya Employee",due_date:today(),assigned_at:new Date().toISOString(),opened_at:null,done_at:null,open_secs:0},
+      {id:2,material_id:2,code:"sl31",name:"Naya Employee",due_date:today(),assigned_at:new Date().toISOString(),opened_at:null,done_at:null,open_secs:0},
+      {id:3,material_id:3,code:"sl22",name:"Naresh Parmar",due_date:"2026-12-28",assigned_at:"2026-12-26T05:00:00Z",opened_at:null,done_at:null,open_secs:0}],
+    tassigns:[{id:1,test_id:1,code:"sl31",name:"Naya Employee",opens_on:null,due_date:today()}],attempts:[]};
+  const mine=(l,id)=>{const a=l.find(x=>x.id===id&&x.code===me.code);if(!a)throw Error("Yeh aapko assign nahi hai.");return a};
+  const edit=()=>{if(!me.rights.edit)throw Error("Yeh right aapko nahi mila hai.")};
+  const state=id=>{const ta=mine(D.tassigns,id),t=D.tests.find(x=>x.id===ta.test_id),at=D.attempts.filter(x=>x.tassign_id===id);
+    if(ta.opens_on&&ta.opens_on>today())throw Error("Yeh test "+dmy(ta.opens_on)+" ko khulega.");
+    if(at.some(x=>x.passed))throw Error("Aap yeh test pass kar chuke hain.");
+    if(at.length>=t.max_tries)throw Error("Is test ke saare mauke ("+t.max_tries+") ho chuke hain.");return{ta,t,used:at.length}};
+  const cp=x=>JSON.parse(JSON.stringify(x));
+  return{demoPeople:D.people,
+    async my(){return cp({need_pct:D.need_pct,
+      assigns:D.assigns.filter(a=>a.code===me.code).map(a=>{const m=D.materials.find(x=>x.id===a.material_id);return m.active?{...a,title:m.title,kind:m.kind,topic:m.topic,minutes:m.minutes}:null}).filter(Boolean),
+      tests:D.tassigns.filter(a=>a.code===me.code).map(a=>{const t=D.tests.find(x=>x.id===a.test_id);return{...a,title:t.title,pass_pct:t.pass_pct,max_tries:t.max_tries,n:t.questions.length}}),
+      attempts:D.attempts.filter(x=>x.code===me.code)})},
+    async open(id){const a=mine(D.assigns,id),m=D.materials.find(x=>x.id===a.material_id);a.opened_at=a.opened_at||new Date().toISOString();return cp(m)},
+    async tick(id,s){const a=mine(D.assigns,id);if(!a.done_at)a.open_secs+=Math.min(Math.max(s,0),60);return a.open_secs},
+    async done(id){const a=mine(D.assigns,id),m=D.materials.find(x=>x.id===a.material_id);
+      if(a.open_secs<m.minutes*60*D.need_pct/100)throw Error("Abhi poora nahi dekha: "+m.minutes+" minute me se "+Math.floor(a.open_secs/60)+" minute hue hain.");
+      a.done_at=a.done_at||new Date().toISOString();return{done_at:a.done_at}},
+    async testGet(id){const s=state(id);return cp({title:s.t.title,pass_pct:s.t.pass_pct,tries_left:s.t.max_tries-s.used,questions:s.t.questions.map(q=>({q:q.q,options:q.options}))})},
+    async testSubmit(id,ans){const s=state(id),tot=s.t.questions.length,sc=s.t.questions.filter((q,i)=>q.answer===ans[i]).length,pct=Math.round(100*sc/tot),passed=pct>=s.t.pass_pct;
+      D.attempts.push({id:++D.n,tassign_id:id,test_id:s.t.id,code:me.code,name:me.name,at:new Date().toISOString(),score:sc,total:tot,pct,passed});
+      return{score:sc,total:tot,pct,passed,tries_left:s.t.max_tries-s.used-1}},
+    async admin(){if(!me.rights.edit&&!me.rights.results)throw Error("Is hisse ka right aapko nahi mila hai.");return cp({need_pct:D.need_pct,people:D.people,materials:D.materials,tests:D.tests,assigns:D.assigns,tassigns:D.tassigns,attempts:D.attempts})},
+    async saveMaterial(m){edit();if(m.id)Object.assign(D.materials.find(x=>x.id===m.id),m);else D.materials.push({...m,id:++D.n});},
+    async saveTest(t){edit();if(t.id)Object.assign(D.tests.find(x=>x.id===t.id),t);else D.tests.push({...t,id:++D.n});},
+    async assign(p){edit();let a=0,b=0;const now=new Date().toISOString();
+      p.codes.forEach(c=>{const pp=D.people.find(x=>x.code===c);
+        p.material_ids.forEach(i=>{if(!D.assigns.some(x=>x.material_id===i&&x.code===c)){D.assigns.push({id:++D.n,material_id:i,code:c,name:pp.name,due_date:p.due_date||null,assigned_at:now,opened_at:null,done_at:null,open_secs:0});a++}});
+        p.test_ids.forEach(i=>{if(!D.tassigns.some(x=>x.test_id===i&&x.code===c)){D.tassigns.push({id:++D.n,test_id:i,code:c,name:pp.name,opens_on:p.opens_on||null,due_date:p.due_date||null});b++}})});
+      return{materials:a,tests:b}},
+    async cancel(k,id){edit();const l=k==="test"?D.tassigns:D.assigns;l.splice(l.findIndex(x=>x.id===id),1)},
+    async set(id,v){if(!me.rights.settings)throw Error("Settings ka right aapko nahi mila hai.");D.need_pct=+v}
+  };
+}
+
+/* ---------- screens ---------- */
+function tabs(){
+  const t=[["my","Meri Training"]];
+  if(me.rights.edit)t.push(["mat","Material"],["test","Test"],["assign","Assign"]);
+  if(me.rights.results||me.rights.edit)t.push(["res","Results"]);
+  if(me.rights.settings)t.push(["set","Settings"]);
+  return t.length>1?'<div class="tabs">'+t.map(x=>`<button data-tab="${x[0]}" class="${S.tab===x[0]?"on":""}">${x[1]}</button>`).join("")+"</div>":"";
+}
+function demoBar(){
+  if(!DEMO)return"";
+  const opts=[["admin","Admin (sab rights)"]].concat(api.demoPeople.map(p=>[p.code,p.name+" ki screen"]));
+  return `<div class="demo"><b>Demo</b> · data sirf is tab me hai, asli data nahi. <label>Kiski screen: <select id="demoMe">${opts.map(o=>`<option value="${o[0]}" ${(me.code||"admin")===o[0]?"selected":""}>${h(o[1])}</option>`).join("")}</select></label></div>`;
+}
+function dueChip(due,done){
+  if(done)return due&&String(done).slice(0,10)>due?'<span class="chip bad">Der se hua</span>':'<span class="chip ok">Ho gaya</span>';
+  if(!due)return'<span class="chip">Baaki</span>';
+  return due<today()?`<span class="chip bad">Tareekh nikal gayi · ${dmy(due)}</span>`:`<span class="chip info">${dmy(due)} tak</span>`;
+}
+function viewMy(){
+  const m=S.my; if(!me.code)return'<div class="empty">"Meri Training" ke liye apne Employee code se login karein.</div>';
+  const a=m.assigns.slice().sort((x,y)=>(x.done_at?1:0)-(y.done_at?1:0));
+  let o=`<h2 class="sec">Meri Training</h2>`+(a.length?'<div class="grid">'+a.map(x=>`<div class="it"><div class="row"><span class="chip">${KIND[x.kind]}</span>${x.topic?`<span class="chip">${h(x.topic)}</span>`:""}${dueChip(x.due_date,x.done_at)}</div>
+    <h3>${h(x.title)}</h3><span class="muted">${x.minutes?x.minutes+" minute":""}</span>
+    <div class="row"><button class="btn pri sm" data-open="${x.id}">${x.done_at?"Dobara dekhein":"Kholein"}</button></div></div>`).join("")+"</div>":'<div class="empty">Abhi koi training assign nahi hai.</div>');
+  o+=`<h2 class="sec">Mere Test</h2>`+(m.tests.length?'<div class="grid">'+m.tests.map(t=>{
+    const at=m.attempts.filter(x=>x.tassign_id===t.id),last=at[at.length-1],pass=at.some(x=>x.passed),left=t.max_tries-at.length,locked=t.opens_on&&t.opens_on>today();
+    return `<div class="it"><div class="row"><span class="chip">${t.n} sawaal</span><span class="chip">Pass: ${t.pass_pct}%</span>${pass?'<span class="chip ok">Pass</span>':last?'<span class="chip bad">Fail</span>':dueChip(t.due_date,null)}</div>
+    <h3>${h(t.title)}</h3><span class="muted">${last?"Pichhla result: "+last.score+" / "+last.total+" ("+last.pct+"%)":"Abhi diya nahi"}${pass?"":" · bache mauke: "+Math.max(left,0)}</span>
+    <div class="row">${pass?"":locked?`<span class="muted">${dmy(t.opens_on)} ko khulega</span>`:left>0?`<button class="btn pri sm" data-test="${t.id}">Test dein</button>`:'<span class="muted">Saare mauke ho gaye</span>'}</div></div>`}).join("")+"</div>":'<div class="empty">Abhi koi test nahi hai.</div>');
+  return o;
+}
+function viewMat(){
+  const l=S.ad.materials;
+  return `<div class="row noprint" style="display:flex;gap:8px;margin-bottom:12px"><button class="btn pri" data-mat="0">+ Naya material</button></div>`+
+  (l.length?`<div class="scroll"><table><tr><th>Naam</th><th>Kism</th><th>Topic</th><th class="n">Minute</th><th>New joiner set</th><th>Chalu</th><th></th></tr>${l.map(m=>`<tr><td>${h(m.title)}</td><td>${KIND[m.kind]}</td><td>${h(m.topic)}</td><td class="n">${m.minutes||""}</td><td>${m.new_joiner?"Haan":""}</td><td>${m.active?"Haan":"Band"}</td><td><button class="btn sm" data-mat="${m.id}">Badlein</button></td></tr>`).join("")}</table></div>`:'<div class="empty">Abhi koi material nahi. "+ Naya material" se jodiye.</div>');
+}
+function viewTest(){
+  const l=S.ad.tests;
+  return `<div class="row noprint" style="display:flex;gap:8px;margin-bottom:12px"><button class="btn pri" data-tst="0">+ Naya test</button></div>`+
+  (l.length?`<div class="scroll"><table><tr><th>Test</th><th class="n">Sawaal</th><th class="n">Pass %</th><th class="n">Mauke</th><th>New joiner set</th><th>Chalu</th><th></th></tr>${l.map(t=>`<tr><td>${h(t.title)}</td><td class="n">${(t.questions||[]).length}</td><td class="n">${t.pass_pct}</td><td class="n">${t.max_tries}</td><td>${t.new_joiner?"Haan":""}</td><td>${t.active?"Haan":"Band"}</td><td><button class="btn sm" data-tst="${t.id}">Badlein</button></td></tr>`).join("")}</table></div>`:'<div class="empty">Abhi koi test nahi.</div>');
+}
+function viewAssign(){
+  const d=S.ad,depts=[...new Set(d.people.map(p=>p.dept||"Bina department"))].sort();
+  const mt=id=>(d.materials.find(m=>m.id===id)||{}).title, tt=id=>(d.tests.find(t=>t.id===id)||{}).title;
+  return `<div class="two"><div><b>1. Kya dena hai</b> <button class="btn sm" id="pickNew" style="margin:0 0 6px 8px">New joiner set chunein</button>
+    <div class="pick"><b>Material</b>${d.materials.filter(m=>m.active).map(m=>`<label><input type="checkbox" name="am" value="${m.id}" data-nj="${m.new_joiner?1:0}"> ${h(m.title)} <span class="muted">(${KIND[m.kind]})</span></label>`).join("")||'<span class="muted">Koi nahi</span>'}
+    <b>Test</b>${d.tests.filter(t=>t.active).map(t=>`<label><input type="checkbox" name="at" value="${t.id}" data-nj="${t.new_joiner?1:0}"> ${h(t.title)}</label>`).join("")||'<span class="muted">Koi nahi</span>'}</div></div>
+    <div><b>2. Kisko dena hai</b><div class="pick" style="margin-top:6px">${depts.map(dp=>`<b>${h(dp)}</b>`+d.people.filter(p=>(p.dept||"Bina department")===dp).map(p=>`<label><input type="checkbox" name="ap" value="${h(p.code)}"> ${h(p.name)} <span class="muted">${h(p.code.toUpperCase())}</span></label>`).join("")).join("")}</div></div></div>
+    <div class="two" style="margin-top:12px"><div class="f"><label>Kab tak poora karna hai</label><input type="date" id="aDue" min="${today()}"></div>
+    <div class="f"><label>Test kis din khulega (khali = turant)</label><input type="date" id="aOpen" min="${today()}"></div></div>
+    <button class="btn pri" id="doAssign">Assign karein</button>
+    <h2 class="sec">Abhi kisko kya diya hua hai</h2>
+    ${d.assigns.length+d.tassigns.length?`<div class="scroll"><table><tr><th>Employee</th><th>Kya</th><th>Kab tak</th><th>Haal</th><th></th></tr>
+      ${d.assigns.map(a=>`<tr><td>${h(a.name)} <span class="muted">${h(a.code.toUpperCase())}</span></td><td>${h(mt(a.material_id))}</td><td>${dmy(a.due_date)}</td><td>${dueChip(a.due_date,a.done_at)}</td><td><button class="btn sm" data-cancel="m:${a.id}">Wapas lein</button></td></tr>`).join("")}
+      ${d.tassigns.map(a=>`<tr><td>${h(a.name)} <span class="muted">${h(a.code.toUpperCase())}</span></td><td>Test: ${h(tt(a.test_id))}</td><td>${dmy(a.due_date)}</td><td>${a.opens_on&&a.opens_on>today()?"Khulega "+dmy(a.opens_on):""}</td><td><button class="btn sm" data-cancel="test:${a.id}">Wapas lein</button></td></tr>`).join("")}</table></div>`:'<div class="empty">Abhi kisi ko kuch assign nahi.</div>'}`;
+}
+/* Score her way: minus percent, 0 best. Counted only on items that are done or whose date has passed. */
+function resultRows(){
+  const d=S.ad,t=today();
+  return d.people.map(p=>{
+    const a=d.assigns.filter(x=>x.code===p.code),ta=d.tassigns.filter(x=>x.code===p.code);
+    const due=a.filter(x=>x.done_at||(x.due_date&&x.due_date<t)),notDone=due.filter(x=>!x.done_at).length,late=due.filter(x=>x.done_at&&x.due_date&&x.done_at.slice(0,10)>x.due_date).length;
+    const tr=ta.map(x=>{const at=d.attempts.filter(y=>y.tassign_id===x.id);return{pass:at.some(y=>y.passed),best:at.reduce((m,y)=>Math.max(m,y.pct),-1),tries:at.length}});
+    return{code:p.code,name:p.name,dept:p.dept,given:a.length,done:a.filter(x=>x.done_at).length,nd:due.length?Math.round(100*notDone/due.length):0,lt:due.length?Math.round(100*late/due.length):0,
+      tests:ta.length,pass:tr.filter(x=>x.pass).length,fail:tr.filter(x=>!x.pass&&x.tries).length,best:tr.reduce((m,x)=>Math.max(m,x.best),-1)};
+  }).filter(r=>r.given||r.tests);
+}
+const neg=n=>n?`<span class="minus">-${n}%</span>`:'<span class="zero">0%</span>';
+function viewRes(){
+  const r=resultRows();
+  return `<div class="noprint" style="display:flex;gap:8px;margin-bottom:12px">${me.rights.download?'<button class="btn" id="xl">Excel download</button><button class="btn" onclick="print()">Print / PDF</button>':""}</div>
+  <p class="muted">Score: 0% sabse achha, -100% sabse kharab. Sirf wahi training gini jaati hai jo ho chuki hai ya jiski tareekh nikal gayi.</p>`+
+  (r.length?`<div class="scroll"><table id="resT"><tr><th>Employee</th><th>Department</th><th class="n">Training di</th><th class="n">Ho gayi</th><th class="n">Nahi hui %</th><th class="n">Der se hui %</th><th class="n">Test diye</th><th class="n">Pass</th><th class="n">Fail</th><th class="n">Sabse achha %</th></tr>
+  ${r.map(x=>`<tr><td>${h(x.name)} <span class="muted">${h(x.code.toUpperCase())}</span></td><td>${h(x.dept)}</td><td class="n">${x.given}</td><td class="n">${x.done}</td><td class="n">${neg(x.nd)}</td><td class="n">${neg(x.lt)}</td><td class="n">${x.tests}</td><td class="n">${x.pass}</td><td class="n">${x.fail}</td><td class="n">${x.best<0?"":x.best+"%"}</td></tr>`).join("")}</table></div>`:'<div class="empty">Abhi kisi ko training nahi di gayi.</div>');
+}
+function viewSet(){
+  return `<div class="card" style="max-width:520px"><div class="f"><label>Audio / video ka kitna hissa chalna chahiye, tab "Poora ho gaya" dabega (%)</label><input type="number" id="needPct" min="0" max="100" value="${h(S.my.need_pct)}"></div><button class="btn pri" id="saveSet">Save</button></div>`;
+}
+function render(){
+  $("#who").textContent=DEMO?"Demo":(me.name+(me.code?" · "+me.code.toUpperCase():""));
+  const v={my:viewMy,mat:viewMat,test:viewTest,assign:viewAssign,res:viewRes,set:viewSet}[S.tab];
+  $("#main").innerHTML=demoBar()+tabs()+v();
+}
+function layer(title,body,wide){$("#layer").innerHTML=`<div class="ov"><div class="modal" style="${wide?"":"max-width:640px"}"><div class="mh"><h3>${h(title)}</h3><button class="btn sm" data-close>Band karein</button></div><div class="mb">${body}</div></div></div>`}
+function closeLayer(){clearInterval(timer);timer=null;$("#layer").innerHTML=""}
+
+/* ---------- employee: open an item ---------- */
+async function openItem(id){
+  const a=S.my.assigns.find(x=>x.id===id),m=await api.open(id);
+  /* Her order (31 Dec 2026): the Drive file is "anyone with the link"; the person sees only a picture of the video and a play
+     button, and it plays inside this page. No link is shown anywhere, and the Drive player's "open in new window" button is
+     switched off (sandbox without popups + a shield over that corner). */
+  const media=m.kind!=="text",fid=encodeURIComponent(m.drive_id||"");
+  const play=!media?`<div class="read">${h(m.body)}</div>`:
+    `<div class="stage ${m.kind}" id="stage" oncontextmenu="return false">${m.kind==="video"&&!DEMO?`<img src="https://drive.google.com/thumbnail?id=${fid}&sz=w1280" referrerpolicy="no-referrer" alt="" draggable="false" onerror="this.remove()">`:""}<button class="playbtn" id="playBtn">▶ ${m.kind==="audio"?"Audio sunein":"Video chalayein"}</button></div>`;
+  const need=Math.ceil(m.minutes*60*(+S.my.need_pct||0)/100);
+  layer(m.title,play+(a.done_at?`<p class="chip ok" style="margin-top:12px">Ho gaya · ${dmy(a.done_at)}</p>`:
+    `<div class="bar"><i id="pb" style="width:0"></i></div><div class="muted" id="pt"></div><div style="margin-top:12px"><button class="btn pri" id="doneBtn" data-done="${id}">Poora ho gaya</button></div>`),true);
+  let started=false;
+  openItem.play=()=>{$("#stage").innerHTML=DEMO?`<div>Yahan ${m.kind==="audio"?"audio":"video"} chal rahi hai<br>(Drive ki file, isi screen par)</div>`:
+    `<iframe src="https://drive.google.com/file/d/${fid}/preview" sandbox="allow-scripts allow-same-origin" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="no-referrer"></iframe><div class="shield"></div>`;started=true};
+  if(a.done_at)return;
+  let secs=a.open_secs||0,unsent=0;
+  const paint=()=>{const ok=secs>=need;$("#pb").style.width=(need?Math.min(100,100*secs/need):100)+"%";$("#doneBtn").disabled=!ok;
+    $("#pt").textContent=need?(ok?"Ab aap \"Poora ho gaya\" daba sakte hain.":(started?"Chali: ":"Play dabaiye. Ab tak chali: ")+Math.floor(secs/60)+" min "+(secs%60)+" sec · chahiye: "+Math.ceil(need/60)+" min"):""};
+  paint();
+  if(need)timer=setInterval(async()=>{ if(document.hidden||!started)return; secs++;unsent++;a.open_secs=secs;paint();
+    if(unsent>=15){const n=unsent;unsent=0;try{await api.tick(id,n)}catch(e){}} },1000);
+  $("#layer").dataset.flush=id; openItem.flush=async()=>{if(unsent){const n=unsent;unsent=0;try{await api.tick(id,n)}catch(e){}}};
+}
+async function takeTest(id){
+  const t=await api.testGet(id);
+  layer(t.title,`<p class="muted">Pass hone ke liye ${t.pass_pct}% chahiye · bache mauke: ${t.tries_left}</p><form id="tf">${t.questions.map((q,i)=>`<div class="q"><p>${i+1}. ${h(q.q)}</p>${q.options.map((o,j)=>`<label><input type="radio" name="q${i}" value="${j}"> ${h(o)}</label>`).join("")}</div>`).join("")}<button class="btn pri" data-submit="${id}" data-n="${t.questions.length}">Test jama karein</button></form>`);
+}
+
+/* ---------- admin forms ---------- */
+function driveId(s){s=String(s||"").trim();const m=/\/d\/([A-Za-z0-9_-]{20,})/.exec(s)||/[?&]id=([A-Za-z0-9_-]{20,})/.exec(s);return m?m[1]:s}
+function matForm(id){
+  const m=S.ad.materials.find(x=>x.id===id)||{title:"",kind:"video",topic:"",body:"",drive_id:"",minutes:0,new_joiner:false,active:true};
+  layer(id?"Material badlein":"Naya material",`<div class="f"><label>Naam</label><input id="mT" value="${h(m.title)}"></div>
+   <div class="two"><div class="f"><label>Kism</label><select id="mK">${Object.keys(KIND).map(k=>`<option value="${k}" ${m.kind===k?"selected":""}>${KIND[k]} (${k})</option>`).join("")}</select></div>
+   <div class="f"><label>Topic / department</label><input id="mTp" value="${h(m.topic)}" list="tpl"><datalist id="tpl">${[...new Set(S.ad.materials.map(x=>x.topic).filter(Boolean))].map(t=>`<option value="${h(t)}">`).join("")}</datalist></div></div>
+   <div id="mDriveBox"><div class="f"><label>Drive ki file ka link (Our Systems drive &gt; Training folder)</label><input id="mD" value="${h(m.drive_id)}" placeholder="https://drive.google.com/file/d/..."><span class="muted" style="font-size:13px">Drive me is file par Share &gt; "Anyone with the link" &gt; Viewer rakhiye. Employee ko yeh link kahin nahi dikhega, sirf video chalegi.</span></div>
+   <div class="f"><label>Kitne minute ki hai</label><input id="mM" type="number" min="0" max="600" inputmode="numeric" value="${m.minutes||""}"></div></div>
+   <div id="mBodyBox" class="f"><label>Padhne ka text</label><textarea id="mB">${h(m.body)}</textarea></div>
+   <label style="display:flex;gap:8px;margin-bottom:8px"><input type="checkbox" id="mN" ${m.new_joiner?"checked":""}> New joiner set me rakhein</label>
+   <label style="display:flex;gap:8px;margin-bottom:14px"><input type="checkbox" id="mA" ${m.active?"checked":""}> Chalu (band karne par kisi ko nahi dikhega)</label>
+   <button class="btn pri" data-savemat="${id||0}">Save</button>`);
+  const sw=()=>{const tx=$("#mK").value==="text";$("#mDriveBox").hidden=tx;$("#mBodyBox").hidden=!tx};sw();$("#mK").onchange=sw;
+}
+let Q=[];
+function qHtml(){return Q.map((q,i)=>`<div class="q"><div class="f"><label>Sawaal ${i+1}</label><input type="text" data-qq="${i}" value="${h(q.q)}"></div>
+  ${q.options.map((o,j)=>`<label><input type="radio" name="qa${i}" data-qa="${i}" value="${j}" ${q.answer===j?"checked":""} title="Sahi jawab"> <input type="text" data-qo="${i}:${j}" value="${h(o)}" placeholder="Jawab ${j+1}"></label>`).join("")}
+  <div class="muted" style="font-size:13px">Sahi jawab ke aage gol nishaan lagaiye. Khali jawab nahi ginenge.</div><button class="btn sm" data-qdel="${i}" style="margin-top:6px">Sawaal hatayein</button></div>`).join("")}
+function testForm(id){
+  const t=S.ad.tests.find(x=>x.id===id)||{title:"",pass_pct:60,max_tries:2,new_joiner:false,active:true,questions:[]};
+  Q=(t.questions||[]).map(q=>({q:q.q,options:q.options.concat(["","","",""]).slice(0,4),answer:q.answer}));
+  if(!Q.length)Q.push({q:"",options:["","","",""],answer:0});
+  layer(id?"Test badlein":"Naya test",`<div class="f"><label>Test ka naam</label><input id="tT" value="${h(t.title)}"></div>
+   <div class="two"><div class="f"><label>Pass hone ke liye %</label><input id="tP" type="number" min="1" max="100" value="${t.pass_pct}"></div><div class="f"><label>Kitne mauke</label><input id="tM" type="number" min="1" max="10" value="${t.max_tries}"></div></div>
+   <div id="qs">${qHtml()}</div><button class="btn sm" id="qAdd">+ Sawaal jodiye</button>
+   <label style="display:flex;gap:8px;margin:14px 0 8px"><input type="checkbox" id="tN" ${t.new_joiner?"checked":""}> New joiner set me rakhein</label>
+   <label style="display:flex;gap:8px;margin-bottom:14px"><input type="checkbox" id="tA" ${t.active?"checked":""}> Chalu</label>
+   <button class="btn pri" data-savetst="${id||0}">Save</button>`,true);
+}
+function csv(){
+  const rows=[["Employee","Code","Department","Training di","Ho gayi","Nahi hui %","Der se hui %","Test diye","Pass","Fail","Sabse achha %"]].concat(resultRows().map(x=>[x.name,x.code.toUpperCase(),x.dept,x.given,x.done,-x.nd,-x.lt,x.tests,x.pass,x.fail,x.best<0?"":x.best]));
+  const b=new Blob(["\ufeff"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n")],{type:"text/csv"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="Training-results-"+today()+".csv";a.click();
+}
+
+/* ---------- clicks ---------- */
+async function go(tab){S.tab=tab;if(tab==="my"||tab==="set")S.my=await api.my();else S.ad=await api.admin();render()}
+async function act(fn){try{await fn()}catch(e){alert(e.message||e)}}
+document.addEventListener("input",e=>{const d=e.target.dataset;
+  if(d.qq!=null)Q[+d.qq].q=e.target.value;
+  if(d.qo){const p=d.qo.split(":");Q[+p[0]].options[+p[1]]=e.target.value}
+  if(d.qa!=null&&e.target.checked)Q[+d.qa].answer=+e.target.value;});
+document.addEventListener("change",e=>{if(e.target.id==="demoMe")act(async()=>{setDemoMe(e.target.value);S.tab="my";await go("my")})});
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  act(async()=>{
+    if(d.tab)return go(d.tab);
+    if("close" in d){if(openItem.flush)await openItem.flush();closeLayer();if(S.tab==="my"){S.my=await api.my();render()}return}
+    if(d.open)return openItem(+d.open);
+    if(b.id==="playBtn")return openItem.play();
+    if(d.done){if(openItem.flush)await openItem.flush();await api.done(+d.done);closeLayer();return go("my")}
+    if(d.test)return takeTest(+d.test);
+    if(d.submit){e.preventDefault();const n=+d.n,ans=[];for(let i=0;i<n;i++){const r=document.querySelector(`input[name=q${i}]:checked`);if(!r)throw Error("Sawaal "+(i+1)+" ka jawab chuniye.");ans.push(+r.value)}
+      const r=await api.testSubmit(+d.submit,ans);
+      layer("Result",`<p style="font-size:20px"><b>${r.score} / ${r.total}</b> · ${r.pct}% · ${r.passed?'<span class="chip ok">Pass</span>':'<span class="chip bad">Fail</span>'}</p>${r.passed?"":`<p class="muted">Bache mauke: ${Math.max(r.tries_left,0)}</p>`}`);return}
+    if(d.mat!=null)return matForm(+d.mat);
+    if(d.tst!=null)return testForm(+d.tst);
+    if(d.savemat!=null){const k=$("#mK").value,m={id:+d.savemat||null,title:$("#mT").value.trim(),kind:k,topic:$("#mTp").value.trim(),body:k==="text"?$("#mB").value:"",drive_id:k==="text"?"":driveId($("#mD").value),minutes:k==="text"?0:(+$("#mM").value||0),new_joiner:$("#mN").checked,active:$("#mA").checked};
+      if(!m.title)throw Error("Naam likhiye.");if(k==="text"&&!m.body.trim())throw Error("Padhne ka text likhiye.");
+      if(k!=="text"&&!/^[A-Za-z0-9_-]{20,}$/.test(m.drive_id))throw Error("Drive ki file ka link sahi nahi hai.");if(k!=="text"&&!m.minutes)throw Error("Kitne minute ki hai, yeh likhiye.");
+      await api.saveMaterial(m);closeLayer();return go("mat")}
+    if(b.id==="qAdd"){Q.push({q:"",options:["","","",""],answer:0});$("#qs").innerHTML=qHtml();return}
+    if(d.qdel!=null){Q.splice(+d.qdel,1);$("#qs").innerHTML=qHtml();return}
+    if(d.savetst!=null){const qs=Q.map((q,i)=>{const keep=q.options.map((o,j)=>({o:o.trim(),j})).filter(x=>x.o),ans=keep.findIndex(x=>x.j===q.answer);
+        if(!q.q.trim())throw Error("Sawaal "+(i+1)+" likhiye.");if(keep.length<2)throw Error("Sawaal "+(i+1)+" me kam se kam 2 jawab likhiye.");if(ans<0)throw Error("Sawaal "+(i+1)+" me sahi jawab par nishaan lagaiye.");
+        return{q:q.q.trim(),options:keep.map(x=>x.o),answer:ans}});
+      const t={id:+d.savetst||null,title:$("#tT").value.trim(),pass_pct:+$("#tP").value||60,max_tries:+$("#tM").value||2,questions:qs,new_joiner:$("#tN").checked,active:$("#tA").checked};
+      if(!t.title)throw Error("Test ka naam likhiye.");if(!qs.length)throw Error("Kam se kam ek sawaal likhiye.");
+      await api.saveTest(t);closeLayer();return go("test")}
+    if(b.id==="pickNew"){document.querySelectorAll("input[data-nj]").forEach(c=>c.checked=c.dataset.nj==="1");return}
+    if(b.id==="doAssign"){const val=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(c=>c.value);
+      const p={material_ids:val("am").map(Number),test_ids:val("at").map(Number),codes:val("ap"),due_date:$("#aDue").value||null,opens_on:$("#aOpen").value||null};
+      if(!p.material_ids.length&&!p.test_ids.length)throw Error("Kya dena hai, woh chuniye.");if(!p.codes.length)throw Error("Kisko dena hai, woh chuniye.");
+      const r=await api.assign(p);alert("Assign ho gaya: "+r.materials+" training, "+r.tests+" test. (Jinke paas pehle se tha, unhe dobara nahi diya.)");return go("assign")}
+    if(d.cancel){const p=d.cancel.split(":");if(!confirm("Yeh wapas lena hai? Us employee ko yeh nahi dikhega."))return;await api.cancel(p[0],+p[1]);return go("assign")}
+    if(b.id==="xl")return csv();
+    if(b.id==="saveSet"){await api.set("need_pct",+$("#needPct").value);alert("Save ho gaya.");return go("set")}
+  });
+});
+function setDemoMe(c){const p=api.demoPeople.find(x=>x.code===c);me=p?{code:p.code,name:p.name,rights:{}}:{code:"",name:"Admin",rights:{edit:true,results:true,download:true,settings:true}}}
+function load(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function boot(){
+  try{
+    if(DEMO){api=demoApi();setDemoMe("admin");S.tab="mat";S.ad=await api.admin();return render()}
+    await load("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");await load("../mto/config.js");await load("../portal.js");
+    if(!Portal.ready)throw Error("Login set nahi hai.");
+    await Portal.linkLogin();const sess=await Portal.session();if(!sess)return location.replace("../");
+    const w=Portal.who(sess),admin=Portal.isAdmin(sess),list=admin?[]:await Portal.access(sess),can=k=>admin||list.indexOf("training_"+k)>=0;
+    me={code:(w.code||"").toLowerCase(),name:w.name,rights:{edit:can("edit"),results:can("results"),download:can("download"),settings:can("settings")}};
+    api=liveApi(Portal.db);
+    const m=/[?&]tab=([a-z]+)/.exec(location.search),t=m&&m[1];
+    await go(!me.code&&(me.rights.edit||me.rights.results)?(me.rights.edit?"mat":"res"):(t==="res"&&me.rights.results?"res":"my"));
+  }catch(err){$("#main").innerHTML=`<div class="err">Training Desk nahi khula: ${h(err.message||err)}</div>`}
+}
+boot();
+</script>
+</body>
+</html>
