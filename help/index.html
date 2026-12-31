@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Help Desk · Miss Shelly</title>
+<title>Help Desk · Missshelly</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://qijcsqirxrzcabqhkagb.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Open+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../portal.css">
 <style>
-/* Stree ki cream theme + Miss Shelly ka gulabi rang */
+/* Stree ki cream theme + Missshelly ka gulabi rang */
 :root{--rose:#a8476b;--rose-2:#c96f8f;--rose-soft:#f8e4eb;--rose-pale:#fdf4f7;--green:#2e7d4f;--blue:#2f6fb3;--red:#b3261e;--black:#2b2b2b}
 .wrap{max-width:1100px;margin:0 auto;padding:22px 18px 60px}
 .hero{display:flex;gap:18px;align-items:center;background:linear-gradient(120deg,var(--rose-pale),#fffdf9 60%);border:1px solid #efcfdb;border-radius:22px;padding:18px 22px;margin-bottom:18px}
@@ -90,7 +90,7 @@ td.n,th.n{text-align:right}
 <script src="../portal.js"></script>
 <script>
 /* =====================================================================
-   HELP DESK · Miss Shelly
+   HELP DESK · Missshelly
    Data: Supabase (help_tickets, help_messages, help_photos, help_settings).
    Page khud kuch nahi likhta: maangna, jawab, hal, maan lena, sab database ke function se.
    Link ke aage ?demo=1 : nakli data, sirf isi browser me.
@@ -100,7 +100,7 @@ const $=s=>document.querySelector(s);
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dt=v=>v?new Date(v).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
 const no=t=>'HT-'+String(t.id).padStart(4,'0');
-let BOT='Miss Shelly', me={code:'',name:'',dept:'',admin:false}, tab='forme', S={tickets:[],people:[]}, sb=null;
+let BOT='Missshelly', PHOTO_URL='', me={code:'',name:'',dept:'',admin:false}, tab='forme', S={tickets:[],people:[]}, sb=null;
 
 const DOLL=(w=120)=>`<svg width="${w}" height="${w*1.15}" viewBox="0 0 120 138" role="img" aria-label="${h(BOT)}">
   <ellipse cx="60" cy="132" rx="34" ry="5" fill="#000" opacity=".08"/>
@@ -176,7 +176,7 @@ const api=DEMO?(()=>{ // nakli backend: wahi niyam, sirf is browser me
 })():{
   async tickets(){const {data,error}=await sb.from('help_tickets').select('*').order('last_at',{ascending:false}).limit(1000);if(error)throw error;return data},
   async messages(id){const {data,error}=await sb.from('help_messages').select('*').eq('ticket_id',id).order('id');if(error)throw error;return data},
-  async photos(id){const {data,error}=await sb.from('help_photos').select('id,message_id,data').eq('ticket_id',id).order('id');if(error)throw error;return data},
+  async photos(id){const {data,error}=await sb.from('help_photos').select('id,message_id,data,url').eq('ticket_id',id).order('id');if(error)throw error;return data},
   async people(){const {data,error}=await sb.rpc('help_people');if(error)throw error;return data||[]},
   async create(to,problem,photos){const {data,error}=await sb.rpc('help_create',{p_to:to,p_problem:problem,p_photos:photos.length?photos:null});if(error)throw Error(error.message);return data},
   async reply(id,text,photos,promised){const {error}=await sb.rpc('help_reply',{p_ticket:id,p_text:text,p_photos:photos.length?photos:null,p_promised:promised||null});if(error)throw Error(error.message)},
@@ -186,21 +186,38 @@ const api=DEMO?(()=>{ // nakli backend: wahi niyam, sirf is browser me
 };
 
 /* ---------- Photo: chhoti karke bhejna (1280px tak) ---------- */
+async function thumbOf(img){
+  let q=0.6,max=640,out;
+  for(let i=0;i<4;i++){const k=Math.min(1,max/Math.max(img.width,img.height)),cv=Object.assign(document.createElement('canvas'),{width:Math.round(img.width*k),height:Math.round(img.height*k)});
+    const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(img,0,0,cv.width,cv.height);out=cv.toDataURL('image/jpeg',q);if(out.length<80000)return out;q-=0.1;max=Math.round(max*0.8)}
+  return out;
+}
+// Bhejte samay: Drive helper juda ho to photo Google Drive me jaati hai, Supabase me sirf link + chhoti tasveer
+async function photosOut(list,say){
+  if(!PHOTO_URL||DEMO) return list.map(p=>p.full);
+  const {data:{session}}=await sb.auth.getSession(), out=[];
+  for(let i=0;i<list.length;i++){ say&&say('Photo '+(i+1)+'/'+list.length+' Drive me ja rahi hai…');
+    const r=await fetch(PHOTO_URL,{method:'POST',body:JSON.stringify({accessToken:session.access_token,action:'upload',data:list[i].full.split(',')[1]})}).then(x=>x.json()).catch(()=>({ok:false,error:'Drive tak nahi pahunch paye. Internet dekh kar dobara bhejiye.'}));
+    if(!r.ok) throw Error('Photo Drive me nahi gayi: '+(r.error||''));
+    out.push({url:r.url,thumb:list[i].thumb});
+  }
+  return out;
+}
 async function shrink(file){
-  const img=await createImageBitmap(file); let q=0.72,max=1280,out;
+  const img=await createImageBitmap(file); const thumb=await thumbOf(img); let q=0.72,max=1280,out;
   for(let i=0;i<4;i++){
     const k=Math.min(1,max/Math.max(img.width,img.height)),cv=Object.assign(document.createElement('canvas'),{width:Math.round(img.width*k),height:Math.round(img.height*k)});
     const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(img,0,0,cv.width,cv.height);
-    out=cv.toDataURL('image/jpeg',q); if(out.length<520000)return out; q-=0.14;max=Math.round(max*0.8);
+    out=cv.toDataURL('image/jpeg',q); if(out.length<520000)return {full:out,thumb}; q-=0.14;max=Math.round(max*0.8);
   }
-  if(out.length>=590000)throw Error('Yeh photo bahut badi hai. Chhoti photo ya screenshot ka hissa bhejiye.'); return out;
+  if(out.length>=590000)throw Error('Yeh photo bahut badi hai. Chhoti photo ya screenshot ka hissa bhejiye.'); return {full:out,thumb};
 }
 // Ek photo-chooser: box = {list:[]} ; el = jahan chhoti tasveerein dikhni hain
 function photoPicker(box,id){
   return `<div class="row" style="margin-top:8px"><label class="b sm" style="cursor:pointer">📎 Screenshot / photo jodein<input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-pick="${id}"></label><small class="muted">4 tak</small></div><div class="ph" id="ph_${id}"></div>`;
 }
 const PICK={};
-function drawPick(id){const el=document.getElementById('ph_'+id);if(el)el.innerHTML=(PICK[id]||[]).map((d,i)=>`<div class="x"><img src="${d}" alt="Jodi hui photo ${i+1}" data-zoom><button type="button" data-unpick="${id}|${i}" aria-label="Photo hatayein">×</button></div>`).join('')}
+function drawPick(id){const el=document.getElementById('ph_'+id);if(el)el.innerHTML=(PICK[id]||[]).map((d,i)=>`<div class="x"><img src="${d.thumb}" alt="Jodi hui photo ${i+1}" data-zoom><button type="button" data-unpick="${id}|${i}" aria-label="Photo hatayein">×</button></div>`).join('')}
 
 /* ---------- Suchi ---------- */
 const needs=t=>t.status==='open'&&t.to_code===me.code?'Aapka jawab baaki hai':t.status==='resolved'&&t.from_code===me.code?'Aap batayein: hal hua ya nahi':'';
@@ -241,7 +258,7 @@ function report(){
      <p class="muted" style="margin:10px 0 0;font-size:13px">Yahan koi minus score nahi hai. Yeh sirf dikhata hai ki kaun madad ki request ka jawab kitni jaldi deta hai. Band ticket band hone ke 30 din baad hat jaati hai.</p></div>`;
 }
 
-/* ---------- Nayi madad (Miss Shelly poochhti hai) ---------- */
+/* ---------- Nayi madad (Missshelly poochhti hai) ---------- */
 function openNew(){
   PICK.new=[];
   const opts=`<option value="">— chuniye —</option><option value="shelly">${h(BOT)}</option>`+S.people.map(p=>`<option value="${h(p.code)}">${h(p.name)}${p.dept?' · '+h(p.dept):''}</option>`).join('');
@@ -258,7 +275,7 @@ function openNew(){
     </form></div></div>`;
   $('#np').focus();
   $('#newf').onsubmit=async e=>{e.preventDefault();const b=$('#nsend');b.disabled=true;b.textContent='Bhej rahi hoon…';
-    try{const id=await api.create($('#nt').value,$('#np').value,PICK.new);await reload();tab='mine';render();openTicket(id)}
+    try{const id=await api.create($('#nt').value,$('#np').value,await photosOut(PICK.new,t=>b.textContent=t));await reload();tab='mine';render();openTicket(id)}
     catch(err){$('#nerr').innerHTML=`<div class="err" role="alert">${h(err.message)}</div>`;b.disabled=false;b.textContent='Madad ki request bhejein'}};
 }
 
@@ -270,7 +287,7 @@ async function openTicket(id){
   let ms,ps; try{[ms,ps]=await Promise.all([api.messages(id),api.photos(id)])}catch(e){$('#tb').innerHTML=`<div class="err">${h(e.message)}</div>`;return}
   const iHelp=t.to_code===me.code, iAsk=t.from_code===me.code;
   const chat=ms.map(m=>{const mine=m.by_code===me.code, pp=ps.filter(p=>p.message_id===m.id);
-    return `<div class="msg ${mine?'me':''}"><div style="min-width:0"><div class="who">${h(m.by_name)} · ${dt(m.at)}</div><div class="bub ${m.kind==='reply'||m.kind==='ask'?'':'sys'}">${KT[m.kind]?`<span class="tag">${KT[m.kind]}${m.kind==='deadline'&&t.promised_at?': '+dt(t.promised_at):''}</span>`:''}${h(m.body)}${pp.length?`<div class="ph">${pp.map((p,i)=>`<img src="${p.data}" alt="Photo ${i+1}" data-zoom>`).join('')}</div>`:''}</div></div></div>`}).join('');
+    return `<div class="msg ${mine?'me':''}"><div style="min-width:0"><div class="who">${h(m.by_name)} · ${dt(m.at)}</div><div class="bub ${m.kind==='reply'||m.kind==='ask'?'':'sys'}">${KT[m.kind]?`<span class="tag">${KT[m.kind]}${m.kind==='deadline'&&t.promised_at?': '+dt(t.promised_at):''}</span>`:''}${h(m.body)}${pp.length?`<div class="ph">${pp.map((p,i)=>`<span><img src="${p.data}" alt="Photo ${i+1}" data-zoom>${p.url?`<br><a href="${h(p.url)}" target="_blank" rel="noopener" style="font-size:12px">Drive me kholein ↗</a>`:''}</span>`).join('')}</div>`:''}</div></div></div>`}).join('');
   let act='';
   if(t.status==='closed') act=`<div class="info">Yeh ticket band hai (${dt(t.closed_at)}). Band hone ke 30 din baad yeh apne aap hat jaayegi.</div>`;
   else if(!iHelp&&!iAsk) act=`<div class="info">Aap ise sirf dekh sakte hain.</div>`;
@@ -287,8 +304,8 @@ async function openTicket(id){
   $('#tb').onclick=async e=>{
     const b=e.target.closest('button'); if(!b||b.dataset.unpick)return;
     try{
-      if(b.hasAttribute('data-send')){b.disabled=true;const p=$('#pr')&&$('#pr').value?new Date($('#pr').value).toISOString():null;await api.reply(id,$('#tx').value,PICK.tk,p);await done()}
-      else if(b.hasAttribute('data-resolve')){b.disabled=true;await api.resolve(id,$('#tx').value,PICK.tk);await done()}
+      if(b.hasAttribute('data-send')){b.disabled=true;const p=$('#pr')&&$('#pr').value?new Date($('#pr').value).toISOString():null;await api.reply(id,$('#tx').value,await photosOut(PICK.tk),p);await done()}
+      else if(b.hasAttribute('data-resolve')){b.disabled=true;await api.resolve(id,$('#tx').value,await photosOut(PICK.tk));await done()}
       else if(b.dataset.ack==='1'){b.disabled=true;await api.ack(id,true,$('#tx').value);await done()}
       else if(b.dataset.ack==='0'){if($('#tx').value.trim().length<15){$('#tx').focus();throw Error('Neeche likhiye ki kya baaki hai (kam se kam 15 akshar), phir "Nahi, abhi baaki hai" dabaiye.')}b.disabled=true;await api.ack(id,false,$('#tx').value);await done()}
     }catch(err){b.disabled=false;fail(err)}
@@ -323,7 +340,7 @@ async function boot(){
       const sess=await Portal.session(); if(!sess)return location.replace('../');
       const w=Portal.who(sess), admin=Portal.isAdmin(sess);
       if(!admin&&!w.code){$('#main').innerHTML='<div class="empty">Help Desk ke liye apne Employee code se login karein. <a href="../">← Dashboard</a></div>';return}
-      const {data:st}=await sb.from('help_settings').select('id,value'); (st||[]).forEach(r=>{if(r.id==='bot'&&r.value&&r.value.name)BOT=r.value.name;if(r.id==='hours')Object.assign(HOURS,r.value)});
+      const {data:st}=await sb.from('help_settings').select('id,value'); (st||[]).forEach(r=>{if(r.id==='bot'&&r.value&&r.value.name)BOT=r.value.name;if(r.id==='hours')Object.assign(HOURS,r.value);if(r.id==='photo_helper'&&r.value&&/^https:\/\/script\.google\.com\/macros\/s\//.test(r.value.url||''))PHOTO_URL=r.value.url});
       me=admin?{code:'shelly',name:BOT,dept:'',admin:true}:{code:w.code.toLowerCase(),name:w.name,dept:w.department,admin:false};
       api.purge();
     }
