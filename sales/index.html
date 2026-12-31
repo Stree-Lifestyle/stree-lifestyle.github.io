@@ -290,10 +290,11 @@ function editEnquiry(e, c) {
       }
       const coord = v.coord_code, cn = v.coord_name; delete v.coord_code; delete v.coord_name;
       const r = (await enqAdd([v], false))[0] || {};
+      if (r.status === 'dup' && r.repeat) { setTimeout(() => askRepeat(v, r.msg), 50); return; }
       if (r.status !== 'ok' && r.status !== 'review') throw new Error(r.msg || 'register nahi hui');
       await reload('enquiries');
       if (coord) { const n = D.enquiries.find(x => x.enq_no === r.enq_no); if (n) await save('enquiries', { id: n.id, coord_code: coord, coord_name: cn }); }
-      toast(r.enq_no + ' register ho gayi' + (r.status === 'review' ? ' (naam milta hai, admin review me bhi gayi)' : ''));
+      toast(r.enq_no + ' register ho gayi' + (r.status === 'review' ? ' (naam milta hai, admin review me bhi gayi)' : '') + (r.dc ? '. Yeh number Data Center me pehle se register tha.' : '. Number Data Center me bhi register ho gaya.'));
     } });
 }
 function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Excel padhne wala hissa load nahi hua')); document.head.appendChild(s); }); }
@@ -324,7 +325,7 @@ async function previewEnq(rows) {
   $('pop').innerHTML = '<div class="overlay"><div class="modal" style="max-width:1050px"><h2>Preview: ' + rows.length + ' line</h2><p class="muted">Abhi kuch save nahi hua. Dekh lijiye, phir neeche se save karein.</p>' +
     '<div class="kv"><div><small>Theek</small><b>' + cnt('ok') + '</b></div><div><small>Admin review (naam milta hai)</small><b>' + cnt('review') + '</b></div><div><small>Double (mobile pehle se hai)</small><b>' + cnt('dup') + '</b></div><div><small>Galti</small><b>' + cnt('bad') + '</b></div></div>' +
     '<div class="scroll" style="max-height:48vh;overflow:auto"><table><tr><th>#</th><th>Firm</th><th>Contact person</th><th>Mobile</th><th>Sheher</th><th>NBD / CRR</th><th>Haal</th></tr>' +
-    res.map(r => { const a = rows[r.i - 1] || {}, l = lab[r.status] || lab.bad; return '<tr><td>' + r.i + '</td><td><b>' + esc(a.company) + '</b></td><td>' + esc(a.contact) + '</td><td>' + esc(a.phone) + '</td><td>' + esc(a.city) + '</td><td>' + esc(a.vertical) + '</td><td><span class="chip ' + l[0] + '">' + l[1] + '</span>' + (r.msg ? '<div class="muted">' + esc(r.msg) + '</div>' : '') + (r.client ? '<div class="muted">Data Center me yeh client pehle se hai</div>' : '') + '</td></tr>'; }).join('') +
+    res.map(r => { const a = rows[r.i - 1] || {}, l = lab[r.status] || lab.bad; return '<tr><td>' + r.i + '</td><td><b>' + esc(a.company) + '</b></td><td>' + esc(a.contact) + '</td><td>' + esc(a.phone) + '</td><td>' + esc(a.city) + '</td><td>' + esc(a.vertical) + '</td><td><span class="chip ' + l[0] + '">' + l[1] + '</span>' + (r.msg ? '<div class="muted">' + esc(r.msg) + '</div>' : '') + (r.client || r.dc ? '<div class="muted">Data Center me yeh number pehle se register hai (enquiry phir bhi save hogi)</div>' : '') + '</td></tr>'; }).join('') +
     '</table></div><p id="pvErr" class="neg" hidden></p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="b ghost" id="pvNo">Wapas</button>' + (good.length ? '<button class="b" id="pvOk">' + good.length + ' enquiry save karein</button>' : '') + '</div></div></div>';
   $('pvNo').onclick = closePop;
   if (good.length) $('pvOk').onclick = async () => {
@@ -593,7 +594,7 @@ function vDash() {
 const TABS = [['day', 'Aaj ka kaam', 'day'], ['enq', 'Enquiry capture', 'enq'], ['call', 'Calling Desk', 'call'], ['appt', 'Appointment', 'appt'], ['scot', 'Repeat order (SCOT)', 'scot'], ['data', 'Data Center', 'data'], ['rep', 'Report', 'report'], ['dash', 'Smart Dashboard', 'dash'], ['task', 'Task list', 'task'], ['set', 'Settings']];
 let TAB = 'day', F = { q: '', bucket: '', range: '', source: '', stage: 'open', when: 'today', mon: today().slice(0, 7), sc: 'due', vert: '', cp: '', own: '', cday: today(), cconn: '', from: today().slice(0, 8) + '01', to: today() };
 function render() {
-  $('nav').innerHTML = TABS.filter(t => t[0] === 'set' ? (ME.admin || ME.manages || canSet()) : (!t[2] || can(t[2]))).map(t => '<button class="' + (t[0] === TAB ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>').join('');
+  $('nav').innerHTML = TABS.filter(t => t[0] === 'set' ? (ME.admin || ME.manages || canSet()) : (!t[2] || can(t[2]) || (t[0] === 'data' && can('dcview')))).map(t => '<button class="' + (t[0] === TAB ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>').join('');
   $('main').innerHTML = ({ day: vDay, data: vData, enq: vEnq, call: vCall, dash: vDash, appt: vAppt, scot: vScot, rep: vRep, task: vTask, set: vSet })[TAB]();
 }
 function meetCard(m) {
@@ -668,9 +669,12 @@ function dataList() {
   const q = F.q.toLowerCase(); return live(D.clients).map(c => ({ c, b: bucket(c) })).filter(x => (!F.bucket || x.b === F.bucket) && (!F.range || x.c.price_range === F.range) && (!F.source || x.c.source === F.source || x.c.source_detail === F.source) && (!q || (x.c.company + ' ' + x.c.contact + ' ' + x.c.phone + ' ' + x.c.city).toLowerCase().includes(q)) && (!F.own || (F.own === '-' ? !x.c.owner_code : lc(x.c.owner_code) === F.own)));
 }
 function vData() {
+  if (!can('data')) F.dc = 'console';
+  const sw = can('data') ? '<div class="filters" style="margin-bottom:10px"><button class="b' + (F.dc === 'console' ? ' ghost' : '') + '" data-do="dc-clients">Vastra ke client</button><button class="b' + (F.dc === 'console' ? '' : ' ghost') + '" data-do="dc-console">Console data (file ka data)</button></div>' : '';
+  if (F.dc === 'console') return sw + vDC();
   const list = dataList();
   const cnt = {}; live(D.clients).forEach(c => { const b = bucket(c); cnt[b] = (cnt[b] || 0) + 1; });
-  return '<div class="card"><h2>Data Center (' + list.length + ')</h2><div class="kv" style="margin-bottom:10px">' + BUCKETS.map(b => '<div><small>' + b + '</small><b>' + (cnt[b] || 0) + '</b></div>').join('') + '</div>' +
+  return sw + '<div class="card"><h2>Data Center (' + list.length + ')</h2><div class="kv" style="margin-bottom:10px">' + BUCKETS.map(b => '<div><small>' + b + '</small><b>' + (cnt[b] || 0) + '</b></div>').join('') + '</div>' +
     '<div class="filters"><label>Dhoondhein<input id="fq" value="' + esc(F.q) + '" placeholder="naam, mobile, sheher"></label>' +
     '<label>Bucket<select data-f="bucket"><option value="">Sab</option>' + BUCKETS.map(b => '<option' + (F.bucket === b ? ' selected' : '') + '>' + b + '</option>').join('') + '</select></label>' +
     '<label>Price range<select data-f="range"><option value="">Sab</option>' + S('price_ranges').map(p => '<option' + (F.range === p.name ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('') + '</select></label>' +
@@ -897,6 +901,124 @@ function editCost(id) {
   form({ title: 'Cost: ' + o.company + ' · ' + rs(o.amount), row: c, fields: [{ k: 'cost', label: 'Is order ki cost (₹, cost sheet se)', type: 'number', must: 1 }, { k: 'note', label: 'Note' }],
     onSave: async v => { v.order_id = id; const { data, error } = await sb.from('sales_order_cost').upsert(v).select().single(); if (error) throw error; const i = D.costs.findIndex(x => x.order_id === id); if (i >= 0) D.costs[i] = data; else D.costs.push(data); toast('Cost save ho gayi'); } });
 }
+
+// ---- Data Center: console data (the file kept in its own format; one number registers once; repeats are marked, never deleted) ----
+const DC = { rows: [], total: 0, page: 0, facets: null, batches: [], key: null, busy: false, err: '', f: { status: '', sheet: '', source: '', vertical: '', pay_mode: '', biz_type: '', doer: '', source2: '', src_file: '', q: '' } };
+const DC_COLS = [['number', 'Number'], ['name', 'Name'], ['firm', 'Firm'], ['vertical', 'NBD / CRR'], ['city', 'City'], ['pay_mode', 'Payment Mode'], ['agent', 'Agent Name'], ['biz_type', 'Business Type'], ['source', 'Source'], ['doer', 'Doer']];
+const DC_ST = { new: ['ok', 'Register'], dup: ['bad', 'Duplicate'], nonum: ['warn', 'Number nahi'] };
+const DC_F = [['status', 'Haal'], ['sheet', 'Sheet'], ['source', 'Source'], ['vertical', 'NBD / CRR'], ['pay_mode', 'Payment Mode'], ['biz_type', 'Business Type'], ['doer', 'Doer'], ['source2', 'Source (Sheet1)'], ['src_file', 'Kis file se (Sheet1)']];
+const dcKeyOf = () => JSON.stringify(DC.f) + '|' + DC.page;
+const dcPhone = v => { const m = String(v == null ? '' : v).replace(/\.0+$/, '').replace(/[\s\-+()]/g, '').match(/\d{10,13}/); return m ? m[0].slice(-10) : ''; };
+function dcQuery(from, to) {
+  let q = sb.from('sales_dc_rows').select('*', { count: 'exact' });
+  DC_F.forEach(([k]) => { if (DC.f[k]) q = q.eq(k, DC.f[k] === '(khali)' ? '' : DC.f[k]); });
+  const t = DC.f.q.replace(/[,()%*\\]/g, ' ').trim();
+  if (t) q = q.or(['firm', 'name', 'city', 'agent', 'number'].map(c => c + '.ilike.%' + t + '%').join(','));
+  return q.order('id').range(from, to);
+}
+async function dcFetch(fresh) {
+  if (DC.busy) return; DC.busy = true; DC.err = ''; const key = dcKeyOf();
+  try {
+    if (fresh || !DC.facets) {
+      const [f, b] = await Promise.all([sb.rpc('sales_dc_facets'), sb.from('sales_dc_batches').select('*').order('created_at', { ascending: false }).range(0, 199)]);
+      if (f.error) throw f.error; DC.facets = f.data || {}; DC.batches = b.data || [];
+    }
+    const { data, error, count } = await dcQuery(DC.page * 100, DC.page * 100 + 99);
+    if (error) throw error; DC.rows = data || []; DC.total = count == null ? DC.rows.length : count;
+  } catch (e) { DC.err = e.message || String(e); DC.rows = []; DC.total = 0; }
+  DC.key = key; DC.busy = false; if (TAB === 'data') render();
+}
+function vDC() {
+  if (DC.key !== dcKeyOf()) { setTimeout(() => dcFetch(), 0); }
+  const fc = DC.facets || {}, cnt = (k, v) => ((fc[k] || []).find(x => x[0] === v) || [0, 0])[1], all = (fc.status || []).reduce((a, x) => a + x[1], 0), w = can('data');
+  const sheetHead = DC.f.sheet && (DC.batches.find(b => b.sheet === DC.f.sheet && (b.headers || []).length) || {}).headers;
+  const heads = sheetHead || DC_COLS.map(c => c[1]), cell = (r, i) => sheetHead ? (r.cols || {})[sheetHead[i]] : r[DC_COLS[i][0]];
+  const vas = new Set((D.clients || []).map(c => dcPhone(c.phone)).filter(Boolean));
+  const sel = ([k, lab]) => { const o = (fc[k] || []).filter(x => !(x[0] === '' && (fc[k] || []).length === 1)); if (!o.length) return ''; return '<label>' + lab + '<select data-dcf="' + k + '"><option value="">Sab</option>' + o.map(x => { const v = x[0] === '' ? '(khali)' : x[0], l = k === 'status' ? (DC_ST[x[0]] || ['', x[0]])[1] : v; return '<option value="' + esc(v) + '"' + (DC.f[k] === v ? ' selected' : '') + '>' + esc(l) + ' (' + x[1] + ')</option>'; }).join('') + '</select></label>'; };
+  const from = DC.page * 100;
+  return '<div class="card"><h2>Console data (' + DC.total + ')</h2><p class="muted">File ka data yahan usi format me hai. Ek number ek hi baar register hota hai. Jo number dobara aaya, woh line peeli hai aur "Duplicate" likha hai. Yahan se kuch delete nahi hota.</p>' +
+    '<div class="kv" style="margin-bottom:10px"><div><small>Kul line</small><b>' + all + '</b></div><div><small>Register (alag number)</small><b>' + cnt('status', 'new') + '</b></div><div><small>Duplicate line</small><b>' + cnt('status', 'dup') + '</b></div><div><small>Bina sahi number</small><b>' + cnt('status', 'nonum') + '</b></div><div><small>Vastra ke client bhi hain</small><b>' + (fc.vastra || 0) + '</b></div></div>' +
+    '<div class="filters"><label>Dhoondhein<input id="dcq" value="' + esc(DC.f.q) + '" placeholder="firm, naam, sheher, number (Enter dabayein)"></label>' + DC_F.map(sel).join('') +
+    '<button class="b ghost" data-do="dc-dups">Sirf duplicate</button><button class="b ghost" data-do="dc-clear">Filter hatayein</button>' +
+    (w ? '<button class="b" data-do="dc-import">File import karein</button><button class="b" data-do="dc-manual">+ Manual entry</button>' : '') + '<button class="b ghost" data-do="dc-csv">Excel (jo filter laga hai)</button></div>' +
+    (DC.err ? '<p class="neg">Data nahi aaya: ' + esc(DC.err) + '</p>' : '') + (DC.busy || DC.key !== dcKeyOf() ? '<p class="muted">Load ho raha hai…</p>' : '') +
+    '<div class="scroll"><table><tr><th>Haal</th>' + heads.map(h => '<th>' + esc(h) + '</th>').join('') + '<th>Sheet</th><th>Kisne daala</th><th>Kab</th></tr>' +
+    DC.rows.map(r => { const st = DC_ST[r.status] || DC_ST.nonum; return '<tr' + (r.status === 'dup' ? ' style="background:#fff3cd"' : r.status === 'nonum' ? ' style="background:#fdecea"' : '') + '><td><span class="chip ' + st[0] + '">' + st[1] + '</span>' + (r.status === 'dup' && r.dup_of ? '<div class="muted">pehli entry: #' + r.dup_of + '</div>' : '') + (r.status === 'new' && vas.has(r.phone_key) ? '<div class="muted">Vastra client</div>' : '') + '<div class="muted">#' + r.id + '</div></td>' + heads.map((h, i) => '<td>' + esc(cell(r, i) == null ? '' : cell(r, i)) + '</td>').join('') + '<td>' + esc(r.sheet) + (r.row_no ? '<div class="muted">line ' + r.row_no + '</div>' : '') + '</td><td>' + esc(r.by_name) + '</td><td>' + fmtD(String(r.created_at || '').slice(0, 10)) + '</td></tr>'; }).join('') + '</table></div>' +
+    (DC.total ? '<div class="filters" style="margin-top:8px"><span class="muted">Line ' + (from + 1) + ' se ' + Math.min(from + 100, DC.total) + ', kul ' + DC.total + '</span>' + (DC.page ? '<button class="b ghost sm" data-do="dc-prev">Pichhla</button>' : '') + (from + 100 < DC.total ? '<button class="b ghost sm" data-do="dc-next">Agla</button>' : '') + '</div>' : (DC.key === dcKeyOf() && !DC.err ? '<p class="muted">Koi line nahi mili.' + (w ? ' "File import karein" ya "+ Manual entry" se data daalein.' : '') + '</p>' : '')) + '</div>' +
+    (DC.batches.length ? '<div class="card"><h2>Upload ka record</h2><div class="scroll"><table><tr><th>Kab</th><th>Kisne</th><th>File</th><th>Sheet</th><th class="n">Line</th><th class="n">Naye number</th><th class="n">Duplicate</th><th class="n">Bina number</th></tr>' + DC.batches.map(b => '<tr><td>' + fmtD(String(b.created_at).slice(0, 10)) + '</td><td>' + esc(b.by_name) + '</td><td>' + esc(b.kind === 'manual' ? 'Manual entry' : b.file_name) + '</td><td>' + esc(b.sheet) + '</td><td class="n">' + b.n_rows + '</td><td class="n">' + b.n_new + '</td><td class="n">' + b.n_dup + '</td><td class="n">' + b.n_nonum + '</td></tr>').join('') + '</table></div></div>' : '');
+}
+async function dcAdd(meta, rows, dry) { const { data, error } = await sb.rpc('sales_dc_add', { p_meta: meta, p_rows: rows, p_dry: !!dry }); if (error) throw error; return data || {}; }
+function dcSheetRows(grid) {           // first line = the file's own column names, kept as they are
+  const g = grid.filter(a => a.some(x => String(x == null ? '' : x).trim() !== '')); if (g.length < 2) return null;
+  const used = {}, heads = g[0].map((h, i) => { let n = String(h == null ? '' : h).trim() || 'Column ' + (i + 1); const k = n.toLowerCase(); used[k] = (used[k] || 0) + 1; return used[k] > 1 ? n + ' (' + used[k] + ')' : n; });
+  return { heads, rows: g.slice(1).map(a => { const o = {}; heads.forEach((h, i) => { const v = a[i]; o[h] = v == null ? '' : String(v).trim(); }); return o; }) };
+}
+function dcImport() {
+  form({ title: 'Data Center me file import', okText: 'Preview dekhein', fields: [{ k: 'f', type: 'file', label: 'Excel (.xlsx) ya CSV file chunein', hint: 'File ki pehli line me column ke naam hon. Ek column ka naam "Number" ho. File jaisi hai waisi hi save hogi. Pehle preview dikhega.' }],
+    onSave: async () => {
+      const file = $('fm').elements.f.files[0]; if (!file) throw new Error('File chunein'); const sheets = [];
+      if (/\.xlsx?$/i.test(file.name)) {
+        if (!window.XLSX) await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+        const wb = XLSX.read(await file.arrayBuffer());
+        wb.SheetNames.forEach(n => { const x = dcSheetRows(XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' })); if (x) sheets.push(Object.assign({ name: n }, x)); });
+      } else { const text = await file.text(), tab = text.indexOf('\t') >= 0, x = dcSheetRows(text.split(/\r?\n/).map(l => tab ? l.split('\t') : csvCells(l))); if (x) sheets.push(Object.assign({ name: file.name.replace(/\.[^.]+$/, '') }, x)); }
+      if (!sheets.length) throw new Error('File me koi line nahi mili');
+      if (!sheets.some(sh => sh.heads.some(h => /^(number|mobile|mobile no|phone)$/i.test(h)))) throw new Error('File me "Number" naam ka column nahi mila');
+      setTimeout(() => dcPreview(file.name, sheets), 0);
+    } });
+}
+async function dcPreview(fileName, sheets) {
+  const box = h => { $('pop').innerHTML = '<div class="overlay"><div class="modal" style="max-width:1050px">' + h + '</div></div>'; };
+  box('<h2>Preview ban raha hai…</h2><p class="muted" id="dcProg">File jaanchi ja rahi hai</p>');
+  const seen = new Set(); let done = 0; const total = sheets.reduce((a, sh) => a + sh.rows.length, 0);
+  try {
+    for (const sh of sheets) { sh.c = { new: 0, dup: 0, nonum: 0 };
+      for (let i = 0; i < sh.rows.length; i += 2000) { const part = sh.rows.slice(i, i + 2000), res = await dcAdd({ sheet: sh.name }, part, true);
+        (res.st || []).forEach((st, j) => { const k = dcPhone(part[j][sh.heads.find(h => /^(number|mobile|mobile no|phone)$/i.test(h))] || ''); if (st === 'new' && k && seen.has(k)) st = 'dup'; if (k) seen.add(k); sh.c[st] = (sh.c[st] || 0) + 1; });
+        done += part.length; const e = $('dcProg'); if (e) e.textContent = done + ' / ' + total + ' line jaanch li'; } }
+  } catch (e) { box('<h2>Preview nahi bana</h2><p class="neg">' + esc(e.message) + '</p><div style="text-align:right"><button class="b ghost" id="pvNo">Band karein</button></div>'); $('pvNo').onclick = closePop; return; }
+  box('<h2>Preview: ' + esc(fileName) + '</h2><p class="muted">Abhi kuch save nahi hua. Saari line save hongi. Jo number pehle se register hai, woh line "Duplicate" ban kar peeli dikhegi. Kuch delete nahi hoga.</p>' +
+    '<table><tr><th>Sheet</th><th class="n">Line</th><th class="n">Naye number</th><th class="n">Duplicate</th><th class="n">Bina sahi number</th></tr>' + sheets.map(sh => '<tr><td><b>' + esc(sh.name) + '</b></td><td class="n">' + sh.rows.length + '</td><td class="n">' + sh.c.new + '</td><td class="n">' + sh.c.dup + '</td><td class="n">' + sh.c.nonum + '</td></tr>').join('') + '</table>' +
+    sheets.map(sh => '<h3>' + esc(sh.name) + ': pehli ' + Math.min(5, sh.rows.length) + ' line</h3><div class="scroll"><table><tr>' + sh.heads.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr>' + sh.rows.slice(0, 5).map(r => '<tr>' + sh.heads.map(h => '<td>' + esc(r[h]) + '</td>').join('') + '</tr>').join('') + '</table></div>').join('') +
+    '<p id="pvErr" class="neg" hidden></p><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="b ghost" id="pvNo">Wapas</button><button class="b" id="pvOk">' + total + ' line upload karein</button></div>');
+  $('pvNo').onclick = closePop;
+  $('pvOk').onclick = async () => {
+    $('pvOk').disabled = true; $('pvNo').disabled = true; let up = 0; const tot = { new: 0, dup: 0, nonum: 0 };
+    try {
+      for (const sh of sheets) { let bid = '';
+        for (let i = 0; i < sh.rows.length; i += 1000) { const res = await dcAdd({ batch_id: bid, kind: 'file', file_name: fileName, sheet: sh.name, headers: sh.heads, start_row: i + 1 }, sh.rows.slice(i, i + 1000), false);
+          bid = res.batch_id; tot.new += res.new; tot.dup += res.dup; tot.nonum += res.nonum; up += Math.min(1000, sh.rows.length - i); $('pvOk').textContent = up + ' / ' + total + ' upload ho gayi'; } }
+      closePop(); toast(up + ' line upload: ' + tot.new + ' naye number, ' + tot.dup + ' duplicate'); DC.page = 0; DC.key = null; dcFetch(true);
+    } catch (e) { const er = $('pvErr'); er.hidden = false; er.textContent = up + ' line upload hui, phir ruk gaya: ' + e.message + '. Dobara upload karne par jo line pehle chali gayi woh duplicate ban jayengi.'; $('pvNo').disabled = false; DC.key = null; dcFetch(true); }
+  };
+}
+function dcManual() {
+  const fc = DC.facets || {}, src = Array.from(new Set((fc.source || []).map(x => x[0]).filter(Boolean).concat(S('sources'))));
+  form({ title: 'Data Center me manual entry', okText: 'Register karein', row: { Doer: ME.name || '' }, fields: [
+    { k: 'Number', label: 'Number (10 ank)', type: 'tel', must: 1 }, { k: 'Name', label: 'Name' }, { k: 'Firm', label: 'Firm' },
+    { k: 'NBD / CRR', label: 'NBD / CRR', type: 'select', opts: VERT }, { k: 'City', label: 'City' },
+    { k: 'Payment Mode', label: 'Payment Mode', type: 'select', opts: ['Credit', 'Cash', 'Agent', 'PDC'] }, { k: 'Agent Name', label: 'Agent Name' },
+    { k: 'Business Type', label: 'Business Type', type: 'select', opts: ['Retail', 'Wholeseller', 'B2B'] }, { k: 'Source', label: 'Source', type: 'select', opts: src }, { k: 'Doer', label: 'Doer' } ],
+    onSave: async v => {
+      const row = {}; DC_COLS.forEach(c => row[c[1]] = String(v[c[1]] == null ? '' : v[c[1]]).trim());
+      const d = await dcAdd({}, [row], true), st = (d.st || [])[0];
+      if (st === 'nonum') throw new Error('Number 10 ank ka nahi hai');
+      if (st === 'dup') throw new Error('Yeh number Data Center me pehle se register hai. Ek number ek hi baar register hota hai.');
+      await dcAdd({ kind: 'manual', file_name: 'Manual entry', sheet: 'Manual entry', headers: DC_COLS.map(c => c[1]), start_row: 0 }, [row], false);
+      toast('Number Data Center me register ho gaya'); DC.key = null; dcFetch(true);
+    } });
+}
+async function dcCsv() {
+  const sheetHead = DC.f.sheet && (DC.batches.find(b => b.sheet === DC.f.sheet && (b.headers || []).length) || {}).headers, heads = sheetHead || DC_COLS.map(c => c[1]), out = [];
+  if (DC.total > 100000) { toast('Bahut zyada line hain, pehle filter lagayein'); return; }
+  for (let i = 0; i < DC.total; i += 1000) { const { data, error } = await dcQuery(i, i + 999); if (error) { toast('Excel nahi bani: ' + error.message); return; } (data || []).forEach(r => out.push([(DC_ST[r.status] || ['', r.status])[1]].concat(heads.map((h, j) => sheetHead ? (r.cols || {})[h] : r[DC_COLS[j][0]]), [r.sheet, r.row_no || '', r.by_name, String(r.created_at || '').slice(0, 10)]))); toast(out.length + ' / ' + DC.total + ' line'); }
+  csv('data-center-console', ['Haal'].concat(heads, ['Sheet', 'Line', 'Kisne daala', 'Kab']), out);
+}
+function askRepeat(v, msg) {
+  $('pop').innerHTML = '<div class="overlay"><div class="modal"><h2>Yeh number pehle se register hai</h2><p>' + esc(msg) + '</p><p class="muted">Ek number Data Center me ek hi baar register hota hai. Aap ise repeat contact ki tarah us enquiry me jod sakte hain (NBD / CRR aur aapka note ke saath), taaki ginti rahe ki yeh kitni baar aaya.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="b ghost" id="rpNo">Rehne dein</button><button class="b" id="rpOk">Repeat contact jod dein</button></div></div></div>';
+  $('rpNo').onclick = closePop;
+  $('rpOk').onclick = async () => { $('rpOk').disabled = true; try { const r = (await enqAdd([Object.assign({}, v, { repeat: true })], false))[0] || {}; await reload('enquiries'); closePop(); render(); toast(r.msg || 'Repeat contact jud gaya'); } catch (e) { closePop(); toast('Nahi juda: ' + e.message); } };
+}
 function importClients() {
   form({ title: 'Excel se client paste karein', okText: 'Jod dein', fields: [{ k: 'v', type: 'area', must: 1, label: 'Excel se rows copy karke yahan paste karein', hint: 'Column isi order me: Company, Contact person, Mobile, Sheher, Kahan se, Exhibition / agent, Price range, Aakhri bill ki date (YYYY-MM-DD), Average order. Jis mobile ka client pehle se hai, woh dobara nahi judega.' }],
     onSave: async v => {
@@ -963,6 +1085,15 @@ document.addEventListener('click', async ev => {
   else if (d.do === 'csv-calls') csv('sales-interaction-' + F.cday, ['Date', 'Time', 'Firm', 'Connected', 'Result', 'Remark', 'Next follow-up', 'By'], live(D.calls).filter(k => dOf(k.call_at) === F.cday && (!AS || lc(k.by_code) === AS)).map(k => { const e = k.enquiry_id && D.enquiries.find(x => x.id === k.enquiry_id), c = k.client_id && clientOf(k.client_id); return [dOf(k.call_at), fmtT(k.call_at), e ? e.company : c ? c.company : '', k.connected ? 'Connected' : 'Not connected', k.result, k.note, k.next_date, k.by_name]; }));
   else if (d.do === 'client') editClient();
   else if (d.do === 'import') importClients();
+  else if (d.do === 'dc-clients') { F.dc = ''; render(); }
+  else if (d.do === 'dc-console') { F.dc = 'console'; render(); }
+  else if (d.do === 'dc-import') dcImport();
+  else if (d.do === 'dc-manual') dcManual();
+  else if (d.do === 'dc-csv') dcCsv();
+  else if (d.do === 'dc-prev') { DC.page = Math.max(0, DC.page - 1); render(); }
+  else if (d.do === 'dc-next') { DC.page++; render(); }
+  else if (d.do === 'dc-dups') { DC.f.status = 'dup'; DC.page = 0; render(); }
+  else if (d.do === 'dc-clear') { Object.keys(DC.f).forEach(k => DC.f[k] = ''); DC.page = 0; render(); }
   else if (d.do === 'print') window.print();
   else if (d.do === 'person') editPerson();
   else if (d.do === 'task') editTask();
@@ -974,7 +1105,7 @@ document.addEventListener('click', async ev => {
   else if (d.do === 'csv-enq') csv('sales-enquiries', ['No', 'Date', 'Firm', 'Contact person', 'Mobile', 'City', 'NBD / CRR', 'Source', 'Stage', 'Reason', 'Calling person', 'Follow-ups', 'Next follow-up', 'Sales person', 'Entered by'], enqList().map(e => [e.enq_no, e.enq_date, e.company, e.contact, e.phone, e.city, e.vertical, e.source, STAGE_HI[e.stage], e.lost_reason, e.coord_name, e.fu_done, e.next_date, e.exec_name, e.by_name]));
   else if (d.do === 'csv-rep') csv('sales-meca-' + F.from + '-' + F.to, ['Sales person', 'Target', 'Meetings', 'Conversion %', 'Clients', 'Avg sale', 'Orders', 'Revenue'], peopleWith('executive').map(p => { const m = monthData('@range', p.code), a = meca(m.meets, m.orders), t = D.targets.find(x => x.code.toLowerCase() === p.code && x.month === F.mon) || {}; return [p.name, t.target || '', a.m, Math.round(a.cr), a.clients, Math.round(a.avg), a.n, a.rev]; }));
 });
-document.addEventListener('change', ev => { const f = ev.target.dataset && ev.target.dataset.f; if (f) { F[f] = ev.target.value; render(); } if (ev.target.id === 'asSel') { AS = ev.target.value; render(); } });
+document.addEventListener('change', ev => { const dk = ev.target.dataset && ev.target.dataset.dcf; if (dk) { DC.f[dk] = ev.target.value; DC.page = 0; render(); return; } if (ev.target.id === 'dcq') { DC.f.q = ev.target.value; DC.page = 0; render(); return; } const f = ev.target.dataset && ev.target.dataset.f; if (f) { F[f] = ev.target.value; render(); } if (ev.target.id === 'asSel') { AS = ev.target.value; render(); } });
 document.addEventListener('input', ev => { if (ev.target.id === 'fq') { F.q = ev.target.value; clearTimeout(F.t); F.t = setTimeout(() => { render(); const e = $('fq'); e.focus(); e.setSelectionRange(e.value.length, e.value.length); }, 250); } });
 
 /* ---------- start ---------- */
@@ -991,8 +1122,8 @@ document.addEventListener('input', ev => { if (ev.target.id === 'fq') { F.q = ev
   $('who').textContent = w.name + (w.code ? ' (' + w.code + ')' : '');
   $('roleChip').textContent = admin ? 'Admin' : (roles.map(r => ROLE_HI[r]).join(', ') || 'Sales team');
   if (ME.seesAll) { $('asWrap').hidden = false; $('asSel').innerHTML = '<option value="">Sabka</option>' + D.people.filter(p => p.active).map(p => '<option value="' + p.code + '">' + esc(p.name) + '</option>').join(''); }
-  if (!admin && !TABS.some(t => t[2] && can(t[2]))) { $('main').innerHTML = '<div class="card">Sales Desk ka koi hissa abhi aapko nahi diya gaya hai. Admin se ERP ke Manage me right maangein.</div>'; return; }
-  if (!can(TAB)) { const f = TABS.find(t => t[2] && can(t[2])); if (f) TAB = f[0]; }   // no "Aaj ka kaam" right: open the first tab he holds
+  if (!admin && !can('dcview') && !TABS.some(t => t[2] && can(t[2]))) { $('main').innerHTML = '<div class="card">Sales Desk ka koi hissa abhi aapko nahi diya gaya hai. Admin se ERP ke Manage me right maangein.</div>'; return; }
+  if (!can(TAB)) { const f = TABS.find(t => t[2] && (can(t[2]) || (t[0] === 'data' && can('dcview')))); if (f) TAB = f[0]; }   // no "Aaj ka kaam" right: open the first tab he holds
   if (!ME.seesAll) AS = ME.code;            // an employee sees his own lines everywhere; the administrator sees all
   render();
 })();
