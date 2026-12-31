@@ -52,7 +52,7 @@ let rows = [];
 function say(text, bad){ $('msg').textContent = text; $('msg').className = bad ? 'bad' : 'ok'; }
 
 function draw(){
-  const S = Portal.SYSTEMS;
+  const S = Portal.SYSTEMS.filter(s => !s.open);   // open systems sabko milte hain, tick nahi
   $('grid').innerHTML = '<tr><th>Code</th><th>Employee</th>' + S.map(s => '<th class="c">' + esc(s.name) + '</th>').join('') + '</tr>' +
     (rows.map(r => '<tr><td><strong>' + esc(r.code.toUpperCase()) + '</strong></td><td>' + esc(r.name) + '</td>' +
       S.map(s => '<td class="c"><input type="checkbox" data-code="' + esc(r.code) + '" data-sys="' + s.key + '" ' + (r.systems.includes(s.key) ? 'checked' : '') + ' disabled' +

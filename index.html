@@ -80,7 +80,7 @@ async function showApp(sess){
   $('whoami').textContent = (admin ? 'Admin' : 'Employee') + ' · ' + w.name + (w.code && !admin ? ' (' + w.code + ')' : '');
   $('pTitle').textContent = admin ? 'ERP Dashboard' : 'My Systems';
   $('pSub').textContent = admin ? 'Every system, and who can open what.' : 'Only the systems the admin has given you.';
-  const tiles = Portal.SYSTEMS.filter(s => list.includes(s.key) || (s.key === 'crm' && list.includes('crm_view')));   // crm_view = CRM FMS sirf dekhna
+  const tiles = Portal.SYSTEMS.filter(s => list.includes(s.key) || (s.open && !!w.code) || (s.key === 'crm' && list.includes('crm_view')));   // crm_view = CRM FMS sirf dekhna
   if (admin) tiles.push({ key:'access', name:'Access', tag:'Admin', href:'access.html', text:'Choose which employee can open which system.' });
   $('tiles').innerHTML = tiles.map(s =>
     '<a class="tile" href="' + s.href + '"><span class="tag">' + esc(s.tag) + '</span><h2>' + esc(s.name) + '</h2><p>' + esc(s.text) + '</p><span class="go">Open ' + esc(s.name) + ' →</span></a>'

@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Help Desk · Miss Shelly</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://qijcsqirxrzcabqhkagb.supabase.co" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Open+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../portal.css">
+<style>
+/* Stree ki cream theme + Miss Shelly ka gulabi rang */
+:root{--rose:#a8476b;--rose-2:#c96f8f;--rose-soft:#f8e4eb;--rose-pale:#fdf4f7;--green:#2e7d4f;--blue:#2f6fb3;--red:#b3261e;--black:#2b2b2b}
+.wrap{max-width:1100px;margin:0 auto;padding:22px 18px 60px}
+.hero{display:flex;gap:18px;align-items:center;background:linear-gradient(120deg,var(--rose-pale),#fffdf9 60%);border:1px solid #efcfdb;border-radius:22px;padding:18px 22px;margin-bottom:18px}
+.hero svg{flex:0 0 auto}
+.bubble{position:relative;background:#fff;border:1px solid #efcfdb;border-radius:18px;padding:14px 16px;flex:1;min-width:0}
+.bubble:before{content:"";position:absolute;left:-9px;top:26px;width:16px;height:16px;background:#fff;border-left:1px solid #efcfdb;border-bottom:1px solid #efcfdb;transform:rotate(45deg)}
+.bubble h2{font-family:"DM Serif Display",serif;font-weight:400;font-size:26px;margin:0 0 4px;color:var(--rose)}
+.bubble p{margin:0 0 12px;color:var(--muted)}
+.b{border:1px solid var(--line);background:#fff;border-radius:12px;padding:9px 16px;cursor:pointer;font-weight:600;color:var(--ink)}
+.b:hover{background:var(--gold-pale)}
+.b.rose{background:var(--rose);border-color:var(--rose);color:#fff}
+.b.rose:hover{background:#933c5c}
+.b.ok{background:#e4f3ea;border-color:#b9dcc6;color:#1f5c39}
+.b.sm{padding:6px 12px;font-size:13px}
+.b:disabled{opacity:.55;cursor:default}
+.b:focus-visible,textarea:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:600;color:var(--muted)}
+.tabs button.on{background:var(--rose-soft);border-color:#e6b9c9;color:var(--rose)}
+.dot{display:inline-block;min-width:20px;padding:1px 6px;margin-left:6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;text-align:center}
+.tk{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;cursor:pointer;display:block;width:100%;text-align:left;font:inherit;color:inherit}
+.tk:hover{border-color:var(--rose-2)}
+.tk .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tk .no{font-weight:700;color:var(--rose)}
+.tk .pb{margin:6px 0 4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tk small,.muted{color:var(--muted)}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid transparent;white-space:nowrap}
+.z-green{background:#e4f3ea;color:var(--green);border-color:#b9dcc6}
+.z-blue{background:#e3eefa;color:var(--blue);border-color:#b9d2ee}
+.z-red{background:#fbe6e4;color:var(--red);border-color:#f0bdb8}
+.z-black{background:var(--black);color:#fff}
+.z-wait{background:var(--gold-pale);color:#6b5326;border-color:var(--line)}
+.s-open{background:#fff;border-color:var(--line);color:var(--muted)}
+.s-resolved{background:var(--rose-soft);color:var(--rose);border-color:#e6b9c9}
+.s-closed{background:#eee;color:#555}
+.need{color:var(--rose);font-weight:700;font-size:13px}
+.empty{padding:26px;text-align:center;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:16px}
+.ov{position:fixed;inset:0;background:rgba(42,32,23,.45);display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;overflow:auto;z-index:50}
+.modal{background:#fffdf9;border-radius:22px;width:100%;max-width:640px;border:1px solid #efcfdb;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.mh{display:flex;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--rose-pale);border-radius:22px 22px 0 0}
+.mh h3{margin:0;font-size:17px;flex:1;min-width:0}
+.mb{padding:16px 18px}
+.msg{display:flex;gap:8px;margin-bottom:12px;align-items:flex-end}
+.msg.me{flex-direction:row-reverse}
+.msg .bub{max-width:82%;background:#fff;border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:9px 12px;white-space:pre-wrap;word-break:break-word}
+.msg.me .bub{background:var(--rose-soft);border-color:#e6b9c9;border-radius:16px 16px 4px 16px}
+.msg .bub.sys{background:var(--gold-pale)}
+.msg .who{font-size:12px;color:var(--muted);margin-bottom:2px;font-weight:600}
+.msg .tag{font-size:12px;font-weight:700;color:var(--rose);display:block;margin-bottom:2px}
+.ph{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ph img{width:92px;height:92px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in}
+.ph .x{position:relative}
+.ph .x button{position:absolute;top:-6px;right:-6px;border:0;background:var(--red);color:#fff;border-radius:50%;width:22px;height:22px;cursor:pointer;line-height:1}
+textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;background:#fff;min-height:84px;resize:vertical}
+select,input[type=datetime-local]{width:100%}
+label.l{display:block;font-weight:600;margin:12px 0 5px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.err{background:#fbe6e4;border:1px solid #f0bdb8;color:#7a1b15;border-radius:12px;padding:9px 12px;margin-top:10px}
+.info{background:var(--gold-pale);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:12px;font-size:14px}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;background:var(--card)}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+th{background:var(--gold-pale);font-size:13px}
+td.n,th.n{text-align:right}
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+#zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:80;cursor:zoom-out}
+#zoom img{max-width:94vw;max-height:94vh;border-radius:8px}
+@media(max-width:600px){.hero{flex-direction:column;text-align:center}.bubble:before{display:none}.msg .bub{max-width:92%}}
+</style>
+</head>
+<body>
+<header class="top"><h1>HELP DESK</h1><span class="sp"></span><span class="who" id="who"></span><a class="btn sm" href="../">← Dashboard</a></header>
+<div class="wrap"><div id="main"><div class="empty">Khul raha hai…</div></div></div>
+<div id="layer"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../mto/config.js"></script>
+<script src="../portal.js"></script>
+<script>
+/* =====================================================================
+   HELP DESK · Miss Shelly
+   Data: Supabase (help_tickets, help_messages, help_photos, help_settings).
+   Page khud kuch nahi likhta: maangna, jawab, hal, maan lena, sab database ke function se.
+   Link ke aage ?demo=1 : nakli data, sirf isi browser me.
+   ===================================================================== */
+const DEMO=/[?&]demo/.test(location.search);
+const $=s=>document.querySelector(s);
+const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dt=v=>v?new Date(v).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
+const no=t=>'HT-'+String(t.id).padStart(4,'0');
+let BOT='Miss Shelly', me={code:'',name:'',dept:'',admin:false}, tab='forme', S={tickets:[],people:[]}, sb=null;
+
+const DOLL=(w=120)=>`<svg width="${w}" height="${w*1.15}" viewBox="0 0 120 138" role="img" aria-label="${h(BOT)}">
+  <ellipse cx="60" cy="132" rx="34" ry="5" fill="#000" opacity=".08"/>
+  <path d="M28 138c0-26 14-40 32-40s32 14 32 40z" fill="#a8476b"/><path d="M48 99c4 8 20 8 24 0l-4 20H52z" fill="#f8e4eb"/>
+  <circle cx="60" cy="118" r="2.6" fill="#f1dfb8"/><circle cx="60" cy="128" r="2.6" fill="#f1dfb8"/>
+  <circle cx="24" cy="46" r="13" fill="#3a2418"/><circle cx="96" cy="46" r="13" fill="#3a2418"/>
+  <circle cx="60" cy="56" r="36" fill="#f6d3b8"/>
+  <path d="M24 54c0-24 16-38 36-38s36 14 36 38c-8-14-22-20-36-20s-28 6-36 20z" fill="#3a2418"/>
+  <circle cx="60" cy="43" r="2.4" fill="#b3261e"/>
+  <ellipse cx="46" cy="60" rx="4" ry="5.4" fill="#2a2017"/><ellipse cx="74" cy="60" rx="4" ry="5.4" fill="#2a2017"/>
+  <circle cx="47.4" cy="58" r="1.4" fill="#fff"/><circle cx="75.4" cy="58" r="1.4" fill="#fff"/>
+  <circle cx="38" cy="70" r="5.5" fill="#f2a7b8" opacity=".7"/><circle cx="82" cy="70" r="5.5" fill="#f2a7b8" opacity=".7"/>
+  <path d="M51 73c5 6 13 6 18 0" fill="none" stroke="#a8476b" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M22 60c-2-28 16-46 38-46s40 18 38 46" fill="none" stroke="#8c6b3a" stroke-width="4" stroke-linecap="round"/>
+  <rect x="15" y="54" width="11" height="20" rx="5.5" fill="#8c6b3a"/><rect x="94" y="54" width="11" height="20" rx="5.5" fill="#8c6b3a"/>
+  <path d="M20 74c0 12 12 16 26 15" fill="none" stroke="#8c6b3a" stroke-width="3" stroke-linecap="round"/><circle cx="48" cy="89" r="4" fill="#8c6b3a"/>
+</svg>`;
+
+/* ---------- Samay aur zone ---------- */
+const HOURS={green:9,blue:18,red:27};
+function addBiz(from,mins){ // 10:00-19:00, Somvar-Shanivar (database ke crm_add_biz jaisa)
+  let d=new Date(from),left=mins;
+  for(let g=0;g<5000;g++){
+    const s=new Date(d);s.setHours(10,0,0,0);const e=new Date(d);e.setHours(19,0,0,0);
+    if(d.getDay()===0||d>=e){d.setDate(d.getDate()+1);d.setHours(10,0,0,0);continue}
+    if(d<s)d=s; const room=(e-d)/60000; if(left<=room)return new Date(d.getTime()+left*60000); left-=room;d=new Date(e);
+  } return d;
+}
+const ZL={green:'Green · 9 ghante me hal',blue:'Blue · 18 ghante me hal',red:'Red · der se hal',black:'Black · koi hal nahi',wait:'Samay chal raha hai'};
+function zone(t){
+  if(t.resolved_at){const a=new Date(t.resolved_at);return a<=new Date(t.due_green)?'green':a<=new Date(t.due_blue)?'blue':'red'}
+  return new Date()>new Date(t.due_red)?'black':'wait';
+}
+function zoneChip(t){
+  const z=zone(t); let l=ZL[z];
+  if(z==='wait'){const n=new Date();l=n<=new Date(t.due_green)?'Green tak: '+dt(t.due_green):n<=new Date(t.due_blue)?'Blue tak: '+dt(t.due_blue):'Red tak: '+dt(t.due_red)}
+  return `<span class="chip z-${z}">${h(l)}</span>`;
+}
+const SL={open:'Khuli',resolved:'Hal · haan ka intezaar',closed:'Band'};
+const stChip=t=>`<span class="chip s-${t.status}">${SL[t.status]}</span>`;
+
+/* ---------- Data ---------- */
+const TEXT_OK=p=>{const s=String(p||'').trim().replace(/\s+/g,' ');return s.length>=25&&s.split(' ').length>=5};
+const api=DEMO?(()=>{ // nakli backend: wahi niyam, sirf is browser me
+  const K='hd_demo',get=()=>JSON.parse(localStorage.getItem(K)||'{"t":[],"m":[],"p":[],"seq":0}'),put=d=>localStorage.setItem(K,JSON.stringify(d));
+  const PEOPLE=[{code:'sl05',name:'Doli Patel',dept:'CRM'},{code:'sl22',name:'Naresh Parmar',dept:'Production'},{code:'sl13',name:'Komal Shah',dept:'MTO'}];
+  const msg=(d,tid,kind,body,photos)=>{const id=++d.seq;d.m.push({id,ticket_id:tid,at:new Date().toISOString(),by_code:me.code,by_name:me.name,kind,body:(body||'').trim(),n_photos:(photos||[]).length});
+    (photos||[]).forEach(x=>d.p.push({id:++d.seq,message_id:id,ticket_id:tid,data:x}));const t=d.t.find(x=>x.id===tid);t.last_at=new Date().toISOString();t.last_by=me.code};
+  const mine=t=>me.admin||t.from_code===me.code||t.to_code===me.code;
+  return {
+    demoPeople:PEOPLE,
+    async tickets(){return get().t.filter(mine).sort((a,b)=>b.last_at.localeCompare(a.last_at))},
+    async messages(id){return get().m.filter(x=>x.ticket_id===id)},
+    async photos(id){return get().p.filter(x=>x.ticket_id===id)},
+    async people(){return PEOPLE.filter(p=>p.code!==me.code)},
+    async create(to,problem,photos){if(problem.trim().length<15)throw Error('Apni problem thodi aur saaf likhiye (kam se kam 15 akshar).');
+      const d=get(),id=d.t.length?Math.max(...d.t.map(x=>x.id))+1:1,now=new Date(),p=PEOPLE.find(x=>x.code===to);
+      d.t.push({id,created_at:now.toISOString(),from_code:me.code,from_name:me.name,from_dept:me.dept,to_code:to,to_name:to==='shelly'?BOT:p.name,problem:problem.trim(),status:'open',promised_at:null,first_reply_at:null,resolved_at:null,closed_at:null,reopened:0,
+        due_green:addBiz(now,HOURS.green*60).toISOString(),due_blue:addBiz(now,HOURS.blue*60).toISOString(),due_red:addBiz(now,HOURS.red*60).toISOString(),last_at:now.toISOString()});
+      msg(d,id,'ask',problem,photos);put(d);return id},
+    async reply(id,text,photos,promised){const d=get(),t=d.t.find(x=>x.id===id);if(t.status==='closed')throw Error('Yeh ticket band ho chuki hai.');
+      if((text||'').trim().length<2&&!(photos||[]).length&&!promised)throw Error('Kuch likhiye ya photo jodiye.');
+      if(promised){if(me.code!==t.to_code)throw Error('Tareekh wahi de sakta hai jisse madad maangi gayi hai.');if(new Date(promised)<new Date())throw Error('Tareekh aage ki honi chahiye.');t.promised_at=promised}
+      if(me.code===t.to_code&&!t.first_reply_at)t.first_reply_at=new Date().toISOString();msg(d,id,promised?'deadline':'reply',text,photos);put(d)},
+    async resolve(id,remark,photos){const d=get(),t=d.t.find(x=>x.id===id);if(me.code!==t.to_code)throw Error('Hal wahi kar sakta hai jisse madad maangi gayi hai.');
+      if(!(photos||[]).length&&!TEXT_OK(remark))throw Error('Poora likhiye ki kaam kaise hua (kam se kam 5 shabd, 25 akshar), ya photo jodiye. "Done", "ho gaya" jaisa remark nahi chalega.');
+      t.status='resolved';t.resolved_at=new Date().toISOString();msg(d,id,'resolve',remark,photos);put(d)},
+    async ack(id,ok,text){const d=get(),t=d.t.find(x=>x.id===id);if(me.code!==t.from_code)throw Error('Yeh wahi kar sakta hai jisne madad maangi thi.');
+      if(ok){t.status='closed';t.closed_at=new Date().toISOString();msg(d,id,'ack',text||'Haan, meri problem hal ho gayi.')}
+      else{if((text||'').trim().length<15)throw Error('Likhiye ki kya baaki hai (kam se kam 15 akshar).');t.status='open';t.resolved_at=null;t.reopened++;msg(d,id,'reopen',text)}put(d)},
+    async purge(){}
+  };
+})():{
+  async tickets(){const {data,error}=await sb.from('help_tickets').select('*').order('last_at',{ascending:false}).limit(1000);if(error)throw error;return data},
+  async messages(id){const {data,error}=await sb.from('help_messages').select('*').eq('ticket_id',id).order('id');if(error)throw error;return data},
+  async photos(id){const {data,error}=await sb.from('help_photos').select('id,message_id,data').eq('ticket_id',id).order('id');if(error)throw error;return data},
+  async people(){const {data,error}=await sb.rpc('help_people');if(error)throw error;return data||[]},
+  async create(to,problem,photos){const {data,error}=await sb.rpc('help_create',{p_to:to,p_problem:problem,p_photos:photos.length?photos:null});if(error)throw Error(error.message);return data},
+  async reply(id,text,photos,promised){const {error}=await sb.rpc('help_reply',{p_ticket:id,p_text:text,p_photos:photos.length?photos:null,p_promised:promised||null});if(error)throw Error(error.message)},
+  async resolve(id,remark,photos){const {error}=await sb.rpc('help_resolve',{p_ticket:id,p_remark:remark,p_photos:photos.length?photos:null});if(error)throw Error(error.message)},
+  async ack(id,ok,text){const {error}=await sb.rpc('help_ack',{p_ticket:id,p_ok:ok,p_text:text||null});if(error)throw Error(error.message)},
+  async purge(){try{await sb.rpc('help_purge')}catch(e){}}
+};
+
+/* ---------- Photo: chhoti karke bhejna (1280px tak) ---------- */
+async function shrink(file){
+  const img=await createImageBitmap(file); let q=0.72,max=1280,out;
+  for(let i=0;i<4;i++){
+    const k=Math.min(1,max/Math.max(img.width,img.height)),cv=Object.assign(document.createElement('canvas'),{width:Math.round(img.width*k),height:Math.round(img.height*k)});
+    const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(img,0,0,cv.width,cv.height);
+    out=cv.toDataURL('image/jpeg',q); if(out.length<520000)return out; q-=0.14;max=Math.round(max*0.8);
+  }
+  if(out.length>=590000)throw Error('Yeh photo bahut badi hai. Chhoti photo ya screenshot ka hissa bhejiye.'); return out;
+}
+// Ek photo-chooser: box = {list:[]} ; el = jahan chhoti tasveerein dikhni hain
+function photoPicker(box,id){
+  return `<div class="row" style="margin-top:8px"><label class="b sm" style="cursor:pointer">📎 Screenshot / photo jodein<input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-pick="${id}"></label><small class="muted">4 tak</small></div><div class="ph" id="ph_${id}"></div>`;
+}
+const PICK={};
+function drawPick(id){const el=document.getElementById('ph_'+id);if(el)el.innerHTML=(PICK[id]||[]).map((d,i)=>`<div class="x"><img src="${d}" alt="Jodi hui photo ${i+1}" data-zoom><button type="button" data-unpick="${id}|${i}" aria-label="Photo hatayein">×</button></div>`).join('')}
+
+/* ---------- Suchi ---------- */
+const needs=t=>t.status==='open'&&t.to_code===me.code?'Aapka jawab baaki hai':t.status==='resolved'&&t.from_code===me.code?'Aap batayein: hal hua ya nahi':'';
+function card(t){
+  return `<button class="tk" data-open="${t.id}"><div class="top"><span class="no">${no(t)}</span>${stChip(t)}${zoneChip(t)}${t.reopened?`<span class="chip z-red">Dobara khuli ×${t.reopened}</span>`:''}</div>
+    <div class="pb">${h(t.problem)}</div>
+    <small><b>${h(t.from_name)}</b>${t.from_dept?' ('+h(t.from_dept)+')':''} → <b>${h(t.to_name)}</b> · ${dt(t.created_at)}${t.promised_at&&t.status==='open'?' · <b>Vaada: '+dt(t.promised_at)+'</b>':''}</small>
+    ${needs(t)?`<div class="need">● ${needs(t)}</div>`:''}</button>`;
+}
+function lists(){
+  const T=S.tickets;
+  return {forme:T.filter(t=>t.to_code===me.code),mine:T.filter(t=>t.from_code===me.code),all:T};
+}
+function render(){
+  $('#who').textContent=me.name+(me.dept?' · '+me.dept:'')+(DEMO?' · DEMO':'');
+  const L=lists(), nF=L.forme.filter(t=>t.status==='open').length, nM=L.mine.filter(t=>t.status==='resolved').length, nB=me.admin?L.all.filter(t=>zone(t)==='black').length:0;
+  const tabs=[['forme',me.admin?BOT+' se maangi gayi':'Mujhse maangi gayi',nF],['mine','Maine maangi',nM]]; if(me.admin)tabs.push(['all','Sab tickets',0],['report','Report & Alarm',nB]);
+  if(!tabs.some(x=>x[0]===tab))tab='forme';
+  const demo=DEMO?`<div class="info"><b>DEMO</b> · nakli data, sirf is browser me. Kiski tarah dekhna hai: <select id="demoMe" style="width:auto">${[...api.demoPeople,{code:'shelly',name:'Admin ('+BOT+')'}].map(p=>`<option value="${p.code}" ${p.code===me.code?'selected':''}>${h(p.name)}</option>`).join('')}</select></div>`:'';
+  const body=tab==='report'?report():(L[tab].map(card).join('')||`<div class="empty">${tab==='mine'?'Aapne abhi koi madad nahi maangi.':'Yahan abhi koi ticket nahi hai.'}</div>`);
+  $('#main').innerHTML=demo+`<div class="hero">${DOLL(118)}<div class="bubble"><h2>Namaste ${h(me.name.split(' ')[0])}!</h2>
+      <p>Main <b>${h(BOT)}</b> hoon. Kaam me koi dikkat ho ya kisi se madad chahiye, mujhe bataiye. Main use sahi vyakti tak pahuncha dungi aur poora record rakhungi.</p>
+      <button class="b rose" id="new">+ Madad maangein</button></div></div>
+    <div class="tabs" role="tablist">${tabs.map(([k,l,n])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?'on':''}" data-tab="${k}">${h(l)}${n?`<span class="dot">${n}</span>`:''}</button>`).join('')}</div>${body}`;
+}
+
+/* ---------- Report & Alarm (sirf Admin) ---------- */
+function report(){
+  const T=S.tickets, by={};
+  for(const t of T){const p=by[t.to_code]||(by[t.to_code]={name:t.to_name,n:0,green:0,blue:0,red:0,black:0,wait:0,re:0});p.n++;p[zone(t)]++;p.re+=t.reopened}
+  const alarm=T.filter(t=>t.status!=='closed'&&(zone(t)==='black'||(t.status==='open'&&new Date()>new Date(t.due_blue)))).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+  const stuck=T.filter(t=>t.status==='resolved');
+  return `<div class="legend"><span class="chip z-green">Green: 9 kaam ke ghante me hal</span><span class="chip z-blue">Blue: 18 ghante me</span><span class="chip z-red">Red: 27 ghante me ya der se</span><span class="chip z-black">Black: 27 ghante baad bhi hal nahi</span></div>
+   <div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 8px;color:var(--red)">Alarm · der ho rahi hai (${alarm.length})</h3>${alarm.map(card).join('')||'<div class="muted">Abhi koi ticket der me nahi hai.</div>'}</div>
+   <div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 8px">Hal ho gayi, par maangne wale ne "haan" nahi kaha (${stuck.length})</h3>${stuck.map(card).join('')||'<div class="muted">Koi nahi.</div>'}</div>
+   <div class="card"><h3 style="margin:0 0 8px">Kaun kaise madad karta hai</h3><div class="scroll"><table><tr><th>Jisse madad maangi gayi</th><th class="n">Kul ticket</th><th class="n">Green</th><th class="n">Blue</th><th class="n">Red</th><th class="n">Black</th><th class="n">Abhi samay me</th><th class="n">Dobara khuli</th></tr>
+     ${Object.values(by).sort((a,b)=>b.black-a.black||b.red-a.red||b.n-a.n).map(p=>`<tr><td><b>${h(p.name)}</b></td><td class="n">${p.n}</td><td class="n">${p.green}</td><td class="n">${p.blue}</td><td class="n">${p.red}</td><td class="n">${p.black?`<b style="color:var(--red)">${p.black}</b>`:0}</td><td class="n">${p.wait}</td><td class="n">${p.re}</td></tr>`).join('')||'<tr><td colspan="8" class="muted">Abhi koi ticket nahi.</td></tr>'}</table></div>
+     <p class="muted" style="margin:10px 0 0;font-size:13px">Yahan koi minus score nahi hai. Yeh sirf dikhata hai ki kaun madad ki request ka jawab kitni jaldi deta hai. Band ticket band hone ke 30 din baad hat jaati hai.</p></div>`;
+}
+
+/* ---------- Nayi madad (Miss Shelly poochhti hai) ---------- */
+function openNew(){
+  PICK.new=[];
+  const opts=`<option value="">— chuniye —</option><option value="shelly">${h(BOT)}</option>`+S.people.map(p=>`<option value="${h(p.code)}">${h(p.name)}${p.dept?' · '+h(p.dept):''}</option>`).join('');
+  $('#layer').innerHTML=`<div class="ov" id="ov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="nh"><div class="mh">${DOLL(44)}<h3 id="nh">${h(BOT)} · nayi madad</h3><button class="b sm" data-close>Band karein</button></div>
+    <form class="mb" id="newf">
+      <div class="msg"><div><div class="who">${h(BOT)}</div><div class="bub">Aapko kya dikkat aa rahi hai? Seedha aur saaf likhiye: kya hua, kis kaam me, kab se.</div></div></div>
+      <label class="l" for="np">Aapki problem</label><textarea id="np" required placeholder="Jaise: Order SO-3749 ka maal QC se nahi nikla, customer ko kal bhejna hai."></textarea>
+      <div class="msg" style="margin-top:14px"><div><div class="who">${h(BOT)}</div><div class="bub">Is kaam me aapko kisse madad chahiye?</div></div></div>
+      <label class="l" for="nt">Kisse madad chahiye</label><select id="nt" required>${opts}</select>
+      <div class="msg" style="margin-top:14px"><div><div class="who">${h(BOT)}</div><div class="bub">Screenshot ya photo ho to jod dijiye, samajhna aasaan hoga. (Zaroori nahi)</div></div></div>
+      ${photoPicker(PICK,'new')}
+      <div id="nerr"></div>
+      <div class="row"><button class="b rose" id="nsend">Madad ki request bhejein</button><small class="muted">Jawab ka samay: 9 kaam ke ghante (Green)</small></div>
+    </form></div></div>`;
+  $('#np').focus();
+  $('#newf').onsubmit=async e=>{e.preventDefault();const b=$('#nsend');b.disabled=true;b.textContent='Bhej rahi hoon…';
+    try{const id=await api.create($('#nt').value,$('#np').value,PICK.new);await reload();tab='mine';render();openTicket(id)}
+    catch(err){$('#nerr').innerHTML=`<div class="err" role="alert">${h(err.message)}</div>`;b.disabled=false;b.textContent='Madad ki request bhejein'}};
+}
+
+/* ---------- Ek ticket ki baat-cheet ---------- */
+const KT={ask:'Madad maangi',reply:'',deadline:'Kab tak ho jayega',resolve:'Hal ho gaya ✓',ack:'Maan liya: hal ho gaya',reopen:'Abhi baaki hai (dobara khuli)'};
+async function openTicket(id){
+  const t=S.tickets.find(x=>x.id===id); if(!t)return; PICK.tk=[];
+  $('#layer').innerHTML=`<div class="ov" id="ov"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="th"><div class="mh">${DOLL(44)}<h3 id="th">${no(t)} · ${h(t.from_name)} → ${h(t.to_name)}</h3><button class="b sm" data-close>Band karein</button></div><div class="mb" id="tb"><div class="empty">Khul raha hai…</div></div></div></div>`;
+  let ms,ps; try{[ms,ps]=await Promise.all([api.messages(id),api.photos(id)])}catch(e){$('#tb').innerHTML=`<div class="err">${h(e.message)}</div>`;return}
+  const iHelp=t.to_code===me.code, iAsk=t.from_code===me.code;
+  const chat=ms.map(m=>{const mine=m.by_code===me.code, pp=ps.filter(p=>p.message_id===m.id);
+    return `<div class="msg ${mine?'me':''}"><div style="min-width:0"><div class="who">${h(m.by_name)} · ${dt(m.at)}</div><div class="bub ${m.kind==='reply'||m.kind==='ask'?'':'sys'}">${KT[m.kind]?`<span class="tag">${KT[m.kind]}${m.kind==='deadline'&&t.promised_at?': '+dt(t.promised_at):''}</span>`:''}${h(m.body)}${pp.length?`<div class="ph">${pp.map((p,i)=>`<img src="${p.data}" alt="Photo ${i+1}" data-zoom>`).join('')}</div>`:''}</div></div></div>`}).join('');
+  let act='';
+  if(t.status==='closed') act=`<div class="info">Yeh ticket band hai (${dt(t.closed_at)}). Band hone ke 30 din baad yeh apne aap hat jaayegi.</div>`;
+  else if(!iHelp&&!iAsk) act=`<div class="info">Aap ise sirf dekh sakte hain.</div>`;
+  else{
+    const ackBox=iAsk&&t.status==='resolved'?`<div class="info"><b>${h(t.to_name)}</b> ne kaha hai ki kaam ho gaya. Kya aapki problem hal ho gayi? Aapke "haan" kehne par hi ticket band hogi.<div class="row"><button class="b ok" data-ack="1">Haan, hal ho gayi</button><button class="b" data-ack="0">Nahi, abhi baaki hai</button></div></div>`:'';
+    act=ackBox+`<label class="l" for="tx">${iHelp&&t.status==='open'?'Jawab, ya kaam kaise hua':'Aapka jawab'}</label><textarea id="tx" placeholder="Yahan likhiye…"></textarea>${photoPicker(PICK,'tk')}
+      ${iHelp&&t.status==='open'?`<label class="l" for="pr">Kab tak ho jayega? (chahein to tareekh dein)</label><input type="datetime-local" id="pr">`:''}
+      <div id="terr"></div><div class="row"><button class="b" data-send>Jawab bhejein</button>${iHelp&&t.status==='open'?`<button class="b rose" data-resolve>Hal ho gaya ✓</button>`:''}</div>
+      ${iHelp&&t.status==='open'?`<small class="muted" style="display:block;margin-top:8px">"Hal ho gaya" ke liye poora likhiye ki kaam kaise hua (kam se kam 5 shabd), ya photo jodiye. "Done" jaisa remark nahi chalega.</small>`:''}`;
+  }
+  $('#tb').innerHTML=`<div class="top" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${stChip(t)}${zoneChip(t)}${t.promised_at&&t.status==='open'?`<span class="chip z-wait">Vaada: ${dt(t.promised_at)}</span>`:''}</div>${chat}<hr style="border:0;border-top:1px solid var(--line);margin:14px 0">${act}`;
+  const fail=e=>{$('#terr').innerHTML=`<div class="err" role="alert">${h(e.message)}</div>`};
+  const done=async()=>{await reload();render();openTicket(id)};
+  $('#tb').onclick=async e=>{
+    const b=e.target.closest('button'); if(!b||b.dataset.unpick)return;
+    try{
+      if(b.hasAttribute('data-send')){b.disabled=true;const p=$('#pr')&&$('#pr').value?new Date($('#pr').value).toISOString():null;await api.reply(id,$('#tx').value,PICK.tk,p);await done()}
+      else if(b.hasAttribute('data-resolve')){b.disabled=true;await api.resolve(id,$('#tx').value,PICK.tk);await done()}
+      else if(b.dataset.ack==='1'){b.disabled=true;await api.ack(id,true,$('#tx').value);await done()}
+      else if(b.dataset.ack==='0'){if($('#tx').value.trim().length<15){$('#tx').focus();throw Error('Neeche likhiye ki kya baaki hai (kam se kam 15 akshar), phir "Nahi, abhi baaki hai" dabaiye.')}b.disabled=true;await api.ack(id,false,$('#tx').value);await done()}
+    }catch(err){b.disabled=false;fail(err)}
+  };
+}
+const closeLayer=()=>{$('#layer').innerHTML=''};
+
+/* ---------- Events ---------- */
+document.addEventListener('click',e=>{
+  const z=e.target.closest('[data-zoom]'); if(z){const d=document.createElement('div');d.id='zoom';d.innerHTML=`<img src="${z.src}" alt="Badi photo">`;d.onclick=()=>d.remove();document.body.appendChild(d);return}
+  const u=e.target.closest('[data-unpick]'); if(u){const [id,i]=u.dataset.unpick.split('|');PICK[id].splice(+i,1);drawPick(id);return}
+  if(e.target.closest('[data-close]')||e.target.id==='ov')return closeLayer();
+  const t=e.target.closest('[data-tab]'); if(t){tab=t.dataset.tab;return render()}
+  const o=e.target.closest('[data-open]'); if(o)return openTicket(+o.dataset.open);
+  if(e.target.id==='new')openNew();
+});
+document.addEventListener('change',async e=>{
+  if(e.target.id==='demoMe'){const c=e.target.value;localStorage.setItem('hd_me',c);await boot();return}
+  const id=e.target.dataset&&e.target.dataset.pick; if(!id)return;
+  for(const f of e.target.files){ if((PICK[id]||(PICK[id]=[])).length>=4){alert('Ek baar me 4 photo tak.');break} try{PICK[id].push(await shrink(f))}catch(err){alert(err.message)} }
+  e.target.value='';drawPick(id);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const z=$('#zoom');z?z.remove():closeLayer()}});
+
+async function reload(){S.tickets=await api.tickets()}
+async function boot(){
+  try{
+    if(DEMO){const c=localStorage.getItem('hd_me')||'sl05',p=api.demoPeople.find(x=>x.code===c);me=c==='shelly'?{code:'shelly',name:BOT,dept:'',admin:true}:{code:p.code,name:p.name,dept:p.dept,admin:false}}
+    else{
+      if(!Portal.ready)throw Error('Login set nahi hai.');
+      sb=Portal.db; await Portal.linkLogin();
+      const sess=await Portal.session(); if(!sess)return location.replace('../');
+      const w=Portal.who(sess), admin=Portal.isAdmin(sess);
+      if(!admin&&!w.code){$('#main').innerHTML='<div class="empty">Help Desk ke liye apne Employee code se login karein. <a href="../">← Dashboard</a></div>';return}
+      const {data:st}=await sb.from('help_settings').select('id,value'); (st||[]).forEach(r=>{if(r.id==='bot'&&r.value&&r.value.name)BOT=r.value.name;if(r.id==='hours')Object.assign(HOURS,r.value)});
+      me=admin?{code:'shelly',name:BOT,dept:'',admin:true}:{code:w.code.toLowerCase(),name:w.name,dept:w.department,admin:false};
+      api.purge();
+    }
+    const [,people]=await Promise.all([reload(),api.people()]); S.people=people; render();
+    const m=/[?&]t=(\d+)/.exec(location.search); if(m&&S.tickets.some(t=>t.id===+m[1]))openTicket(+m[1]);
+  }catch(err){$('#main').innerHTML=`<div class="err">Help Desk nahi khula: ${h(err.message||err)}</div>`}
+}
+boot();
+setInterval(async()=>{if(document.hidden||$('#layer').innerHTML)return;try{await reload();render()}catch(e){}},60000);
+</script>
+</body>
+</html>
