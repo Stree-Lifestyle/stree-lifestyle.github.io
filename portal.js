@@ -28,7 +28,7 @@
     { key: "assets", name: "Asset Desk",    tag: "Admin",     href: "assets/",    text: "Inventory, department-wise and employee-wise assets, damage and reports." },
     { key: "ims",   name: "Warehouse IMS",  tag: "Warehouse", href: "ims/",       text: "Design-wise stock, sales, and fast, slow and dead movement." },
     /* open: true = har employee login ko apne aap milta hai (Manage me koi tick nahi) */
-    { key: "help",  name: "Help Desk",      tag: "Missshelly", href: "help/",     text: "Kaam me dikkat ho ya kisi se madad chahiye: Missshelly ko bataiye.", open: true },
+    { key: "help",  name: "Help Desk",      tag: "Missshally", href: "help/",     text: "Kaam me dikkat ho ya kisi se madad chahiye: Missshally ko bataiye.", open: true },
     { key: "tools", name: "Other Tools",    tag: "Tools",     href: "tools.html", text: "Barcode studio, fabric codes, chat cleaner and link library." },
   ];
   const LEGACY_EMAIL_ACCESS = ["mto", "tools"];

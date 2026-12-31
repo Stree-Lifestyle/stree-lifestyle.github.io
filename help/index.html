@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Help Desk · Missshelly</title>
+<title>Help Desk · Missshally</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://qijcsqirxrzcabqhkagb.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Open+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../portal.css">
 <style>
-/* Stree ki cream theme + Missshelly ka gulabi rang */
+/* Stree ki cream theme + Missshally ka gulabi rang */
 :root{--rose:#a8476b;--rose-2:#c96f8f;--rose-soft:#f8e4eb;--rose-pale:#fdf4f7;--green:#2e7d4f;--blue:#2f6fb3;--red:#b3261e;--black:#2b2b2b}
 .wrap{max-width:1100px;margin:0 auto;padding:22px 18px 60px}
 .hero{display:flex;gap:18px;align-items:center;background:linear-gradient(120deg,var(--rose-pale),#fffdf9 60%);border:1px solid #efcfdb;border-radius:22px;padding:18px 22px;margin-bottom:18px}
@@ -90,7 +90,7 @@ td.n,th.n{text-align:right}
 <script src="../portal.js"></script>
 <script>
 /* =====================================================================
-   HELP DESK · Missshelly
+   HELP DESK · Missshally
    Data: Supabase (help_tickets, help_messages, help_photos, help_settings).
    Page khud kuch nahi likhta: maangna, jawab, hal, maan lena, sab database ke function se.
    Link ke aage ?demo=1 : nakli data, sirf isi browser me.
@@ -100,7 +100,7 @@ const $=s=>document.querySelector(s);
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dt=v=>v?new Date(v).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'—';
 const no=t=>'HT-'+String(t.id).padStart(4,'0');
-let BOT='Missshelly', PHOTO_URL='', me={code:'',name:'',dept:'',admin:false}, tab='forme', S={tickets:[],people:[]}, sb=null;
+let BOT='Missshally', PHOTO_URL='', me={code:'',name:'',dept:'',admin:false}, tab='forme', S={tickets:[],people:[]}, sb=null;
 
 const DOLL=(w=120)=>`<svg width="${w}" height="${w*1.15}" viewBox="0 0 120 138" role="img" aria-label="${h(BOT)}">
   <ellipse cx="60" cy="132" rx="34" ry="5" fill="#000" opacity=".08"/>
@@ -258,7 +258,7 @@ function report(){
      <p class="muted" style="margin:10px 0 0;font-size:13px">Yahan koi minus score nahi hai. Yeh sirf dikhata hai ki kaun madad ki request ka jawab kitni jaldi deta hai. Band ticket band hone ke 30 din baad hat jaati hai.</p></div>`;
 }
 
-/* ---------- Nayi madad (Missshelly poochhti hai) ---------- */
+/* ---------- Nayi madad (Missshally poochhti hai) ---------- */
 function openNew(){
   PICK.new=[];
   const opts=`<option value="">— chuniye —</option><option value="shelly">${h(BOT)}</option>`+S.people.map(p=>`<option value="${h(p.code)}">${h(p.name)}${p.dept?' · '+h(p.dept):''}</option>`).join('');
