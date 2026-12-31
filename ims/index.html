@@ -74,6 +74,37 @@ img.ims-ph{width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px 
   #rizPrint tfoot td{font-weight:700;background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 #denied{max-width:420px;margin:12vh auto;text-align:center}
+#whDot{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:#A32A24;color:#fff;font-size:11px;line-height:18px;text-align:center}
+#whDot[hidden]{display:none}
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.subtabs button{border:1px solid var(--line);background:#fff;color:var(--ink);font:600 13px "Open Sans",sans-serif;padding:7px 14px;border-radius:10px;cursor:pointer}
+.subtabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.whform{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;align-items:start}
+.whform label{display:block;font-size:12px;font-weight:700;letter-spacing:.4px;color:var(--muted);margin-bottom:5px}
+.whform input,.whform select{width:100%;box-sizing:border-box;font:15px "Open Sans",sans-serif;padding:10px 11px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+.whkind{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.whkind button{flex:1;min-width:170px;font:700 16px "Open Sans",sans-serif;padding:13px;border-radius:12px;border:2px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+.whkind button.on.in{background:#DDF1E4;border-color:#1E6B41;color:#1E6B41}
+.whkind button.on.out{background:#FBE0DE;border-color:#A32A24;color:#A32A24}
+.whsizes{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.whsizes div{width:92px;text-align:center}
+.whsizes b{display:block;font-size:14px;margin-bottom:4px}
+.whsizes input{width:100%;box-sizing:border-box;text-align:center;font:700 18px "Open Sans",sans-serif;padding:9px 4px;border:1.5px solid var(--line);border-radius:10px}
+.whsizes small{display:block;margin-top:3px;font-size:11.5px;color:var(--muted)}
+.whsizes input.bad{border-color:#A32A24;background:#FBE0DE}
+.whhint{font-size:13px;margin-top:6px;min-height:18px}
+.whhint.ok{color:#1E6B41}.whhint.warn{color:#A32A24}
+.whfoot{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.whfoot .tot{font:400 24px "DM Serif Display",serif}
+.dot-red{display:inline-block;width:9px;height:9px;border-radius:50%;background:#D32F2F;margin-right:6px;vertical-align:middle}
+.chip.k-in{background:#DDF1E4;color:#1E6B41}.chip.k-out{background:#FBE0DE;color:#A32A24}.chip.k-rev{background:#EDEDF0;color:#4C4C55}
+tr.reversed td{color:#9a927f;text-decoration:line-through}
+tr.reversed td:last-child,tr.reversed td:first-child{text-decoration:none}
+.whrack{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:2px 8px;margin:2px 4px 2px 0;font-size:12.5px;background:#fff;cursor:pointer}
+.setlist{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.setlist span{border:1px solid var(--line);border-radius:18px;padding:5px 12px;font-size:13px;background:#fff}
+.setlist span.off{opacity:.45;text-decoration:line-through}
+.setlist span button{border:0;background:none;cursor:pointer;color:#A32A24;font-weight:700;margin-left:6px}
 </style>
 </head>
 <body>
@@ -96,6 +127,7 @@ img.ims-ph{width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px 
     <div class="tabs">
       <button id="tabVastra" class="on" onclick="imsTab('vastra')">Vastra Stock</button>
       <button id="tabRiz" onclick="imsTab('riz')">Rizabella Stock</button>
+      <button id="tabWh" onclick="imsTab('wh')">Stock Counting <span id="whDot" hidden></span></button>
       <button id="tabNews" onclick="imsTab('news')">What's new <span id="newsDot" hidden></span></button>
     </div>
     <div id="secVastra">
@@ -138,6 +170,82 @@ img.ims-ph{width:46px;height:46px;object-fit:cover;border-radius:8px;border:1px 
       <div class="tbl-wrap">
         <table><thead><tr><th>Design</th><th>Colour</th><th class="num">S</th><th class="num">M</th><th class="num">L</th><th class="num">XL</th><th class="num">XXL</th><th class="num">Other</th><th class="num">Total</th><th>Location</th></tr></thead>
         <tbody id="rizBody"></tbody></table>
+      </div>
+    </div>
+    <div id="secWh" hidden>
+      <p class="psub" style="margin-top:0">Warehouse me jo maal aaya (Inward) aur jo gaya (Outward), rack ke hisaab se. Stock = Inward − Outward. <span id="whSrc"></span></p>
+      <div class="kpis">
+        <div class="kpi"><span>Designs</span><b id="whKDes">–</b></div>
+        <div class="kpi"><span>Stock pieces</span><b id="whKPcs">–</b></div>
+        <div class="kpi"><span>Racks in use</span><b id="whKLoc">–</b></div>
+        <div class="kpi"><span>Aaj Inward</span><b id="whKIn" style="color:#1E6B41">–</b></div>
+        <div class="kpi"><span>Aaj Outward</span><b id="whKOut" style="color:#A32A24">–</b></div>
+      </div>
+      <div class="subtabs" id="whSub"></div>
+
+      <div id="whVEntry" hidden>
+        <div class="card">
+          <div class="whkind">
+            <button id="whKindIn" class="on in" onclick="whKind('IN')">⬇ Inward (maal aaya)</button>
+            <button id="whKindOut" class="out" onclick="whKind('OUT')">⬆ Outward (maal gaya)</button>
+          </div>
+          <div class="whform">
+            <div><label>DESIGN NUMBER</label><input id="whDesign" list="whDesignList" placeholder="Type karke chuniye" autocomplete="off" oninput="whFormChanged()"><datalist id="whDesignList"></datalist><div class="whhint" id="whDesignHint"></div></div>
+            <div><label>COLOUR</label><select id="whColor" onchange="whFormChanged()"></select></div>
+            <div><label>RACK</label><input id="whLoc" list="whLocList" placeholder="Jaise R12" autocomplete="off" oninput="whFormChanged()"><datalist id="whLocList"></datalist><div class="whhint" id="whLocHint"></div></div>
+            <div><label>NOTE (zaroori nahi)</label><input id="whNote" maxlength="300" placeholder="Jaise: party ka naam, challan no."></div>
+          </div>
+          <div class="whsizes" id="whSizes"></div>
+          <div class="whfoot">
+            <span class="tot">Total: <b id="whTotal">0</b> pcs</span>
+            <button class="btn pri" id="whSave" onclick="whSaveEntry()">Save entry</button>
+            <button class="btn" onclick="whClear(true)">Clear</button>
+            <span class="whhint warn" id="whErr"></span>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px"><h2>Aaj ki meri entries</h2><div class="tbl-wrap" style="max-height:44vh"><table><thead><tr><th>Time</th><th>Entry</th><th>Design</th><th>Colour</th><th>Rack</th><th>Sizes</th><th class="num">Pcs</th><th>Note</th><th></th></tr></thead><tbody id="whMineBody"></tbody></table></div></div>
+      </div>
+
+      <div id="whVStock" hidden>
+        <div class="toolbar">
+          <input id="whSearch" placeholder="Search design, colour or rack…" oninput="whRenderStock()" autocomplete="off">
+          <button class="btn" onclick="whLoad(true)">↻ Refresh</button>
+          <button class="btn whdl" onclick="whExcel()">⬇ Excel</button>
+          <button class="btn whdl" onclick="whPdf()">⬇ PDF / Print</button>
+          <span id="whCount" style="color:var(--muted);font-size:13px"></span>
+        </div>
+        <div class="tbl-wrap"><table><thead id="whStockHead"></thead><tbody id="whStockBody"></tbody></table></div>
+      </div>
+
+      <div id="whVReg" hidden>
+        <div class="toolbar">
+          <input id="whRegSearch" placeholder="Search design, colour, rack, naam ya note…" oninput="whRenderReg()" autocomplete="off">
+          <select id="whRegKind" onchange="whRenderReg()" style="padding:9px;border-radius:10px;border:1px solid var(--line)"><option value="">Inward + Outward</option><option value="IN">Sirf Inward</option><option value="OUT">Sirf Outward</option></select>
+          <button class="btn" onclick="whLoad(true)">↻ Refresh</button>
+          <button class="btn whdl" onclick="whRegExcel()">⬇ Excel</button>
+          <span id="whRegCount" style="color:var(--muted);font-size:13px"></span>
+        </div>
+        <div class="tbl-wrap"><table><thead><tr><th>Date, time</th><th>Entry</th><th>Design</th><th>Colour</th><th>Rack</th><th>Sizes</th><th class="num">Pcs</th><th>Kisne</th><th>Note</th><th></th></tr></thead><tbody id="whRegBody"></tbody></table></div>
+      </div>
+
+      <div id="whVPend" hidden>
+        <p class="psub" style="margin-top:0">Jo design list me nahi tha aur Inward ke samay joda gaya. Jab tak manzoor nahi hota, uske aage laal nishaan rehta hai.</p>
+        <div class="tbl-wrap"><table><thead><tr><th>Design</th><th>Status</th><th class="num">Stock pcs</th><th>Kisne joda</th><th>Kab</th><th>Faisla</th><th></th></tr></thead><tbody id="whPendBody"></tbody></table></div>
+      </div>
+
+      <div id="whVSet" hidden>
+        <div class="card"><h2>Colours</h2>
+          <p class="psub" style="margin:0">Entry form me yahi colour dikhte hain. × dabane se colour band hota hai (purani entries rehti hain), dobara click se chalu.</p>
+          <div class="setlist" id="whSetColors"></div>
+          <div class="toolbar" style="max-width:420px"><input id="whNewColor" placeholder="Naya colour" maxlength="30"><button class="btn" onclick="whAddColor()">+ Add colour</button></div>
+        </div>
+        <div class="card" style="margin-top:16px"><h2>Sizes</h2>
+          <div class="setlist" id="whSetSizes"></div>
+          <div class="toolbar" style="max-width:420px"><input id="whNewSize" placeholder="Naya size, jaise 3XL" maxlength="8"><button class="btn" onclick="whAddSize()">+ Add size</button></div>
+        </div>
+        <div class="card" style="margin-top:16px"><h2>Kaun kya kar sakta hai</h2>
+          <p class="psub" style="margin:0">ERP &gt; Employee Master &gt; Manage &gt; Website systems me char tick hain: <b>Warehouse IMS</b> (sirf dekhna), <b>Stock Counting entry</b> (Inward / Outward; apni aaj ki entry reverse), <b>Stock Counting settings</b> (naya design manzoor, koi bhi entry reverse, ye lists), <b>Download</b> (Excel / print).</p>
+        </div>
       </div>
     </div>
     <div id="secNews" hidden>
@@ -196,7 +304,8 @@ async function loadIMS(manual){
   try{
     // Data lives in Supabase (table ims_designs). Only an admin login can read it.
     let data;
-    if(IMS_SHARE){ const sh=await imsShared(); data=sh.designs||[]; riz=sh.riz||[]; rizLoaded=true; renderRiz(); }
+    if(IMS_SHARE){ const sh=await imsShared(); data=sh.designs||[]; riz=sh.riz||[]; rizLoaded=true; renderRiz(); whStock=sh.wh||[]; whSizes=(sh.wh_sizes||[]).map((n,i)=>({name:n,sort:i})); whLoaded=true; }
+    else if(DEMO){ data=DEMO_DESIGNS; }
     else { const r=await Portal.db.from('ims_designs').select('*').order('stock',{ascending:false}).range(0,4999); if(r.error) throw new Error(r.error.message); data=r.data; }
     const pc=v=>v==null?null:Math.round(Number(v)*100);
     const rows=(data||[]).map(d=>({
@@ -252,17 +361,16 @@ function renderIMS(){
 let riz=[], rizLoaded=false;
 const RIZ_SIZES=['S','M','L','XL','XXL'];
 function imsTab(t){
-  const r=t==='riz', nw=t==='news';
-  document.getElementById('secNews').hidden=!nw; document.getElementById('tabNews').classList.toggle('on',nw);
-  if(nw){ document.getElementById('secVastra').hidden=true; document.getElementById('secRiz').hidden=true;
-    document.getElementById('tabVastra').classList.remove('on'); document.getElementById('tabRiz').classList.remove('on'); renderNews(); return; }
-  document.getElementById('secVastra').hidden=r; document.getElementById('secRiz').hidden=!r;
-  document.getElementById('tabVastra').classList.toggle('on',!r); document.getElementById('tabRiz').classList.toggle('on',r);
-  if(r&&!rizLoaded) loadRiz(false);
+  [['vastra','secVastra','tabVastra'],['riz','secRiz','tabRiz'],['wh','secWh','tabWh'],['news','secNews','tabNews']].forEach(x=>{
+    document.getElementById(x[1]).hidden=x[0]!==t; document.getElementById(x[2]).classList.toggle('on',x[0]===t); });
+  if(t==='news') renderNews();
+  if(t==='riz'&&!rizLoaded) loadRiz(false);
+  if(t==='wh'){ if(!whLoaded) whLoad(false); else whRender(); }
 }
 async function loadRiz(manual){
   try{
     if(IMS_SHARE){ riz=(await imsShared()).riz||[]; }
+    else if(DEMO){ riz=DEMO_RIZ; }
     else { const { data, error } = await Portal.db.from('ims_rizabella_stock').select('*').order('line_no').range(0,9999); if(error) throw new Error(error.message); riz=data||[]; }
     rizLoaded=true;
     if(manual) toast('Rizabella stock refreshed — '+riz.length+' lines');
@@ -359,6 +467,281 @@ function rizPdf(){
   window.print();
 }
 
+/* ================= STOCK COUNTING (third tab) =================
+   Data: Supabase tables wh_moves (every Inward / Outward line, never edited), wh_designs (designs added here),
+   wh_colors, wh_sizes; view wh_stock. Saving goes only through database functions (wh_entry, wh_undo, wh_approve,
+   wh_color_set, wh_size_add): they check the right of the login and that no more goes out than the rack holds.
+   The page only hides what a person may not do; the database decides. */
+const DEMO=/[?&]demo=1(&|$)/.test(location.search);
+const DEMO_DESIGNS=[{design:'1001',category:'Kurti',brand:'Stree',produced:120,sold:90,stock:30,last_sale:'2026-12-20',stock_pct:.25,stock_level:'Below 33%',sell_through:.75,days_since_sale:11,movement:'Fast Moving',as_of:'2026-12-31'},
+  {design:'1002',category:'Suit',brand:'Rizabella',produced:60,sold:10,stock:50,last_sale:'2026-10-01',stock_pct:.83,stock_level:'Excess stock',sell_through:.17,days_since_sale:91,movement:'Dead Stock',as_of:'2026-12-31'}];
+const DEMO_RIZ=[{line_no:1,loc:'R1',design:'RZ501',color:'RED',size:'M',qty:4,entry_date:'2026-12-28',source:'demo'}];
+let whLoaded=false, whColors=[], whSizes=[], whDesigns=[], whStock=[], whMoves=[], whView='', whKindNow='IN';
+let whRights={edit:false,settings:false,download:false}, whMe={code:'',name:''};
+const whUp=v=>String(v==null?'':v).trim().toUpperCase();
+const whNum=v=>(v||0).toLocaleString('en-IN');
+const whDay=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+const whWhen=d=>new Date(d).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:true});
+const whMsg=e=>String((e&&e.message)||e||'').replace(/^WH:\s*/,'');
+
+/* Demo (?demo=1): everything stays in this browser tab, with the same rules as the database. */
+function whDemoApi(){
+  let id=0, moves=[], designs=[], colors=['BLACK','BLUE','GREEN','MAROON','MUSTARD','PINK','RED','WHITE','YELLOW'].map(n=>({name:n,active:true})), sizes=['S','M','L','XL','XXL','F'].map((n,i)=>({name:n,sort:i+1}));
+  const have=(d,c,s,l)=>moves.filter(m=>m.design===d&&m.color===c&&m.size===s&&m.loc===l).reduce((a,m)=>a+(m.kind==='IN'?m.qty:-m.qty),0);
+  const known=d=>ims.some(x=>whUp(x.design)===d)||riz.some(x=>whUp(x.design)===d)||designs.some(x=>x.design===d&&x.status!=='rejected');
+  const stock=()=>{const m=new Map(); moves.forEach(x=>{const k=[x.design,x.color,x.size,x.loc].join('|'); m.set(k,(m.get(k)||0)+(x.kind==='IN'?x.qty:-x.qty));}); return [...m].map(([k,q])=>{const p=k.split('|'); return {design:p[0],color:p[1],size:p[2],loc:p[3],qty:q};});};
+  const uid=()=>'b'+(++id)+'-'+Math.random().toString(36).slice(2,8);
+  return {
+    async load(){ return {colors:colors.slice(),sizes:sizes.slice(),designs:designs.slice(),stock:stock(),moves:moves.slice().reverse()}; },
+    async entry(a){ const d=whUp(a.design), c=whUp(a.color), l=whUp(a.loc); let nw=false;
+      if(!d) throw new Error('the design number is empty'); if(!l) throw new Error('the rack is empty');
+      if(!known(d)){ if(a.kind==='IN'&&a.newDesign){ designs=designs.filter(x=>x.design!==d).concat({design:d,status:'pending',added_by:whMe.code,added_name:whMe.name,added_at:new Date().toISOString()}); nw=true; } else throw new Error('design "'+d+'" is not in the design list'); }
+      const b=uid(); let tot=0; const add=[];
+      for(const s in a.sizes){ const q=+a.sizes[s]; if(!q) continue; if(a.kind==='OUT'&&q>have(d,c,s,l)) throw new Error('rack '+l+' holds only '+have(d,c,s,l)+' pcs of '+d+' '+c+' '+s+', so '+q+' cannot go out');
+        add.push({id:++id,batch:b,kind:a.kind,design:d,color:c,size:s,loc:l,qty:q,note:a.note||'',by_code:whMe.code,by_name:whMe.name,at:new Date().toISOString(),reverses:null}); tot+=q; }
+      if(!tot) throw new Error('every size is 0, nothing to save'); moves=moves.concat(add); return {batch:b,pieces:tot,new_design:nw}; },
+    async undo(batch,note){ if(!String(note||'').trim()) throw new Error('write the reason for the reversal');
+      const rows=moves.filter(m=>m.batch===batch&&m.reverses==null&&!moves.some(x=>x.reverses===m.id)); if(!rows.length) throw new Error('nothing to reverse');
+      for(const r of rows) if(r.kind==='IN'&&r.qty>have(r.design,r.color,r.size,r.loc)) throw new Error('cannot reverse, rack '+r.loc+' holds only '+have(r.design,r.color,r.size,r.loc)+' pcs');
+      const b=uid(); rows.forEach(r=>moves.push({id:++id,batch:b,kind:r.kind==='IN'?'OUT':'IN',design:r.design,color:r.color,size:r.size,loc:r.loc,qty:r.qty,note:note,by_code:whMe.code,by_name:whMe.name,at:new Date().toISOString(),reverses:r.id})); return {batch:b,lines:rows.length}; },
+    async approve(design,ok){ const x=designs.find(y=>y.design===design&&y.status==='pending'); if(!x) throw new Error('not waiting for approval'); x.status=ok?'approved':'rejected'; x.decided_name=whMe.name; x.decided_at=new Date().toISOString(); return {}; },
+    async colorSet(name,active){ const n=whUp(name).replace(/\s+/g,' '); if(!/^[A-Z0-9 ]{1,30}$/.test(n)) throw new Error('a colour name has only letters, numbers and spaces'); const x=colors.find(y=>y.name===n); if(x) x.active=active; else colors.push({name:n,active:active}); colors.sort((a,b)=>a.name.localeCompare(b.name)); return {}; },
+    async sizeAdd(name){ const n=whUp(name); if(!/^[A-Z0-9]{1,8}$/.test(n)) throw new Error('a size has only letters and numbers'); if(!sizes.some(s=>s.name===n)) sizes.push({name:n,sort:sizes.length+1}); return {}; }
+  };
+}
+function whLiveApi(){
+  const db=Portal.db;
+  const all=async(tbl,cols,order,asc)=>{ let out=[]; for(let from=0;;from+=1000){ const r=await db.from(tbl).select(cols).order(order,{ascending:asc!==false}).range(from,from+999); if(r.error) throw new Error(r.error.message); out=out.concat(r.data||[]); if(!r.data||r.data.length<1000) break; } return out; };
+  const rpc=async(fn,args)=>{ const r=await db.rpc(fn,args); if(r.error) throw new Error(r.error.message); return r.data; };
+  return {
+    async load(){
+      const [colors,sizes,designs,stock,mv]=await Promise.all([all('wh_colors','name,active','name'),all('wh_sizes','name,sort','sort'),all('wh_designs','*','design'),
+        all('wh_stock','design,color,size,loc,qty','design'),
+        db.from('wh_moves').select('id,batch,kind,design,color,size,loc,qty,note,by_code,by_name,at,reverses').order('id',{ascending:false}).limit(1000)]);
+      if(mv.error) throw new Error(mv.error.message);
+      return {colors,sizes,designs,stock,moves:mv.data||[]};
+    },
+    entry:a=>rpc('wh_entry',{p_kind:a.kind,p_design:a.design,p_color:a.color,p_loc:a.loc,p_sizes:a.sizes,p_note:a.note||'',p_new_design:!!a.newDesign}),
+    undo:(batch,note)=>rpc('wh_undo',{p_batch:batch,p_note:note}),
+    approve:(design,ok)=>rpc('wh_approve',{p_design:design,p_ok:ok}),
+    colorSet:(name,active)=>rpc('wh_color_set',{p_name:name,p_active:active}),
+    sizeAdd:name=>rpc('wh_size_add',{p_name:name})
+  };
+}
+let WH=null;
+async function whLoad(manual){
+  if(IMS_SHARE){ if(manual){ try{ const sh=await imsShared(); whStock=sh.wh||[]; }catch(e){} } whRender(); return; }
+  if(!WH) WH=DEMO?whDemoApi():whLiveApi();
+  try{
+    const d=await WH.load();
+    whColors=d.colors; whSizes=d.sizes; whDesigns=d.designs; whStock=d.stock.filter(s=>s.qty!==0); whMoves=d.moves; whLoaded=true;
+    if(manual) toast('Stock Counting refreshed');
+  }catch(e){ console.error('Stock Counting load failed:',e); if(manual||!whLoaded) toast('Stock Counting ka data nahi aaya. Refresh dabaiye.'); }
+  whRender();
+}
+function whKnownSet(){ const s=new Set(); ims.forEach(x=>s.add(whUp(x.design))); riz.forEach(x=>s.add(whUp(x.design))); whDesigns.forEach(x=>{ if(x.status!=='rejected') s.add(x.design); }); s.delete(''); return s; }
+function whPendMap(){ const m={}; whDesigns.forEach(d=>{ m[d.design]=d.status; }); return m; }
+function whSubTabs(){
+  const tabs=[]; if(whRights.edit) tabs.push(['entry','Entry (Inward / Outward)']);
+  tabs.push(['stock','Stock']);
+  if(!IMS_SHARE){ tabs.push(['reg','Register']); const p=whDesigns.filter(d=>d.status==='pending').length; tabs.push(['pend','Naye design'+(p?' ('+p+')':'')]); }
+  if(whRights.settings) tabs.push(['set','Settings']);
+  if(!tabs.some(x=>x[0]===whView)) whView=tabs[0][0];
+  document.getElementById('whSub').innerHTML=tabs.map(x=>'<button class="'+(x[0]===whView?'on':'')+'" onclick="whGo(\''+x[0]+'\')">'+esc(x[1])+'</button>').join('');
+  [['entry','whVEntry'],['stock','whVStock'],['reg','whVReg'],['pend','whVPend'],['set','whVSet']].forEach(x=>{ document.getElementById(x[1]).hidden=x[0]!==whView; });
+}
+function whGo(v){ whView=v; whRender(); }
+function whRender(){
+  whSubTabs();
+  const today=whDay(new Date()), live=whMoves.filter(m=>whDay(m.at)===today);
+  const sum=(k)=>live.filter(m=>m.kind===k&&m.reverses==null&&!whMoves.some(x=>x.reverses===m.id)).reduce((a,m)=>a+m.qty,0);
+  document.getElementById('whKDes').textContent=whNum(new Set(whStock.map(s=>s.design)).size);
+  document.getElementById('whKPcs').textContent=whNum(whStock.reduce((a,s)=>a+s.qty,0));
+  document.getElementById('whKLoc').textContent=whNum(new Set(whStock.map(s=>s.loc)).size);
+  document.getElementById('whKIn').textContent=IMS_SHARE?'–':whNum(sum('IN'));
+  document.getElementById('whKOut').textContent=IMS_SHARE?'–':whNum(sum('OUT'));
+  const p=whDesigns.filter(d=>d.status==='pending').length, dot=document.getElementById('whDot'); dot.hidden=!p; dot.textContent=p;
+  document.querySelectorAll('.whdl').forEach(b=>{ b.hidden=!whRights.download; });
+  if(whView==='entry') whRenderEntry();
+  if(whView==='stock') whRenderStock();
+  if(whView==='reg') whRenderReg();
+  if(whView==='pend') whRenderPend();
+  if(whView==='set') whRenderSet();
+}
+
+/* ---- Entry ---- */
+let whEntryBuilt='';
+function whRenderEntry(){
+  const sig=whColors.map(c=>c.name+c.active).join()+'|'+whSizes.map(s=>s.name).join()+'|'+ims.length+'|'+riz.length+'|'+whDesigns.length+'|'+whStock.length;
+  if(sig!==whEntryBuilt){
+    whEntryBuilt=sig;
+    const cur=document.getElementById('whColor').value;
+    document.getElementById('whColor').innerHTML='<option value="">Colour chuniye</option>'+whColors.filter(c=>c.active).map(c=>'<option>'+esc(c.name)+'</option>').join('');
+    document.getElementById('whColor').value=cur;
+    document.getElementById('whDesignList').innerHTML=[...whKnownSet()].sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).map(d=>'<option value="'+esc(d)+'">').join('');
+    const locs=new Set(); whStock.forEach(s=>locs.add(s.loc)); riz.forEach(l=>{ if(l.loc) locs.add(whUp(l.loc)); });
+    document.getElementById('whLocList').innerHTML=[...locs].sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).map(d=>'<option value="'+esc(d)+'">').join('');
+    const old={}; document.querySelectorAll('#whSizes input').forEach(i=>{ old[i.dataset.size]=i.value; });
+    document.getElementById('whSizes').innerHTML=whSizes.map(s=>'<div><b>'+esc(s.name)+'</b><input type="number" min="0" step="1" inputmode="numeric" data-size="'+esc(s.name)+'" value="'+esc(old[s.name]||'')+'" oninput="whFormChanged()"><small></small></div>').join('');
+  }
+  whFormChanged(); whRenderMine();
+}
+function whKind(k){ whKindNow=k; document.getElementById('whKindIn').classList.toggle('on',k==='IN'); document.getElementById('whKindOut').classList.toggle('on',k==='OUT'); whFormChanged(); }
+function whForm(){
+  const sizes={}; document.querySelectorAll('#whSizes input').forEach(i=>{ const v=String(i.value||'').trim(); if(v!=='') sizes[i.dataset.size]=v; });
+  return {kind:whKindNow,design:whUp(document.getElementById('whDesign').value),color:whUp(document.getElementById('whColor').value),loc:whUp(document.getElementById('whLoc').value),note:document.getElementById('whNote').value.trim(),sizes:sizes};
+}
+function whFormChanged(){
+  const f=whForm(), known=whKnownSet(), dh=document.getElementById('whDesignHint'), lh=document.getElementById('whLocHint');
+  document.getElementById('whErr').textContent='';
+  if(!f.design){ dh.className='whhint'; dh.textContent=''; }
+  else if(known.has(f.design)){ const st=whPendMap()[f.design]; dh.className='whhint ok'; dh.innerHTML=st==='pending'?'<span class="dot-red"></span>Naya design, manzoori baaki':'✓ Design list me hai'; }
+  else if(f.kind==='IN'){ dh.className='whhint warn'; dh.innerHTML='Ye design list me nahi hai. <label style="display:inline;font-size:13px;color:#A32A24;letter-spacing:0"><input type="checkbox" id="whNewChk" style="width:auto"'+(document.getElementById('whNewChk')&&document.getElementById('whNewChk').checked?' checked':'')+'> Naya design hai, jod do</label>'; }
+  else { dh.className='whhint warn'; dh.textContent='Ye design list me nahi hai, isliye Outward nahi ho sakta.'; }
+  // where this design + colour lies
+  const here=whStock.filter(s=>s.design===f.design&&(!f.color||s.color===f.color));
+  const byLoc={}; here.forEach(s=>{ byLoc[s.loc]=(byLoc[s.loc]||0)+s.qty; });
+  const locs=Object.keys(byLoc).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+  lh.className='whhint'; lh.innerHTML=f.design&&locs.length?'Abhi yahan hai: '+locs.map(l=>'<span class="whrack" onclick="whPickLoc(\''+esc(l)+'\')">'+esc(l)+' · '+byLoc[l]+'</span>').join(''):(f.design&&f.kind==='OUT'?'<span style="color:#A32A24">Is design'+(f.color?' / colour':'')+' ka counted stock kisi rack me nahi hai.</span>':'');
+  let tot=0;
+  document.querySelectorAll('#whSizes input').forEach(i=>{
+    const have=whStock.filter(s=>s.design===f.design&&s.color===f.color&&s.loc===f.loc&&s.size===i.dataset.size).reduce((a,s)=>a+s.qty,0);
+    const v=String(i.value||'').trim(), q=/^[0-9]{1,6}$/.test(v)?+v:(v===''?0:NaN);
+    const full=f.design&&f.color&&f.loc;
+    i.nextElementSibling.textContent=full?'rack me: '+have:'';
+    i.classList.toggle('bad',isNaN(q)||(f.kind==='OUT'&&full&&q>have));
+    if(!isNaN(q)) tot+=q;
+  });
+  document.getElementById('whTotal').textContent=whNum(tot);
+}
+function whPickLoc(l){ document.getElementById('whLoc').value=l; whFormChanged(); }
+function whClear(all){
+  document.querySelectorAll('#whSizes input').forEach(i=>{ i.value=''; });
+  document.getElementById('whNote').value='';
+  if(all){ document.getElementById('whDesign').value=''; document.getElementById('whColor').value=''; document.getElementById('whLoc').value=''; }
+  whFormChanged();
+}
+let whSaving=false;
+async function whSaveEntry(){
+  if(whSaving) return;
+  const f=whForm(), err=document.getElementById('whErr'), known=whKnownSet();
+  const fail=m=>{ err.textContent=m; toast(m); };
+  if(!f.design) return fail('Design number likhiye.');
+  const chk=document.getElementById('whNewChk'); f.newDesign=!known.has(f.design)&&f.kind==='IN'&&!!(chk&&chk.checked);
+  if(!known.has(f.design)&&!f.newDesign) return fail(f.kind==='IN'?'Design list me nahi hai. Naya hai to "Naya design hai, jod do" par tick kijiye.':'Ye design list me nahi hai.');
+  if(!f.color) return fail('Colour chuniye.');
+  if(!f.loc) return fail('Rack likhiye.');
+  if(!/^[A-Z0-9][A-Z0-9 \-]{0,19}$/.test(f.loc)) return fail('Rack me sirf akshar aur number likhiye, jaise R12.');
+  let tot=0;
+  for(const s in f.sizes){ if(!/^[0-9]{1,6}$/.test(f.sizes[s])) return fail('Size '+s+' me poora number likhiye.'); const q=+f.sizes[s]; tot+=q;
+    if(f.kind==='OUT'){ const have=whStock.filter(x=>x.design===f.design&&x.color===f.color&&x.loc===f.loc&&x.size===s).reduce((a,x)=>a+x.qty,0);
+      if(q>have) return fail('Rack '+f.loc+' me '+f.design+' '+f.color+' '+s+' ke sirf '+have+' pcs hain, '+q+' bahar nahi ja sakte.'); } }
+  if(!tot) return fail('Kam se kam ek size me pcs likhiye.');
+  whSaving=true; const btn=document.getElementById('whSave'); btn.disabled=true; btn.textContent='Saving…';
+  try{
+    const r=await WH.entry(f);
+    toast((f.kind==='IN'?'Inward':'Outward')+' save ho gaya: '+f.design+' '+f.color+' · '+r.pieces+' pcs'+(r.new_design?' · naya design, manzoori baaki':''));
+    whClear(false); await whLoad(false);
+  }catch(e){ fail(whMsg(e)); }
+  whSaving=false; btn.disabled=false; btn.textContent='Save entry';
+}
+/* A batch = one saved entry (one design, colour and rack, several sizes). */
+function whBatches(list){
+  const revd=new Set(whMoves.filter(m=>m.reverses!=null).map(m=>m.reverses)), map=new Map();
+  list.forEach(m=>{ if(!map.has(m.batch)) map.set(m.batch,{batch:m.batch,kind:m.kind,design:m.design,color:m.color,loc:m.loc,note:m.note,by_code:m.by_code,by_name:m.by_name,at:m.at,id:m.id,sz:{},pcs:0,isRev:false,reversed:true});
+    const b=map.get(m.batch); b.sz[m.size]=(b.sz[m.size]||0)+m.qty; b.pcs+=m.qty; if(m.reverses!=null) b.isRev=true; if(!revd.has(m.id)) b.reversed=false; if(m.id>b.id) b.id=m.id; });
+  return [...map.values()].map(b=>{ if(b.isRev) b.reversed=false; return b; }).sort((a,b)=>b.id-a.id);
+}
+function whCanUndo(b){ if(b.isRev||b.reversed) return false; if(whRights.settings) return true; return whRights.edit&&b.by_code===whMe.code&&whDay(b.at)===whDay(new Date()); }
+function whSizeTxt(b){ return whSizes.map(s=>s.name).concat(Object.keys(b.sz).filter(k=>!whSizes.some(s=>s.name===k))).filter(k=>b.sz[k]).map(k=>k+' '+b.sz[k]).join(', '); }
+function whKindChip(b){ return b.isRev?'<span class="chip k-rev">Reversal ('+(b.kind==='IN'?'wapas aaya':'wapas gaya')+')</span>':'<span class="chip '+(b.kind==='IN'?'k-in">Inward':'k-out">Outward')+'</span>'; }
+function whRenderMine(){
+  const today=whDay(new Date()), rows=whBatches(whMoves.filter(m=>m.by_code===whMe.code&&whDay(m.at)===today));
+  document.getElementById('whMineBody').innerHTML=rows.map(b=>'<tr class="'+(b.reversed?'reversed':'')+'"><td>'+esc(whWhen(b.at))+'</td><td>'+whKindChip(b)+'</td><td><strong>'+esc(b.design)+'</strong></td><td>'+esc(b.color)+'</td><td>'+esc(b.loc)+'</td><td>'+esc(whSizeTxt(b))+'</td><td class="num"><strong>'+whNum(b.pcs)+'</strong></td><td style="color:var(--muted)">'+esc(b.note)+'</td><td>'+(b.reversed?'Reversed':(whCanUndo(b)?'<button class="btn sm" onclick="whUndo(\''+b.batch+'\')">Reverse</button>':''))+'</td></tr>').join('')||'<tr><td colspan="9" style="color:var(--muted)">Aaj abhi koi entry nahi hui.</td></tr>';
+}
+async function whUndo(batch){
+  const b=whBatches(whMoves).find(x=>x.batch===batch); if(!b) return;
+  const why=prompt('Ye entry reverse hogi:\n'+(b.kind==='IN'?'Inward':'Outward')+' · '+b.design+' '+b.color+' · rack '+b.loc+' · '+b.pcs+' pcs\n\nReverse karne ka kaaran likhiye:');
+  if(why==null) return; if(!why.trim()){ toast('Kaaran likhna zaroori hai.'); return; }
+  try{ await WH.undo(batch,why.trim()); toast('Entry reverse ho gayi.'); await whLoad(false); }catch(e){ toast(whMsg(e)); }
+}
+
+/* ---- Stock ---- */
+function whStockRows(){
+  const q=(document.getElementById('whSearch').value||'').toLowerCase(), map=new Map();
+  whStock.forEach(s=>{ const k=s.design+'|'+s.color; if(!map.has(k)) map.set(k,{design:s.design,color:s.color,sz:{},total:0,locs:{}}); const g=map.get(k); g.sz[s.size]=(g.sz[s.size]||0)+s.qty; g.total+=s.qty; g.locs[s.loc]=(g.locs[s.loc]||0)+s.qty; });
+  return [...map.values()].filter(g=>!q||(g.design+' '+g.color+' '+Object.keys(g.locs).join(' ')).toLowerCase().includes(q)).sort((a,b)=>a.design.localeCompare(b.design,'en',{numeric:true})||a.color.localeCompare(b.color));
+}
+function whSizeCols(){ const names=whSizes.map(s=>s.name); whStock.forEach(s=>{ if(!names.includes(s.size)) names.push(s.size); }); return names; }
+const whLocTxt=g=>Object.keys(g.locs).sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).map(l=>l+' ('+g.locs[l]+')').join(', ');
+function whRenderStock(){
+  const cols=whSizeCols(), rows=whStockRows(), st=whPendMap();
+  document.getElementById('whStockHead').innerHTML='<tr><th>Design</th><th>Colour</th>'+cols.map(c=>'<th class="num">'+esc(c)+'</th>').join('')+'<th class="num">Total</th><th>Rack (pcs)</th></tr>';
+  document.getElementById('whCount').textContent=whNum(rows.length)+' rows · '+whNum(rows.reduce((a,g)=>a+g.total,0))+' pcs';
+  const cell=v=>v?'<td class="num">'+whNum(v)+'</td>':'<td class="num" style="color:#c9c2b2">·</td>';
+  document.getElementById('whStockBody').innerHTML=rows.map(g=>'<tr><td>'+(st[g.design]==='pending'?'<span class="dot-red" title="Naya design, manzoori baaki"></span>':'')+'<strong>'+esc(g.design)+'</strong>'+(st[g.design]==='rejected'?' <span class="chip lv-low">Design rejected</span>':'')+'</td><td>'+esc(g.color)+'</td>'+cols.map(c=>cell(g.sz[c])).join('')+'<td class="num"><strong>'+whNum(g.total)+'</strong></td><td style="color:var(--muted)">'+esc(whLocTxt(g))+'</td></tr>').join('')||'<tr><td colspan="'+(cols.length+4)+'" style="color:var(--muted)">'+(whStock.length?'No matching rows.':'Abhi koi counted stock nahi hai. Pehli Inward entry ke baad yahan dikhega.')+'</td></tr>';
+}
+async function whExcel(){
+  const rows=whStockRows(); if(!rows.length){ toast('Nothing to download'); return; }
+  try{ await rizLoadXlsx(); const cols=whSizeCols(), st=whPendMap();
+    const s1=[['Design','Colour'].concat(cols,['Total pcs','Rack (pcs)','Design status'])].concat(rows.map(g=>[g.design,g.color].concat(cols.map(c=>g.sz[c]||0),[g.total,whLocTxt(g),st[g.design]||'']))),
+      s2=[['Rack','Design','Colour','Size','Pcs']].concat(whStock.slice().sort((a,b)=>a.loc.localeCompare(b.loc,'en',{numeric:true})||a.design.localeCompare(b.design,'en',{numeric:true})).map(s=>[s.loc,s.design,s.color,s.size,s.qty]));
+    s1.push(['TOTAL',''].concat(cols.map(c=>rows.reduce((a,g)=>a+(g.sz[c]||0),0)),[rows.reduce((a,g)=>a+g.total,0),'','']));
+    const wb=XLSX.utils.book_new(); [['Stock',s1],['Rack-wise',s2]].forEach(x=>{ const ws=XLSX.utils.aoa_to_sheet(x[1]); ws['!cols']=x[1][0].map((h,i)=>({wch:i<2?16:(String(h).length>8?24:8)})); XLSX.utils.book_append_sheet(wb,ws,x[0]); });
+    XLSX.writeFile(wb,'Stock-Counting-'+rizStamp()+'.xlsx'); toast('Excel downloaded');
+  }catch(e){ console.error(e); toast('Could not make the Excel file'); }
+}
+function whPdf(){
+  const rows=whStockRows(); if(!rows.length){ toast('Nothing to print'); return; }
+  const cols=whSizeCols(), n=v=>v?whNum(v):'', q=(document.getElementById('whSearch').value||'').trim(), total=rows.reduce((a,g)=>a+g.total,0);
+  document.getElementById('rizPrint').innerHTML='<h1>'+esc(Portal.company)+' — Warehouse Stock Counting</h1><p>'+rows.length+' rows · '+whNum(total)+' pcs · printed '+rizStamp()+(q?' · filter: '+esc(q):'')+'</p>'+
+    '<table><thead><tr><th style="width:26px">#</th><th>Design</th><th>Colour</th>'+cols.map(c=>'<th>'+esc(c)+'</th>').join('')+'<th>Total</th><th>Rack (pcs)</th></tr></thead><tbody>'+
+    rows.map((g,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(g.design)+'</b></td><td>'+esc(g.color)+'</td>'+cols.map(c=>'<td style="text-align:right">'+n(g.sz[c])+'</td>').join('')+'<td style="text-align:right"><b>'+n(g.total)+'</b></td><td>'+esc(whLocTxt(g))+'</td></tr>').join('')+
+    '</tbody><tfoot><tr><td></td><td>TOTAL</td><td></td>'+cols.map(c=>'<td style="text-align:right">'+n(rows.reduce((a,g)=>a+(g.sz[c]||0),0))+'</td>').join('')+'<td style="text-align:right">'+n(total)+'</td><td></td></tr></tfoot></table>';
+  document.body.classList.add('printing-riz');
+  const done=()=>{document.body.classList.remove('printing-riz'); window.removeEventListener('afterprint',done);};
+  window.addEventListener('afterprint',done); window.print();
+}
+
+/* ---- Register ---- */
+function whRegRows(){
+  const q=(document.getElementById('whRegSearch').value||'').toLowerCase(), k=document.getElementById('whRegKind').value;
+  return whBatches(whMoves).filter(b=>(!k||b.kind===k)&&(!q||(b.design+' '+b.color+' '+b.loc+' '+b.by_name+' '+b.by_code+' '+b.note).toLowerCase().includes(q)));
+}
+function whRenderReg(){
+  const rows=whRegRows();
+  document.getElementById('whRegCount').textContent=whNum(rows.length)+' entries'+(whMoves.length>=1000?' · sabse nayi 1000 lines':'');
+  document.getElementById('whRegBody').innerHTML=rows.slice(0,600).map(b=>'<tr class="'+(b.reversed?'reversed':'')+'"><td>'+esc(whWhen(b.at))+'</td><td>'+whKindChip(b)+'</td><td><strong>'+esc(b.design)+'</strong></td><td>'+esc(b.color)+'</td><td>'+esc(b.loc)+'</td><td>'+esc(whSizeTxt(b))+'</td><td class="num"><strong>'+whNum(b.pcs)+'</strong></td><td>'+esc(b.by_name)+' <small style="color:var(--muted)">'+esc(b.by_code)+'</small></td><td style="color:var(--muted)">'+esc(b.note)+'</td><td>'+(b.reversed?'Reversed':(whCanUndo(b)?'<button class="btn sm" onclick="whUndo(\''+b.batch+'\')">Reverse</button>':''))+'</td></tr>').join('')||'<tr><td colspan="10" style="color:var(--muted)">Abhi koi entry nahi hai.</td></tr>';
+}
+async function whRegExcel(){
+  const rows=whRegRows(); if(!rows.length){ toast('Nothing to download'); return; }
+  try{ await rizLoadXlsx();
+    const s=[['Date, time','Entry','Design','Colour','Rack','Sizes','Pcs','By','Code','Note','State']].concat(rows.map(b=>[whWhen(b.at),(b.isRev?'Reversal ':'')+(b.kind==='IN'?'Inward':'Outward'),b.design,b.color,b.loc,whSizeTxt(b),b.pcs,b.by_name,b.by_code,b.note,b.reversed?'Reversed':'']));
+    const wb=XLSX.utils.book_new(), ws=XLSX.utils.aoa_to_sheet(s); ws['!cols']=[18,14,14,14,8,26,7,18,8,30,10].map(w=>({wch:w})); XLSX.utils.book_append_sheet(wb,ws,'Register');
+    XLSX.writeFile(wb,'Stock-Counting-Register-'+rizStamp()+'.xlsx'); toast('Excel downloaded');
+  }catch(e){ console.error(e); toast('Could not make the Excel file'); }
+}
+
+/* ---- New designs (red dot until approved) ---- */
+function whRenderPend(){
+  const ord={pending:0,rejected:1,approved:2}, pcs={}; whStock.forEach(s=>{ pcs[s.design]=(pcs[s.design]||0)+s.qty; });
+  const rows=whDesigns.slice().sort((a,b)=>ord[a.status]-ord[b.status]||String(b.added_at).localeCompare(String(a.added_at)));
+  document.getElementById('whPendBody').innerHTML=rows.map(d=>'<tr><td>'+(d.status==='pending'?'<span class="dot-red"></span>':'')+'<strong>'+esc(d.design)+'</strong></td><td><span class="chip '+(d.status==='approved'?'lv-normal':d.status==='rejected'?'lv-low':'lv-avg')+'">'+(d.status==='approved'?'Manzoor':d.status==='rejected'?'Rejected':'Manzoori baaki')+'</span></td><td class="num">'+whNum(pcs[d.design])+'</td><td>'+esc(d.added_name||'')+' <small style="color:var(--muted)">'+esc(d.added_by||'')+'</small></td><td>'+esc(d.added_at?whWhen(d.added_at):'')+'</td><td style="color:var(--muted)">'+esc(d.decided_name?d.decided_name+(d.decided_at?' · '+whWhen(d.decided_at):''):'')+'</td><td>'+(d.status==='pending'&&whRights.settings?'<button class="btn sm pri" onclick="whDecide(\''+esc(d.design)+'\',true)">Manzoor</button> <button class="btn sm" onclick="whDecide(\''+esc(d.design)+'\',false)">Reject</button>':'')+'</td></tr>').join('')||'<tr><td colspan="7" style="color:var(--muted)">Koi naya design nahi joda gaya.</td></tr>';
+}
+async function whDecide(design,ok){
+  if(!confirm('Design '+design+(ok?' ko manzoor karna hai?':' ko reject karna hai?\n\nIske chadhe hue pcs stock me rahenge; unhe hatana ho to Register se entry reverse kijiye.'))) return;
+  try{ await WH.approve(design,ok); toast('Design '+design+(ok?' manzoor ho gaya.':' reject ho gaya.')); await whLoad(false); }catch(e){ toast(whMsg(e)); }
+}
+
+/* ---- Settings ---- */
+function whRenderSet(){
+  document.getElementById('whSetColors').innerHTML=whColors.map(c=>'<span class="'+(c.active?'':'off')+'">'+esc(c.name)+'<button title="'+(c.active?'Band kijiye':'Chalu kijiye')+'" onclick="whSetColor(\''+esc(c.name)+'\','+(!c.active)+')">'+(c.active?'×':'↺')+'</button></span>').join('');
+  document.getElementById('whSetSizes').innerHTML=whSizes.map(s=>'<span>'+esc(s.name)+'</span>').join('');
+}
+async function whSetColor(name,active){ try{ await WH.colorSet(name,active); await whLoad(false); }catch(e){ toast(whMsg(e)); } }
+async function whAddColor(){ const i=document.getElementById('whNewColor'); if(!i.value.trim()) return; try{ await WH.colorSet(i.value,true); i.value=''; toast('Colour jud gaya.'); await whLoad(false); }catch(e){ toast(whMsg(e)); } }
+async function whAddSize(){ const i=document.getElementById('whNewSize'); if(!i.value.trim()) return; try{ await WH.sizeAdd(i.value); i.value=''; toast('Size jud gaya.'); await whLoad(false); }catch(e){ toast(whMsg(e)); } }
+
 /* What's new: notes of this system from Supabase table portal_news (system = 'ims'), newest first.
    A note counts as read once this browser has opened the tab after it was written. */
 let imsNews=[], newsKey='ims_news_seen_';
@@ -384,20 +767,38 @@ function renderNews(){
     document.getElementById('whoami').textContent = 'View only';
     document.getElementById('btnLogout').hidden = true;
     document.getElementById('tabNews').hidden = true;
+    document.querySelectorAll('.whdl').forEach(b => { b.hidden = true; });
     document.querySelector('header.top a.btn').hidden = true;
     document.getElementById('imsBody').addEventListener('mousemove', imsZoomMove);
     document.getElementById('imsBody').addEventListener('mouseleave', () => { document.getElementById('imsZoom').style.display = 'none'; });
     loadIMS(false);
     return;
   }
+  if (DEMO) {
+    whRights = { edit: true, settings: true, download: true }; whMe = { code: 'DEMO', name: 'Demo user' };
+    document.getElementById('app').hidden = false;
+    document.getElementById('whoami').textContent = 'Demo · data sirf is tab me';
+    document.getElementById('btnLogout').hidden = true; document.getElementById('tabNews').hidden = true;
+    await loadIMS(false); loadRiz(false); imsTab('wh');
+    return;
+  }
   await Portal.linkLogin();               // arriving from the ERP portal with a one-time ticket
   const sess = await Portal.session();
   if (!sess) { location.replace('../'); return; }
   const email = sess.user && sess.user.email || '';
-  if (!Portal.canSeeIMS(sess)) { document.getElementById('denied').hidden = false; return; }
+  /* Who may open: the administrator, and every employee ticked "Warehouse IMS" in ERP > Manage.
+     The parts (entry, settings, download) are three more ticks; the database checks each of them again. */
+  const admin = Portal.isAdmin(sess), list = admin ? [] : await Portal.access(sess);
+  if (!admin && list.indexOf('ims') < 0) { document.getElementById('denied').hidden = false; return; }
+  const me = Portal.who(sess);
+  whMe = { code: me.code || (admin ? 'ADMIN' : ''), name: me.name || email };
+  whRights = { edit: admin || list.indexOf('ims_edit') >= 0, settings: admin || list.indexOf('ims_settings') >= 0, download: admin || list.indexOf('ims_download') >= 0 };
+  document.querySelectorAll('#secRiz .toolbar button').forEach(b => { if (/Excel|PDF/.test(b.textContent)) b.hidden = !whRights.download; });
   document.getElementById('app').hidden = false;
-  document.getElementById('whoami').textContent = 'Admin · ' + email;
+  document.getElementById('whoami').textContent = admin ? 'Admin · ' + email : (me.name + (me.code ? ' · ' + me.code : ''));
   loadNews(email);
+  if (/[?&]tab=count(&|$)/.test(location.search)) imsTab('wh');
+  else whLoad(false).catch(() => {});
   document.getElementById('btnLogout').onclick = async () => { await Portal.signOut(); location.replace('../'); };
   document.getElementById('imsBody').addEventListener('mousemove', imsZoomMove);
   document.getElementById('imsBody').addEventListener('mouseleave', () => { document.getElementById('imsZoom').style.display = 'none'; });
