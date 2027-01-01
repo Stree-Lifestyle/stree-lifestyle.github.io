@@ -127,6 +127,7 @@ const db = {
 const LIST_DEFS = [
   ['payment_category','Payment Category','Order Details form → "Payment Category" (Cash = 7 din me delivery, Credit = usi din)',['Cash','Credit']],
   ['customer_type','Customer Type','Order Details form → "Customer Type"',['Retailer','Wholesaler']],
+  ['kick_editors','Kickstart badalne wale','Order kholne par "Kickstart — Google Form se" ke saamne "Badlein" button sirf in logon ko dikhta hai (naam wahi jo ERP login me hai)',['Nandini Mulani','Doli Patel']],
   ['customer_category','Customer Category','Order Details form → "Customer Category"',[]],
   ['pdc_token_status','PDC / Token Status','Order Details form → "PDC / Token Status"',[]],
   ['crm_name','CRM Name','Order Details form → "CRM Name" (saare CRM tasks isi ko jaate hain)',['Doli Patel']],
@@ -235,7 +236,7 @@ function scoreTask(t){
 /* ===================== 6. STATE ===================== */
 // ROLE: admin = sab kuch + Settings · crm = poora CRM Desk (Settings nahi) · staff = sirf apne tasks
 const S={}; let me=localStorage.getItem('scd_me')||'Doli Patel', role='staff', tab='tasks', showAll=null, canLists=false, canKick=false;
-const kickOK=()=>!viewOnly&&(role==='admin'||(sb?canKick:['Doli Patel','Nandini Mulani'].includes(me)));
+const kickOK=()=>!viewOnly&&(role==='admin'||canKick||list('kick_editors').some(n=>n.trim().toLowerCase()===String(me).trim().toLowerCase()));
 const kickOf=id=>(S.kickstarts||[]).find(k=>k.id===id);
 const invOf=o=>{const a=(S.invoices||[]).filter(i=>i.order_id===o.id).sort((x,y)=>new Date(x.bill_date)-new Date(y.bill_date));return a.length?a:(o.bill_no?[{bill_no:o.bill_no,bill_date:o.bill_date,bill_amount:o.bill_amount}]:[])};
 const dcsOf=o=>{const a=(S.order_dcs||[]).filter(d=>d.order_id===o.id).sort((x,y)=>new Date(x.dc_date)-new Date(y.dc_date));return a.length?a:(o.dc_no?[{dc_no:o.dc_no,dc_date:o.dc_date,dc_qty:o.dc_qty}]:[])};
