@@ -100,7 +100,7 @@ const CFG = {
 };
 
 /* ===================== 2. DATA LAYER ===================== */
-const TABLES = ['orders','order_items','order_details','tasks','goods_returns','settings_lists','settings_values','missing_tasks','kickstarts','kickstart_log','order_dcs'];
+const TABLES = ['orders','order_items','order_details','tasks','goods_returns','settings_lists','settings_values','missing_tasks','kickstarts','kickstart_log','order_dcs','invoices'];
 let sb = null;
 const db = {
   async init(){
@@ -134,7 +134,7 @@ const LIST_DEFS = [
   ['missing_data_person','Vastra me adhura data: task kise mile','Jab Vastra ke order me Direct/Agent, agent ka naam/number ya delivery details nahi hoti, to ERP ka auto task isi ko jaata hai (pehla naam)',['Nandini Mulani']]
 ];
 // Yeh dropdown CRM (jise Settings ka access mila ho) bhi badal sakta hai; baaki sirf Admin
-const CRM_LISTS = ['payment_category','customer_type','customer_category','pdc_token_status'];
+const CRM_LISTS = ['payment_category','customer_type','customer_category','pdc_token_status','crm_name'];
 // Admin ke niyam (Settings > Process ke niyam). Supabase: crm_settings_values
 const VALUE_DEFS = {
   step_times:['Har step ka samay',{FILL:30,P1:45,P2:120,P3:48,P4:48,P5:168,P6:48,GR1:540,GR2A:48,GR2R:48,GR2P:48}],
@@ -237,6 +237,7 @@ function scoreTask(t){
 const S={}; let me=localStorage.getItem('scd_me')||'Doli Patel', role='staff', tab='tasks', showAll=null, canLists=false, canKick=false;
 const kickOK=()=>!viewOnly&&(role==='admin'||(sb?canKick:['Doli Patel','Nandini Mulani'].includes(me)));
 const kickOf=id=>(S.kickstarts||[]).find(k=>k.id===id);
+const invOf=o=>{const a=(S.invoices||[]).filter(i=>i.order_id===o.id).sort((x,y)=>new Date(x.bill_date)-new Date(y.bill_date));return a.length?a:(o.bill_no?[{bill_no:o.bill_no,bill_date:o.bill_date,bill_amount:o.bill_amount}]:[])};
 const dcsOf=o=>{const a=(S.order_dcs||[]).filter(d=>d.order_id===o.id).sort((x,y)=>new Date(x.dc_date)-new Date(y.dc_date));return a.length?a:(o.dc_no?[{dc_no:o.dc_no,dc_date:o.dc_date,dc_qty:o.dc_qty}]:[])};
 // SIRF DEKHNA: ERP Manage ka right "Open CRM FMS: only see" (portal_access me 'crm_view'). Database bhi inhe sirf padhne deta hai.
 let viewOnly=/[?&]view=1/.test(location.search)&&CFG.DEMO;
@@ -525,13 +526,13 @@ function kickEdit(id){
     }catch(e){$('#kferr').textContent=e.message;$('#kfsave').disabled=false}
   };
 }
-let FF={q:'',from:'',to:'',kick:'',dc:'',pay:'',ct:'',st:''};
+let FF={q:'',from:'',to:'',kick:'',dc:'',bill:'',pay:'',ct:'',st:''};
 function vForms(){
   const q=FF.q.toLowerCase();
-  const rows=S.orders.map(o=>{const k=kickOf(o.id),d=det(o.id),dcs=dcsOf(o),st=o.kickstart_at?orderStatus(o):['gray','Kickstart baaki'];return {o,k,d,dcs,st}}).filter(({o,k,d,dcs,st})=>
-    (!q||[o.order_no,o.customer,o.phone,o.haste,o.agent_name,o.salesperson,k&&k.sales_person,o.bill_no,...dcs.map(x=>x.dc_no)].join(' ').toLowerCase().includes(q))
+  const rows=S.orders.map(o=>{const k=kickOf(o.id),d=det(o.id),dcs=dcsOf(o),inv=invOf(o),st=o.kickstart_at?orderStatus(o):['gray','Kickstart baaki'];return {o,k,d,dcs,inv,st}}).filter(({o,k,d,dcs,inv,st})=>
+    (!q||[o.order_no,o.customer,o.phone,o.haste,o.agent_name,o.salesperson,k&&k.sales_person,...inv.map(x=>x.bill_no),...dcs.map(x=>x.dc_no)].join(' ').toLowerCase().includes(q))
     &&(!FF.from||String(o.order_date).slice(0,10)>=FF.from)&&(!FF.to||String(o.order_date).slice(0,10)<=FF.to)
-    &&(!FF.kick||(FF.kick==='yes'?!!o.kickstart_at:!o.kickstart_at))&&(!FF.dc||(FF.dc==='yes'?dcs.length>0:!dcs.length))
+    &&(!FF.kick||(FF.kick==='yes'?!!o.kickstart_at:!o.kickstart_at))&&(!FF.dc||(FF.dc==='yes'?dcs.length>0:!dcs.length))&&(!FF.bill||(FF.bill==='yes'?inv.length>0:!inv.length))
     &&(!FF.pay||(d&&d.data.payment_category===FF.pay))&&(!FF.ct||(d&&d.data.customer_type===FF.ct))
     &&(!FF.st||(FF.st==='done'?st[1]==='Complete':FF.st==='late'?st[1]==='Late':st[1]!=='Complete'))).sort((a,b)=>new Date(b.o.order_date)-new Date(a.o.order_date));
   const sel=(key,l,opts)=>`<label>${l}<select data-ff="${key}"><option value="">Sab</option>${opts.map(([v,t])=>`<option value="${h(v)}" ${FF[key]===v?'selected':''}>${h(t)}</option>`).join('')}</select></label>`;
@@ -540,13 +541,17 @@ function vForms(){
     <div class="lockbar noprint">🔒 Yeh Vastra ka data hai, har ghante sync hota hai. Yahan se kuch badalta nahi. Filter lagakar "PDF / Print" dabayein to wahi list report ban jaayegi.</div>
     <div class="filters noprint"><label>Search<input id="gq" value="${h(FF.q)}" placeholder="naam, number, order, DC, bill…"></label>
       <label>Order date se<input type="date" data-ff="from" value="${FF.from}"></label><label>tak<input type="date" data-ff="to" value="${FF.to}"></label>
-      ${sel('kick','Kickstart',[['yes','Ho gaya'],['no','Baaki']])}${sel('dc','DC',[['yes','Ban gaya'],['no','Nahi bana']])}
+      ${sel('kick','Kickstart',[['yes','Ho gaya'],['no','Baaki']])}${sel('dc','DC',[['yes','Ban gaya'],['no','Nahi bana']])}${sel('bill','Bill',[['yes','Aa gaya'],['no','Nahi aaya']])}
       ${sel('pay','Payment',list('payment_category').map(x=>[x,x]))}${sel('ct','Customer Type',list('customer_type').map(x=>[x,x]))}
       ${sel('st','Status',[['open','Chal raha'],['late','Late'],['done','Complete']])}
       <button class="b" data-print="1" style="align-self:flex-end">PDF / Print ⤓</button></div>
     <div class="hint"><b>${rows.length}</b> order · Qty <b>${tot.q.toLocaleString('en-IN')}</b> · Amount <b>${rs(tot.amt)}</b>${[FF.q&&'search: '+FF.q,FF.from&&'se '+FF.from,FF.to&&'tak '+FF.to].filter(Boolean).length?' · '+h([FF.q&&'search: '+FF.q,FF.from&&'se '+FF.from,FF.to&&'tak '+FF.to].filter(Boolean).join(', ')):''}</div>
     <div class="scroll"><table class="sheet"><tr><th>Order No</th><th>Order Date</th><th>Customer</th><th>Number</th><th>Direct / Agent</th><th>Transport</th><th class="num">Qty</th><th class="num">Amount</th><th>Kickstart (Form)</th><th>Category · Source</th><th>Sales Person</th><th>Payment</th><th>Cust. Type</th><th>Abhi kahan</th><th>DC</th><th>Bill</th></tr>
-    ${rows.map(({o,k,d,dcs,st})=>`<tr class="click" data-order="${h(o.id)}"><td><b>${h(o.order_no)}</b></td><td>${d0(o.order_date)}</td><td>${h(o.customer)}</td><td>${h(o.phone||'—')}</td><td>${h(o.order_through||'—')}${o.agent_name?'<br>'+h(o.agent_name):''}</td><td>${h(o.transport||'—')}</td><td class="num">${o.qty??'—'}</td><td class="num">${rs(o.amount)}</td><td>${o.kickstart_at?dt(o.kickstart_at):'<span class="chip gray">Baaki</span>'}</td><td>${k?h([k.order_category,k.order_source].filter(Boolean).join(' · ')):'—'}</td><td>${h((k&&k.sales_person)||o.salesperson||'—')}</td><td>${d?h(d.data.payment_category||'—'):'—'}</td><td>${d?h(d.data.customer_type||'—'):'—'}</td><td><span class="chip ${st[0]}">${h(st[1])}</span></td><td>${dcs.map(x=>h(x.dc_no)+(x.dc_date?' · '+d0(x.dc_date):'')+(x.dc_qty!=null?' · '+x.dc_qty:'')).join('<br>')||'—'}</td><td>${o.bill_no?h(o.bill_no)+(o.bill_date?' · '+d0(o.bill_date):'')+(o.bill_amount?' · '+rs(o.bill_amount):''):'—'}</td></tr>`).join('')||'<tr><td colspan="16" class="empty">Koi order nahi mila.</td></tr>'}</table></div></div>`;
+    ${rows.map(({o,k,d,dcs,inv,st})=>`<tr class="click" data-order="${h(o.id)}"><td><b>${h(o.order_no)}</b></td><td>${d0(o.order_date)}</td><td>${h(o.customer)}</td><td>${h(o.phone||'—')}</td><td>${h(o.order_through||'—')}${o.agent_name?'<br>'+h(o.agent_name):''}</td><td>${h(o.transport||'—')}</td><td class="num">${o.qty??'—'}</td><td class="num">${rs(o.amount)}</td><td>${o.kickstart_at?dt(o.kickstart_at):'<span class="chip gray">Baaki</span>'}</td><td>${k?h([k.order_category,k.order_source].filter(Boolean).join(' · ')):'—'}</td><td>${h((k&&k.sales_person)||o.salesperson||'—')}</td><td>${d?h(d.data.payment_category||'—'):'—'}</td><td>${d?h(d.data.customer_type||'—'):'—'}</td><td><span class="chip ${st[0]}">${h(st[1])}</span></td><td>${dcs.map(x=>h(x.dc_no)+(x.dc_date?' · '+d0(x.dc_date):'')+(x.dc_qty!=null?' · '+x.dc_qty:'')).join('<br>')||'—'}</td><td>${inv.map(x=>h(x.bill_no||'—')+(x.bill_date?' · '+d0(x.bill_date):'')+(x.bill_amount!=null?' · '+rs(x.bill_amount):'')+(x.bill_qty!=null?' · qty '+x.bill_qty:'')).join('<br>')||'—'}</td></tr>`).join('')||'<tr><td colspan="16" class="empty">Koi order nahi mila.</td></tr>'}</table></div></div>${lostInv()}`;
+}
+function lostInv(){
+  const a=(S.invoices||[]).filter(i=>!S.orders.some(o=>o.id===i.order_id)); if(!a.length) return '';
+  return `<div class="card noprint"><h2>Invoice jinka order yahan nahi mila (${a.length})</h2><div class="hint">In PDF me order number nahi mila ya woh order is list me nahi hai. PDF kholkar dekh lein.</div><div class="scroll"><table><tr><th>Bill Number</th><th>Bill Date</th><th class="num">Amount</th><th>Customer</th><th>PDF me likha order</th><th>Invoice</th></tr>${a.map(i=>`<tr><td>${h(i.bill_no||'—')}</td><td>${i.bill_date?d0(i.bill_date):'—'}</td><td class="num">${i.bill_amount!=null?rs(i.bill_amount):'—'}</td><td>${h(i.customer||'—')}</td><td>${h(i.order_no_text||'—')}</td><td><a href="${h(i.file_url)}" target="_blank" rel="noopener">PDF kholein ↗</a></td></tr>`).join('')}</table></div></div>`;
 }
 function openOrder(id){
   const o=S.orders.find(x=>x.id===id), d=det(id), dl=deliveryDeadline(o,d), ts=S.tasks.filter(t=>t.order_no===id&&!t.gr_id).sort((a,b)=>new Date(a.start_at)-new Date(b.start_at));
@@ -556,7 +561,7 @@ function openOrder(id){
     <h3>Order Form — Vastra se (🔒 edit sirf Vastra me; har ghante sync)</h3>${kv([['Order Date',d0(o.order_date)],['Name',o.customer],['Number',o.phone],['Haste Name',o.haste],['Amount',rs(o.amount)],['Order Qty',o.qty],['Sales Person',o.salesperson],['Sales Person Contact',o.salesperson_phone]])}
     <h3>Agent &amp; Delivery — Vastra se (🔒 edit sirf Vastra me)</h3>${kv([['Direct / Agent',o.order_through],['Agent Name',o.agent_name],['Agent Contact',o.agent_phone],['Delivery details (Transport)',o.transport],['Delivery Date',o.delivery_date&&d0(o.delivery_date)]])}${missHtml(id)}
     <h3>DC — Vastra se</h3>${dcsOf(o).length?`<div class="scroll"><table><tr><th>DC Number</th><th>DC Date</th><th class="num">DC Qty</th></tr>${dcsOf(o).map(d=>`<tr><td>${h(d.dc_no)}</td><td>${d.dc_date?d0(d.dc_date):'—'}</td><td class="num">${d.dc_qty??'—'}</td></tr>`).join('')}</table></div>`:'<div class="lockbar">Abhi koi DC nahi bana.</div>'}
-    <h3>Bill</h3>${kv([['Bill Number',o.bill_no],['Bill Date',o.bill_date&&d0(o.bill_date)],['Bill Amount',o.bill_amount&&rs(o.bill_amount)]])}
+    <h3>Bill — Accounts ki invoice PDF se</h3>${invOf(o).length?`<div class="scroll"><table><tr><th>Bill Number</th><th>Bill Date</th><th class="num">Bill Amount</th><th class="num">Bill Qty</th><th>Invoice</th></tr>${invOf(o).map(i=>`<tr><td>${h(i.bill_no||'—')}</td><td>${i.bill_date?d0(i.bill_date):'—'}</td><td class="num">${i.bill_amount!=null?rs(i.bill_amount):'—'}</td><td class="num">${i.bill_qty??'—'}</td><td>${i.file_url?`<a href="${h(i.file_url)}" target="_blank" rel="noopener">PDF kholein ↗</a>`:'—'}</td></tr>`).join('')}</table></div>`:'<div class="lockbar">Is order ki invoice abhi Drive me nahi aayi.</div>'}
     <h3>Delivery Deadline</h3>${dl?`<div class="lockbar"><b>${h(d.data.payment_category)}</b> order → Deliver by <b>${dt(dl[0])}</b> · Buffer ke saath <b>${dt(dl[1])}</b></div>`:'<div class="lockbar">Order Details me Payment Category bharte hi deadline ban jaayegi.</div>'}
     ${d?'<h3>Order Details</h3>'+kv(FIELDS.FILL.map(f=>[f.l,f.type==='datetime'&&d.data[f.k]!=='NA'?dt(d.data[f.k]):d.data[f.k]])):''}
     <h3>Stock &amp; Shortfall — Vastra se</h3>${stockHtml(id)}
@@ -663,13 +668,14 @@ document.addEventListener('input',e=>{if(e.target.id==='fq'){F.q=e.target.value;
 
 /* ===================== 11. DEMO DATA (sirf jab Supabase juda na ho) ===================== */
 function seedDemo(){
-  if(localStorage.getItem('scd_orders')&&localStorage.getItem('scd_kickstarts')) return;
+  if(localStorage.getItem('scd_orders')&&localStorage.getItem('scd_kickstarts')&&localStorage.getItem('scd_invoices')) return;
   const now=Date.now(), k=m=>new Date(now-m*60000).toISOString();
   const O=(no,c,p,ha,amt,q,min)=>({id:no,order_no:no,kickstart_at:k(min),order_date:k(min+2),customer:c,phone:p,haste:ha,amount:amt,qty:q,salesperson:null,salesperson_phone:null,order_through:ha?'Through Agent':'Direct',agent_name:ha,agent_phone:null,transport:null,delivery_date:null,dc_no:null,dc_date:null,dc_qty:null,bill_no:null,bill_date:null,bill_amount:null});
   localStorage.setItem('scd_orders',JSON.stringify([O('SO-DEMO-001','Demo Textile','9000000001','Demo Agency',74920,76,10),O('SO-DEMO-002','Sample Collection','9000000002',null,51600,148,25),O('SO-DEMO-003','Test Marketing','9000000003','Demo Haste',130460,216,300)]));
   const K=(no,c,p,ha,amt,q,min,sp)=>({id:no,form_order_no:no.replace('SO-','ORD-'),form_at:k(min),customer:c,phone:p,agent_haste:ha||'Direct',order_date:k(min).slice(0,10),appointment_date:k(min).slice(0,10),order_ident_no:'1',qty:q,amount:amt,sales_person:sp,sales_order_url:'https://drive.google.com/',order_category:'Sales',order_source:'Live',sales_coordinator:'Direct - Without SC',edited:false});
   localStorage.setItem('scd_kickstarts',JSON.stringify([K('SO-DEMO-001','Demo Textile','9000000001','Demo Agency',74920,76,10,'Komal Shah'),K('SO-DEMO-002','Sample Collection','9000000002',null,51600,148,25,'Karan Mulani'),K('SO-DEMO-003','Test Marketing','9000000003','Demo Haste',130460,216,300,'Pavan Mulani')]));
   localStorage.setItem('scd_kickstart_log','[]');
+  localStorage.setItem('scd_invoices',JSON.stringify([{file_id:'demo-file-1',file_name:'INV-DEMO-9.pdf',file_url:'https://drive.google.com/',order_id:'SO-DEMO-003',order_no_text:'SO-DEMO-003',bill_no:'INV-DEMO-9',bill_date:k(50).slice(0,10),bill_amount:130460,bill_qty:216,customer:'Test Marketing'},{file_id:'demo-file-2',file_name:'INV-DEMO-10.pdf',file_url:'https://drive.google.com/',order_id:null,order_no_text:null,bill_no:'INV-DEMO-10',bill_date:k(40).slice(0,10),bill_amount:5000,bill_qty:4,customer:'Anjaan Customer'}]));
   localStorage.setItem('scd_order_dcs',JSON.stringify([{dc_no:'DC-DEMO-1',order_id:'SO-DEMO-003',dc_date:k(200),dc_qty:100},{dc_no:'DC-DEMO-2',order_id:'SO-DEMO-003',dc_date:k(60),dc_qty:116}]));
   { const a=JSON.parse(localStorage.getItem('scd_orders')||'[]'); if(a.length&&!a.some(o=>o.id==='SO-DEMO-004')){a.push(Object.assign(O('SO-DEMO-004','Naya Vastra Order','9000000004',null,22000,30,5),{kickstart_at:null}));localStorage.setItem('scd_orders',JSON.stringify(a))} }
   if(localStorage.getItem('scd_order_items')) return;
