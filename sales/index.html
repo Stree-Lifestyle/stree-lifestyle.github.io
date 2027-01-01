@@ -927,11 +927,14 @@ const DC = { rows: [], total: 0, page: 0, facets: null, batches: [], key: null, 
 const DC_COLS = [['number', 'Number'], ['name', 'Name'], ['firm', 'Firm'], ['vertical', 'NBD / CRR'], ['city', 'City'], ['pay_mode', 'Payment Mode'], ['agent', 'Agent Name'], ['biz_type', 'Business Type'], ['source', 'Source'], ['doer', 'Doer']];
 const DC_ST = { new: ['ok', 'Register'], dup: ['bad', 'Duplicate'], nonum: ['warn', 'Number nahi'] };
 const DC_F = [['status', 'Haal'], ['sheet', 'Sheet'], ['source', 'Source'], ['vertical', 'NBD / CRR'], ['pay_mode', 'Payment Mode'], ['biz_type', 'Business Type'], ['doer', 'Doer'], ['source2', 'Source (Sheet1)'], ['src_file', 'Kis file se (Sheet1)']];
-const dcKeyOf = () => JSON.stringify(DC.f) + '|' + DC.page;
+const dcKeyOf = () => JSON.stringify(DC.f) + '|' + DC.page + '|' + (DC.bin ? 'bin' : '');
+const dcFilterObj = () => { const o = {}; DC_F.forEach(([k]) => { if (k !== 'status' && DC.f[k]) o[k] = DC.f[k] === '(khali)' ? '' : DC.f[k]; }); const t = DC.f.q.replace(/[,()%*\\]/g, ' ').trim(); if (t) o.q = t; return o; };
 const dcPhone = v => { const m = String(v == null ? '' : v).replace(/\.0+$/, '').replace(/[\s\-+()]/g, '').match(/\d{10,13}/); return m ? m[0].slice(-10) : ''; };
-function dcQuery(from, to) {
+function dcQuery(from, to, onlyDup) {
   let q = sb.from('sales_dc_rows').select('*', { count: 'exact' });
-  DC_F.forEach(([k]) => { if (DC.f[k]) q = q.eq(k, DC.f[k] === '(khali)' ? '' : DC.f[k]); });
+  q = DC.bin ? q.not('deleted_at', 'is', null) : q.is('deleted_at', null);
+  if (onlyDup) q = q.eq('status', 'dup');
+  DC_F.forEach(([k]) => { if (DC.f[k] && !(onlyDup && k === 'status')) q = q.eq(k, DC.f[k] === '(khali)' ? '' : DC.f[k]); });
   const t = DC.f.q.replace(/[,()%*\\]/g, ' ').trim();
   if (t) q = q.or(['firm', 'name', 'city', 'agent', 'number'].map(c => c + '.ilike.%' + t + '%').join(','));
   return q.order('id').range(from, to);
@@ -958,16 +961,31 @@ function vDC() {
   const vas = new Set((D.clients || []).map(c => dcPhone(c.phone)).filter(Boolean));
   const sel = ([k, lab]) => { const o = (fc[k] || []).filter(x => !(x[0] === '' && (fc[k] || []).length === 1)); if (!o.length) return ''; return '<label>' + lab + '<select data-dcf="' + k + '"><option value="">Sab</option>' + o.map(x => { const v = x[0] === '' ? '(khali)' : x[0], l = k === 'status' ? (DC_ST[x[0]] || ['', x[0]])[1] : v; return '<option value="' + esc(v) + '"' + (DC.f[k] === v ? ' selected' : '') + '>' + esc(l) + ' (' + x[1] + ')</option>'; }).join('') + '</select></label>'; };
   const from = DC.page * 100;
-  return '<div class="card"><h2>Console data (' + DC.total + ')</h2><p class="muted">File ka data yahan usi format me hai. Ek number ek hi baar register hota hai. Jo number dobara aaya, woh line laal hai (Duplicate). Uski pehli copy hari hai. Jis pehli copy ka koi duplicate nahi bachta, woh apne aap normal rang ki ho jati hai. Yahan se kuch delete nahi hota.</p>' +
+  return '<div class="card"><h2>' + (DC.bin ? 'Bin: delete ki hui duplicate line' : 'Console data') + ' (' + DC.total + ')</h2><p class="muted">File ka data yahan usi format me hai. Ek number ek hi baar register hota hai. Jo number dobara aaya, woh line laal hai (Duplicate). Uski pehli copy hari hai. Jis pehli copy ka koi duplicate nahi bachta, woh apne aap normal rang ki ho jati hai. ' + (ME.admin ? 'Laal line sirf administrator delete kar sakta hai: woh Bin me jati hai aur wapas layi ja sakti hai.' : 'Yahan se kuch delete nahi hota.') + '</p>' +
     '<div class="kv" style="margin-bottom:10px"><div><small>Kul line</small><b>' + all + '</b></div><div><small>Register (alag number)</small><b>' + cnt('status', 'new') + '</b></div><div><small>Duplicate line</small><b>' + cnt('status', 'dup') + '</b></div><div><small>Bina sahi number</small><b>' + cnt('status', 'nonum') + '</b></div><div><small>Vastra ke client bhi hain</small><b>' + (fc.vastra || 0) + '</b></div></div>' +
     '<div class="filters"><label>Dhoondhein<input id="dcq" value="' + esc(DC.f.q) + '" placeholder="firm, naam, sheher, number (Enter dabayein)"></label>' + DC_F.map(sel).join('') +
     '<button class="b ghost" data-do="dc-dups">Sirf duplicate</button><button class="b ghost" data-do="dc-clear">Filter hatayein</button>' +
-    (w ? '<button class="b" data-do="dc-import">File import karein</button><button class="b" data-do="dc-manual">+ Manual entry</button>' : '') + '<button class="b ghost" data-do="dc-csv">Excel (jo filter laga hai)</button></div>' +
+    (ME.admin ? (DC.bin ? '<button class="b" data-do="dc-resall">Jo filter laga hai, sab wapas layein</button><button class="b ghost" data-do="dc-bin">Bin band karein</button>' : '<button class="b ghost" data-do="dc-delall">Jo filter laga hai, uske saare duplicate delete karein</button><button class="b ghost" data-do="dc-bin">Bin (' + (fc.bin || 0) + ')</button>') : '') +
+    (w && !DC.bin ? '<button class="b" data-do="dc-import">File import karein</button><button class="b" data-do="dc-manual">+ Manual entry</button>' : '') + '<button class="b ghost" data-do="dc-csv">Excel (jo filter laga hai)</button></div>' +
     (DC.err ? '<p class="neg">Data nahi aaya: ' + esc(DC.err) + '</p>' : '') + (DC.busy || DC.key !== dcKeyOf() ? '<p class="muted">Load ho raha hai…</p>' : '') +
-    '<div class="scroll"><table><tr><th>Haal</th>' + heads.map(h => '<th>' + esc(h) + '</th>').join('') + '<th>Sheet</th><th>Kisne daala</th><th>Kab</th></tr>' +
-    DC.rows.map(r => { const st = DC_ST[r.status] || DC_ST.nonum, first = r.status === 'new' && DC.green && DC.green.has(Number(r.id)); return '<tr' + (r.status === 'dup' ? ' style="background:#fbd5d1"' : first ? ' style="background:#d9f2d6"' : r.status === 'nonum' ? ' style="background:#fff3cd"' : '') + '><td><span class="chip ' + st[0] + '">' + st[1] + '</span>' + (first ? '<div class="muted">pehli copy (iske duplicate hain)</div>' : '') + (r.status === 'dup' && r.dup_of ? '<div class="muted">pehli entry: #' + r.dup_of + '</div>' : '') + (r.status === 'new' && vas.has(r.phone_key) ? '<div class="muted">Vastra client</div>' : '') + '<div class="muted">#' + r.id + '</div></td>' + heads.map((h, i) => '<td>' + esc(cell(r, i) == null ? '' : cell(r, i)) + '</td>').join('') + '<td>' + esc(r.sheet) + (r.row_no ? '<div class="muted">line ' + r.row_no + '</div>' : '') + '</td><td>' + esc(r.by_name) + '</td><td>' + fmtD(String(r.created_at || '').slice(0, 10)) + '</td></tr>'; }).join('') + '</table></div>' +
+    '<div class="scroll"><table><tr><th>Haal</th>' + heads.map(h => '<th>' + esc(h) + '</th>').join('') + '<th>Sheet</th><th>Kisne daala</th><th>Kab</th>' + (ME.admin ? '<th></th>' : '') + '</tr>' +
+    DC.rows.map(r => { const st = DC_ST[r.status] || DC_ST.nonum, first = r.status === 'new' && DC.green && DC.green.has(Number(r.id)); return '<tr' + (r.status === 'dup' ? ' style="background:#fbd5d1"' : first ? ' style="background:#d9f2d6"' : r.status === 'nonum' ? ' style="background:#fff3cd"' : '') + '><td><span class="chip ' + st[0] + '">' + st[1] + '</span>' + (first ? '<div class="muted">pehli copy (iske duplicate hain)</div>' : '') + (r.status === 'dup' && r.dup_of ? '<div class="muted">pehli entry: #' + r.dup_of + '</div>' : '') + (r.status === 'new' && vas.has(r.phone_key) ? '<div class="muted">Vastra client</div>' : '') + '<div class="muted">#' + r.id + '</div></td>' + heads.map((h, i) => '<td>' + esc(cell(r, i) == null ? '' : cell(r, i)) + '</td>').join('') + '<td>' + esc(r.sheet) + (r.row_no ? '<div class="muted">line ' + r.row_no + '</div>' : '') + '</td><td>' + esc(r.by_name) + '</td><td>' + fmtD(String(r.created_at || '').slice(0, 10)) + '</td>' + (ME.admin ? '<td>' + (DC.bin ? '<button class="b sm ghost" data-dcres="' + r.id + '">Wapas layein</button><div class="muted">' + esc(r.deleted_by) + ', ' + fmtD(String(r.deleted_at || '').slice(0, 10)) + '</div>' : r.status === 'dup' ? '<button class="b sm ghost" data-dcdel="' + r.id + '">Delete</button>' : '') + '</td>' : '') + '</tr>'; }).join('') + '</table></div>' +
     (DC.total ? '<div class="filters" style="margin-top:8px"><span class="muted">Line ' + (from + 1) + ' se ' + Math.min(from + 100, DC.total) + ', kul ' + DC.total + '</span>' + (DC.page ? '<button class="b ghost sm" data-do="dc-prev">Pichhla</button>' : '') + (from + 100 < DC.total ? '<button class="b ghost sm" data-do="dc-next">Agla</button>' : '') + '</div>' : (DC.key === dcKeyOf() && !DC.err ? '<p class="muted">Koi line nahi mili.' + (w ? ' "File import karein" ya "+ Manual entry" se data daalein.' : '') + '</p>' : '')) + '</div>' +
     (DC.batches.length ? '<div class="card"><h2>Upload ka record</h2><div class="scroll"><table><tr><th>Kab</th><th>Kisne</th><th>File</th><th>Sheet</th><th class="n">Line</th><th class="n">Naye number</th><th class="n">Duplicate</th><th class="n">Bina number</th></tr>' + DC.batches.map(b => '<tr><td>' + fmtD(String(b.created_at).slice(0, 10)) + '</td><td>' + esc(b.by_name) + '</td><td>' + esc(b.kind === 'manual' ? 'Manual entry' : b.file_name) + '</td><td>' + esc(b.sheet) + '</td><td class="n">' + b.n_rows + '</td><td class="n">' + b.n_new + '</td><td class="n">' + b.n_dup + '</td><td class="n">' + b.n_nonum + '</td></tr>').join('') + '</table></div></div>' : '');
+}
+async function dcBin(ids, f, restore) { const { data, error } = await sb.rpc('sales_dc_bin', { p_ids: ids, p_f: f, p_restore: !!restore }); if (error) throw error; DC.key = null; await dcFetch(true); return (data || {}).lines || 0; }
+function dcDelOne(id) {
+  const r = DC.rows.find(x => String(x.id) === String(id)); if (!r) return;
+  form({ title: 'Yeh duplicate line delete karein?', okText: 'Haan, delete karein', top: '<div class="note">' + esc(r.firm || r.name || '') + ' · ' + esc(r.sheet) + (r.row_no ? ' line ' + r.row_no : '') + '. Line Bin me jayegi, wahan se wapas layi ja sakti hai. Pehli copy (#' + (r.dup_of || '') + ') waisi hi rahegi.</div>', fields: [],
+    onSave: async () => { await dcBin([r.id], null, false); toast('Line Bin me chali gayi'); } });
+}
+async function dcDelAll(restore) {
+  const { count, error } = await dcQuery(0, 0, true); if (error) { toast('Ginti nahi aayi: ' + error.message); return; }
+  if (!count) { toast(restore ? 'Is filter me Bin khali hai' : 'Is filter me koi duplicate nahi hai'); return; }
+  const f = dcFilterObj(), words = Object.keys(f).length ? Object.keys(f).map(k => k + ' = ' + (f[k] || '(khali)')).join(', ') : 'koi filter nahi: saari line';
+  form({ title: restore ? count + ' line Bin se wapas layein?' : count + ' duplicate line delete karein?', okText: restore ? 'Haan, wapas layein' : 'Haan, ' + count + ' line delete karein',
+    top: '<div class="note' + (restore ? '' : ' red') + '">Filter: ' + esc(words) + '. ' + (restore ? 'Yeh line phir se laal duplicate ban kar dikhengi.' : 'Sirf laal (duplicate) line Bin me jayengi. Pehli copy aur baaki data waisa hi rahega. Bin se wapas la sakte hain.') + '</div>', fields: [],
+    onSave: async () => { const n = await dcBin(null, f, restore); toast(n + (restore ? ' line wapas aa gayi' : ' line Bin me chali gayi')); } });
 }
 async function dcAdd(meta, rows, dry) { const { data, error } = await sb.rpc('sales_dc_add', { p_meta: meta, p_rows: rows, p_dry: !!dry }); if (error) throw error; return data || {}; }
 function dcSheetRows(grid) {           // first line = the file's own column names, kept as they are
@@ -1059,10 +1077,12 @@ function csv(name, head, rows) {
 
 /* ---------- clicks ---------- */
 document.addEventListener('click', async ev => {
-  const b = ev.target.closest('[data-tab],[data-do],[data-ms],[data-fin],[data-call],[data-cenq],[data-cbook],[data-cedit],[data-eopen],[data-rep],[data-tick],[data-list],[data-person],[data-tgt],[data-cost],[data-ecall],[data-ebook],[data-shift],[data-rv],[data-again],[data-mcancel],[data-mre],[data-mnote]'); if (!b) return;
+  const b = ev.target.closest('[data-tab],[data-do],[data-ms],[data-fin],[data-call],[data-cenq],[data-cbook],[data-cedit],[data-eopen],[data-rep],[data-tick],[data-list],[data-person],[data-tgt],[data-cost],[data-ecall],[data-ebook],[data-shift],[data-rv],[data-again],[data-mcancel],[data-mre],[data-mnote],[data-dcdel],[data-dcres]'); if (!b) return;
   const d = b.dataset, cl = id => D.clients.find(c => c.id === id);
   if (d.tab) { TAB = d.tab; render(); }
   else if (d.ms) meetStep(D.meetings.find(m => m.id === d.id), d.ms);
+  else if (d.dcdel) dcDelOne(d.dcdel);
+  else if (d.dcres) dcBin([+d.dcres], null, true).then(() => toast('Line wapas aa gayi')).catch(e => toast('Nahi hua: ' + e.message));
   else if (d.fin) finishMeeting(D.meetings.find(m => m.id === d.fin));
   else if (d.mre) reopenMeeting(D.meetings.find(m => m.id === d.mre));
   else if (d.mnote) noteMeeting(D.meetings.find(m => m.id === d.mnote));
@@ -1114,6 +1134,9 @@ document.addEventListener('click', async ev => {
   else if (d.do === 'dc-import') dcImport();
   else if (d.do === 'dc-manual') dcManual();
   else if (d.do === 'dc-csv') dcCsv();
+  else if (d.do === 'dc-bin') { DC.bin = !DC.bin; DC.page = 0; render(); }
+  else if (d.do === 'dc-delall') dcDelAll(false);
+  else if (d.do === 'dc-resall') dcDelAll(true);
   else if (d.do === 'dc-prev') { DC.page = Math.max(0, DC.page - 1); render(); }
   else if (d.do === 'dc-next') { DC.page++; render(); }
   else if (d.do === 'dc-dups') { DC.f.status = 'dup'; DC.page = 0; render(); }
