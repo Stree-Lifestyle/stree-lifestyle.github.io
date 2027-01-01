@@ -52,6 +52,7 @@ td.n,th.n{text-align:right;white-space:nowrap}
 .q p{margin:0 0 8px;font-weight:600}
 .q label{display:flex;gap:8px;align-items:center;padding:5px 0;font-weight:400;cursor:pointer}
 .q input[type=text]{flex:1}
+.q textarea,.q input[type=text],.q select{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit}
 .pick{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#fff}
 .pick label{display:flex;gap:8px;align-items:center;padding:4px 0}
 .pick b{display:block;margin-top:8px;color:var(--brand);font-size:13px}
@@ -73,6 +74,16 @@ const $=s=>document.querySelector(s), h=s=>String(s==null?"":s).replace(/[&<>"']
 const today=()=>new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
 const dmy=d=>{if(!d)return"";const p=String(d).slice(0,10).split("-");return p[2]+"-"+p[1]+"-"+p[0]};
 const KIND={text:"Padhna",audio:"Sunna",video:"Video"};
+const norm=s=>String(s==null?"":s).trim().toLowerCase().replace(/\s+/g," ");
+const qType=q=>q.type||"one";
+/* true = right, false = wrong, null = not marked (long answer). The database counts the marks the same way. */
+function isRight(q,a){const t=qType(q);
+  if(t==="one")return a===q.answer;
+  if(t==="many")return Array.isArray(a)&&a.slice().sort().join(",")===(q.answers||[]).slice().sort().join(",");
+  if(t==="short")return norm(a)!==""&&(q.accept||[]).some(x=>norm(x)===norm(a));
+  return null}
+function mark(qs,ans,mr,mw){let r=0,w=0;qs.forEach((q,i)=>{const ok=isRight(q,ans[i]);if(ok===true)r++;else if(ok===false)w++});
+  const total=(r+w)*mr,score=r*mr+w*mw;return{score,total,pct:total>0?Math.max(0,Math.round(100*score/total)):100,right:r,wrong:w}}
 let api,me={code:"",name:"",rights:{}},S={tab:"my",my:null,ad:null},timer=null;
 
 /* ---------- live: every call is one database function ---------- */
@@ -82,7 +93,7 @@ function liveApi(sb){
     my:()=>rpc("train_my"), open:id=>rpc("train_open",{p_id:id}), tick:(id,s)=>rpc("train_tick",{p_id:id,p_secs:s}), done:id=>rpc("train_done",{p_id:id}),
     testGet:id=>rpc("train_test_get",{p_id:id}), testSubmit:(id,a)=>rpc("train_test_submit",{p_id:id,p_answers:a}),
     admin:()=>rpc("train_admin"), saveMaterial:m=>rpc("train_save_material",{p:m}), saveTest:t=>rpc("train_save_test",{p:t}),
-    assign:p=>rpc("train_assign_many",{p}), cancel:(k,id)=>rpc("train_cancel",{p_kind:k,p_id:id}), set:(id,v)=>rpc("train_set",{p_id:id,p_value:v})
+    assign:p=>rpc("train_assign_many",{p}), cancel:(k,id)=>rpc("train_cancel",{p_kind:k,p_id:id}), live:(id,on)=>rpc("train_test_live",{p_id:id,p_on:on}), attempt:id=>rpc("train_attempt_view",{p_id:id}), set:(id,v)=>rpc("train_set",{p_id:id,p_value:v})
   };
 }
 /* ---------- demo (?demo=1): data only in this tab, same rules as the database ---------- */
@@ -92,7 +103,7 @@ function demoApi(){
     materials:[{id:1,title:"Company ke niyam aur samay",kind:"text",topic:"New joiner",body:"1. Office ka samay 10:00 se 7:00.\n2. Har kaam ERP portal par mark karna hai.\n3. Photo ke bina task poora nahi maana jata.",drive_id:"",minutes:0,new_joiner:true,active:true},
       {id:2,title:"ERP portal kaise chalayein",kind:"video",topic:"New joiner",body:"",drive_id:"DEMO_FILE_ID_0000000001",minutes:1,new_joiner:true,active:true},
       {id:3,title:"Quality check ke 5 point",kind:"audio",topic:"Production",body:"",drive_id:"DEMO_FILE_ID_0000000002",minutes:1,new_joiner:false,active:true}],
-    tests:[{id:1,title:"New joiner test",pass_pct:60,max_tries:2,new_joiner:true,active:true,questions:[
+    tests:[{id:1,title:"New joiner test",pass_pct:60,max_tries:2,marks_right:1,marks_wrong:0,live:true,new_joiner:true,active:true,questions:[
       {q:"Office ka samay kya hai?",options:["9 se 6","10 se 7","11 se 8"],answer:1},
       {q:"Task kab poora maana jata hai?",options:["Bol dene par","Photo ke saath mark karne par"],answer:1}]}],
     assigns:[{id:1,material_id:1,code:"sl31",name:"Naya Employee",due_date:today(),assigned_at:new Date().toISOString(),opened_at:null,done_at:null,open_secs:0},
@@ -102,6 +113,7 @@ function demoApi(){
   const mine=(l,id)=>{const a=l.find(x=>x.id===id&&x.code===me.code);if(!a)throw Error("Yeh aapko assign nahi hai.");return a};
   const edit=()=>{if(!me.rights.edit)throw Error("Yeh right aapko nahi mila hai.")};
   const state=id=>{const ta=mine(D.tassigns,id),t=D.tests.find(x=>x.id===ta.test_id),at=D.attempts.filter(x=>x.tassign_id===id);
+    if(!t.live)throw Error("Yeh test abhi shuru nahi hua hai. Shuru hote hi yahan khulega.");
     if(ta.opens_on&&ta.opens_on>today())throw Error("Yeh test "+dmy(ta.opens_on)+" ko khulega.");
     if(at.some(x=>x.passed))throw Error("Aap yeh test pass kar chuke hain.");
     if(at.length>=t.max_tries)throw Error("Is test ke saare mauke ("+t.max_tries+") ho chuke hain.");return{ta,t,used:at.length}};
@@ -109,20 +121,22 @@ function demoApi(){
   return{demoPeople:D.people,
     async my(){return cp({need_pct:D.need_pct,
       assigns:D.assigns.filter(a=>a.code===me.code).map(a=>{const m=D.materials.find(x=>x.id===a.material_id);return m.active?{...a,title:m.title,kind:m.kind,topic:m.topic,minutes:m.minutes,thumb:m.kind==="video"?m.drive_id:""}:null}).filter(Boolean),
-      tests:D.tassigns.filter(a=>a.code===me.code).map(a=>{const t=D.tests.find(x=>x.id===a.test_id);return{...a,title:t.title,pass_pct:t.pass_pct,max_tries:t.max_tries,n:t.questions.length}}),
+      tests:D.tassigns.filter(a=>a.code===me.code).map(a=>{const t=D.tests.find(x=>x.id===a.test_id);return{...a,title:t.title,pass_pct:t.pass_pct,max_tries:t.max_tries,n:t.questions.length,live:t.live,marks_right:t.marks_right,marks_wrong:t.marks_wrong}}),
       attempts:D.attempts.filter(x=>x.code===me.code)})},
     async open(id){const a=mine(D.assigns,id),m=D.materials.find(x=>x.id===a.material_id);a.opened_at=a.opened_at||new Date().toISOString();return cp(m)},
     async tick(id,s){const a=mine(D.assigns,id);if(!a.done_at)a.open_secs+=Math.min(Math.max(s,0),60);return a.open_secs},
     async done(id){const a=mine(D.assigns,id),m=D.materials.find(x=>x.id===a.material_id);
       if(a.open_secs<m.minutes*60*D.need_pct/100)throw Error("Abhi poora nahi dekha: "+m.minutes+" minute me se "+Math.floor(a.open_secs/60)+" minute hue hain.");
       a.done_at=a.done_at||new Date().toISOString();return{done_at:a.done_at}},
-    async testGet(id){const s=state(id);return cp({title:s.t.title,pass_pct:s.t.pass_pct,tries_left:s.t.max_tries-s.used,questions:s.t.questions.map(q=>({q:q.q,options:q.options}))})},
-    async testSubmit(id,ans){const s=state(id),tot=s.t.questions.length,sc=s.t.questions.filter((q,i)=>q.answer===ans[i]).length,pct=Math.round(100*sc/tot),passed=pct>=s.t.pass_pct;
-      D.attempts.push({id:++D.n,tassign_id:id,test_id:s.t.id,code:me.code,name:me.name,at:new Date().toISOString(),score:sc,total:tot,pct,passed});
-      return{score:sc,total:tot,pct,passed,tries_left:s.t.max_tries-s.used-1}},
+    async testGet(id){const s=state(id);return cp({title:s.t.title,pass_pct:s.t.pass_pct,tries_left:s.t.max_tries-s.used,marks_right:s.t.marks_right,marks_wrong:s.t.marks_wrong,questions:s.t.questions.map(q=>({q:q.q,type:qType(q),options:q.options||[]}))})},
+    async testSubmit(id,ans){const s=state(id),k=mark(s.t.questions,ans,s.t.marks_right,s.t.marks_wrong),passed=k.pct>=s.t.pass_pct;
+      D.attempts.push({id:++D.n,tassign_id:id,test_id:s.t.id,code:me.code,name:me.name,at:new Date().toISOString(),answers:ans,score:k.score,total:k.total,pct:k.pct,passed});
+      return{score:k.score,total:k.total,pct:k.pct,passed,right:k.right,wrong:k.wrong,tries_left:s.t.max_tries-s.used-1}},
     async admin(){if(!me.rights.edit&&!me.rights.results)throw Error("Is hisse ka right aapko nahi mila hai.");return cp({need_pct:D.need_pct,people:D.people,materials:D.materials,tests:D.tests,assigns:D.assigns,tassigns:D.tassigns,attempts:D.attempts})},
     async saveMaterial(m){edit();if(m.id)Object.assign(D.materials.find(x=>x.id===m.id),m);else D.materials.push({...m,id:++D.n});},
-    async saveTest(t){edit();if(t.id)Object.assign(D.tests.find(x=>x.id===t.id),t);else D.tests.push({...t,id:++D.n});},
+    async saveTest(t){edit();if(t.id)Object.assign(D.tests.find(x=>x.id===t.id),t);else D.tests.push({...t,id:++D.n,live:false});},
+    async live(id,on){edit();D.tests.find(x=>x.id===id).live=!!on},
+    async attempt(id){const x=D.attempts.find(y=>y.id===id),t=D.tests.find(y=>y.id===x.test_id);return cp({attempt:x,title:t.title,questions:t.questions,marks_right:t.marks_right,marks_wrong:t.marks_wrong})},
     async assign(p){edit();let a=0,b=0;const now=new Date().toISOString();
       p.codes.forEach(c=>{const pp=D.people.find(x=>x.code===c);
         p.material_ids.forEach(i=>{if(!D.assigns.some(x=>x.material_id===i&&x.code===c)){D.assigns.push({id:++D.n,material_id:i,code:c,name:pp.name,due_date:p.due_date||null,assigned_at:now,opened_at:null,done_at:null,open_secs:0});a++}});
@@ -160,8 +174,8 @@ function viewMy(){
   o+=`<h2 class="sec">Mere Test</h2>`+(m.tests.length?'<div class="grid">'+m.tests.map(t=>{
     const at=m.attempts.filter(x=>x.tassign_id===t.id),last=at[at.length-1],pass=at.some(x=>x.passed),left=t.max_tries-at.length,locked=t.opens_on&&t.opens_on>today();
     return `<div class="it"><div class="row"><span class="chip">${t.n} sawaal</span><span class="chip">Pass: ${t.pass_pct}%</span>${pass?'<span class="chip ok">Pass</span>':last?'<span class="chip bad">Fail</span>':dueChip(t.due_date,null)}</div>
-    <h3>${h(t.title)}</h3><span class="muted">${last?"Pichhla result: "+last.score+" / "+last.total+" ("+last.pct+"%)":"Abhi diya nahi"}${pass?"":" · bache mauke: "+Math.max(left,0)}</span>
-    <div class="row">${pass?"":locked?`<span class="muted">${dmy(t.opens_on)} ko khulega</span>`:left>0?`<button class="btn pri sm" data-test="${t.id}">Test dein</button>`:'<span class="muted">Saare mauke ho gaye</span>'}</div></div>`}).join("")+"</div>":'<div class="empty">Abhi koi test nahi hai.</div>');
+    <h3>${h(t.title)}</h3><span class="muted">${last?"Pichhla result: "+last.score+" / "+last.total+" marks ("+last.pct+"%)":"Abhi diya nahi"}${pass?"":" · bache mauke: "+Math.max(left,0)}</span>
+    <div class="row">${pass?"":!t.live?'<span class="chip">Abhi shuru nahi hua</span>':locked?`<span class="muted">${dmy(t.opens_on)} ko khulega</span>`:left>0?`<button class="btn pri sm" data-test="${t.id}">Test dein</button>`:'<span class="muted">Saare mauke ho gaye</span>'}</div></div>`}).join("")+"</div>":'<div class="empty">Abhi koi test nahi hai.</div>');
   return o;
 }
 function viewMat(){
@@ -172,7 +186,7 @@ function viewMat(){
 function viewTest(){
   const l=S.ad.tests;
   return `<div class="row noprint" style="display:flex;gap:8px;margin-bottom:12px"><button class="btn pri" data-tst="0">+ Naya test</button></div>`+
-  (l.length?`<div class="scroll"><table><tr><th>Test</th><th class="n">Sawaal</th><th class="n">Pass %</th><th class="n">Mauke</th><th>New joiner set</th><th>Chalu</th><th></th></tr>${l.map(t=>`<tr><td>${h(t.title)}</td><td class="n">${(t.questions||[]).length}</td><td class="n">${t.pass_pct}</td><td class="n">${t.max_tries}</td><td>${t.new_joiner?"Haan":""}</td><td>${t.active?"Haan":"Band"}</td><td><button class="btn sm" data-tst="${t.id}">Badlein</button></td></tr>`).join("")}</table></div>`:'<div class="empty">Abhi koi test nahi.</div>');
+  (l.length?`<div class="scroll"><table><tr><th>Test</th><th class="n">Sawaal</th><th class="n">Sahi / galat marks</th><th class="n">Pass %</th><th class="n">Mauke</th><th>Haal</th><th></th></tr>${l.map(t=>`<tr><td>${h(t.title)}${t.new_joiner?' <span class="chip">New joiner</span>':""}</td><td class="n">${(t.questions||[]).length}</td><td class="n">+${t.marks_right} / ${t.marks_wrong}</td><td class="n">${t.pass_pct}</td><td class="n">${t.max_tries}</td><td>${!t.active?'<span class="chip">Band</span>':t.live?'<span class="chip ok">Chal raha hai</span>':'<span class="chip info">Shuru nahi hua</span>'}</td><td style="white-space:nowrap"><button class="btn sm ${t.live?"":"pri"}" data-live="${t.id}:${t.live?0:1}">${t.live?"Test band karein":"Test start"}</button> <button class="btn sm" data-tst="${t.id}">Badlein</button> <button class="btn sm" data-key="${t.id}">Download (jawab ke saath)</button></td></tr>`).join("")}</table></div>`:'<div class="empty">Abhi koi test nahi.</div>');
 }
 function viewAssign(){
   const d=S.ad,depts=[...new Set(d.people.map(p=>p.dept||"Bina department"))].sort();
@@ -206,7 +220,7 @@ function viewRes(){
   return `<div class="noprint" style="display:flex;gap:8px;margin-bottom:12px">${me.rights.download?'<button class="btn" id="xl">Excel download</button><button class="btn" onclick="print()">Print / PDF</button>':""}</div>
   <p class="muted">Score: 0% sabse achha, -100% sabse kharab. Sirf wahi training gini jaati hai jo ho chuki hai ya jiski tareekh nikal gayi.</p>`+
   (r.length?`<div class="scroll"><table id="resT"><tr><th>Employee</th><th>Department</th><th class="n">Training di</th><th class="n">Ho gayi</th><th class="n">Nahi hui %</th><th class="n">Der se hui %</th><th class="n">Test diye</th><th class="n">Pass</th><th class="n">Fail</th><th class="n">Sabse achha %</th></tr>
-  ${r.map(x=>`<tr><td>${h(x.name)} <span class="muted">${h(x.code.toUpperCase())}</span></td><td>${h(x.dept)}</td><td class="n">${x.given}</td><td class="n">${x.done}</td><td class="n">${neg(x.nd)}</td><td class="n">${neg(x.lt)}</td><td class="n">${x.tests}</td><td class="n">${x.pass}</td><td class="n">${x.fail}</td><td class="n">${x.best<0?"":x.best+"%"}</td></tr>`).join("")}</table></div>`:'<div class="empty">Abhi kisi ko training nahi di gayi.</div>');
+  ${r.map(x=>`<tr><td>${h(x.name)} <span class="muted">${h(x.code.toUpperCase())}</span></td><td>${h(x.dept)}</td><td class="n">${x.given}</td><td class="n">${x.done}</td><td class="n">${neg(x.nd)}</td><td class="n">${neg(x.lt)}</td><td class="n">${x.tests}</td><td class="n">${x.pass}</td><td class="n">${x.fail}</td><td class="n">${x.best<0?"":x.best+"%"}</td></tr>`).join("")}</table></div>`:'<div class="empty">Abhi kisi ko training nahi di gayi.</div>')+attTable();
 }
 function viewSet(){
   return `<div class="card" style="max-width:520px"><div class="f"><label>Audio / video ka kitna hissa chalna chahiye, tab "Poora ho gaya" dabega (%)</label><input type="number" id="needPct" min="0" max="100" value="${h(S.my.need_pct)}"></div><button class="btn pri" id="saveSet">Save</button></div>`;
@@ -245,7 +259,10 @@ async function openItem(id){
 }
 async function takeTest(id){
   const t=await api.testGet(id);
-  layer(t.title,`<p class="muted">Pass hone ke liye ${t.pass_pct}% chahiye · bache mauke: ${t.tries_left}</p><form id="tf">${t.questions.map((q,i)=>`<div class="q"><p>${i+1}. ${h(q.q)}</p>${q.options.map((o,j)=>`<label><input type="radio" name="q${i}" value="${j}"> ${h(o)}</label>`).join("")}</div>`).join("")}<button class="btn pri" data-submit="${id}" data-n="${t.questions.length}">Test jama karein</button></form>`);
+  layer(t.title,`<p class="muted">Sahi jawab: +${t.marks_right} · galat jawab: ${t.marks_wrong} · pass ke liye ${t.pass_pct}% · bache mauke: ${t.tries_left}</p><form id="tf">${t.questions.map((q,i)=>`<div class="q" data-qt="${q.type}"><p>${i+1}. ${h(q.q)}</p>${
+    q.type==="short"?`<input type="text" name="q${i}" placeholder="Jawab likhiye" autocomplete="off" style="width:100%">`:
+    q.type==="long"?`<textarea name="q${i}" placeholder="Jawab likhiye" style="width:100%;min-height:90px"></textarea><div class="muted" style="font-size:13px">Is sawaal ke marks nahi hain; jawab admin padhenge.</div>`:
+    (q.type==="many"?'<div class="muted" style="font-size:13px">Jitne sahi hain, sab par tick lagaiye.</div>':"")+q.options.map((o,j)=>`<label><input type="${q.type==="many"?"checkbox":"radio"}" name="q${i}" value="${j}"> ${h(o)}</label>`).join("")}</div>`).join("")}<button class="btn pri" data-submit="${id}" data-n="${t.questions.length}">Test jama karein</button></form>`,true);
 }
 
 /* ---------- admin forms ---------- */
@@ -264,20 +281,67 @@ function matForm(id){
   const sw=()=>{const tx=$("#mK").value==="text";$("#mDriveBox").hidden=tx;$("#mBodyBox").hidden=!tx};sw();$("#mK").onchange=sw;
 }
 let Q=[];
-function qHtml(){return Q.map((q,i)=>`<div class="q"><div class="f"><label>Sawaal ${i+1}</label><input type="text" data-qq="${i}" value="${h(q.q)}"></div>
-  ${q.options.map((o,j)=>`<label><input type="radio" name="qa${i}" data-qa="${i}" value="${j}" ${q.answer===j?"checked":""} title="Sahi jawab"> <input type="text" data-qo="${i}:${j}" value="${h(o)}" placeholder="Jawab ${j+1}"></label>`).join("")}
-  <div class="muted" style="font-size:13px">Sahi jawab ke aage gol nishaan lagaiye. Khali jawab nahi ginenge.</div><button class="btn sm" data-qdel="${i}" style="margin-top:6px">Sawaal hatayein</button></div>`).join("")}
+const QT={one:"Ek sahi jawab",many:"Kai sahi jawab (tick)",short:"Chhota jawab (likhna)",long:"Lamba jawab (marks nahi)"};
+const qNew=()=>({q:"",type:"one",options:["","","",""],answer:0,answers:[],accept:"",note:""});
+const qIn=q=>({q:q.q||"",type:qType(q),options:(q.options||[]).concat(["","","",""]).slice(0,Math.max(4,(q.options||[]).length)),answer:q.answer==null?0:q.answer,answers:(q.answers||[]).slice(),accept:Array.isArray(q.accept)?q.accept.join(" | "):(q.accept||""),note:q.note||""});
+function qHtml(){return Q.map((q,i)=>`<div class="q"><div class="f"><label>Sawaal ${i+1}</label><textarea data-qq="${i}" style="min-height:60px">${h(q.q)}</textarea></div>
+  <div class="f"><label>Kism</label><select data-qt="${i}">${Object.keys(QT).map(k=>`<option value="${k}" ${q.type===k?"selected":""}>${QT[k]}</option>`).join("")}</select></div>
+  ${q.type==="one"||q.type==="many"?q.options.map((o,j)=>`<label><input type="${q.type==="one"?"radio":"checkbox"}" name="qa${i}" data-qa="${i}" value="${j}" ${(q.type==="one"?q.answer===j:q.answers.indexOf(j)>=0)?"checked":""} title="Sahi jawab"> <input type="text" data-qo="${i}:${j}" value="${h(o)}" placeholder="Jawab ${j+1}"></label>`).join("")+`<div class="muted" style="font-size:13px">Sahi jawab ke aage nishaan lagaiye. Khali jawab nahi ginenge.</div>`:
+    q.type==="short"?`<div class="f"><label>Sahi maane jaane wale jawab (har ek ke beech | lagaiye)</label><input type="text" data-qc="${i}" value="${h(q.accept)}" placeholder="Sorry | सॉरी | माफी"></div>`:""}
+  <div class="f"><label>${q.type==="long"?"Namoona jawab":"Samjhaav"} (employee ko nahi dikhta, sirf download me)</label><textarea data-qn="${i}" style="min-height:50px">${h(q.note)}</textarea></div>
+  <button class="btn sm" data-qdel="${i}">Sawaal hatayein</button></div>`).join("")}
+function qOut(){return Q.map((q,i)=>{const n="Sawaal "+(i+1);if(!q.q.trim())throw Error(n+" likhiye.");const o={q:q.q.trim(),type:q.type};if(q.note.trim())o.note=q.note.trim();
+  if(q.type==="one"||q.type==="many"){const keep=q.options.map((x,j)=>({o:x.trim(),j})).filter(x=>x.o);if(keep.length<2)throw Error(n+" me kam se kam 2 jawab likhiye.");o.options=keep.map(x=>x.o);
+    if(q.type==="one"){o.answer=keep.findIndex(x=>x.j===q.answer);if(o.answer<0)throw Error(n+" me sahi jawab par nishaan lagaiye.")}
+    else{o.answers=keep.map((x,k)=>q.answers.indexOf(x.j)>=0?k:-1).filter(k=>k>=0);if(!o.answers.length)throw Error(n+" me sahi jawab par tick lagaiye.")}}
+  if(q.type==="short"){o.accept=q.accept.split("|").map(x=>x.trim()).filter(Boolean);if(!o.accept.length)throw Error(n+" ka sahi jawab likhiye.")}
+  return o})}
+/* Pasted text -> questions. "1. question", "A) option", "Answer: B" (or "Answer: A, C"; or the word itself when there are no options). */
+function importText(s){s=String(s||"").trim();if(!s)throw Error("Pehle sawaal paste kijiye.");
+  if(s[0]==="["||s[0]==="{"){let j;try{j=JSON.parse(s)}catch(e){throw Error("Yeh text sahi nahi hai.")}return(Array.isArray(j)?j:j.questions||[]).map(qIn)}
+  const out=[];let cur=null;
+  s.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).forEach(l=>{let m;
+    if(m=/^(?:Q(?:uestion)?\s*)?(\d+)\s*[.):]\s*(.+)$/i.exec(l)){cur=qNew();cur.options=[];cur.q=m[2];out.push(cur);return}
+    if(!cur)return;
+    if(m=/^(?:correct answer|answer|ans|correct|sahi jawab|jawab|सही उत्तर|सही जवाब|उत्तर)\s*[:\-–]\s*(.+)$/i.exec(l)){cur._ans=m[1];return}
+    if(m=/^[(\[]?([A-Ha-h])[)\].:]\s+(.+)$/.exec(l)){cur.options.push(m[2]);return}
+    if(m=/^[-•*]\s*(.+)$/.exec(l)){cur.options.push(m[1]);return}
+    if(cur._ans)cur.note+=(cur.note?" ":"")+l;else if(!cur.options.length)cur.q+=" "+l});
+  out.forEach(q=>{const a=String(q._ans||"").trim();delete q._ans;
+    if(q.options.length>=2){let idx=/^[A-Ha-h](?:\s*[,&\/ ]\s*[A-Ha-h])*$/.test(a)?a.toUpperCase().match(/[A-H]/g).map(c=>c.charCodeAt(0)-65).filter(i=>i<q.options.length):[];
+      if(!idx.length){const i=q.options.findIndex(o=>norm(o)===norm(a.replace(/^[(\[]?[A-Ha-h][)\].:]\s+/,"")));if(i>=0)idx=[i]}
+      if(idx.length>1){q.type="many";q.answers=idx}else{q.type="one";q.answer=idx.length?idx[0]:-1}
+      while(q.options.length<4)q.options.push("")}
+    else if(a){q.type="short";q.accept=a.split(/\s*[|\/]\s*/).join(" | ");q.options=["","","",""]}
+    else{q.type="long";q.options=["","","",""]}});
+  if(!out.length)throw Error("Sawaal nahi mile. Har sawaal 1. 2. 3. se shuru ho, jawab A) B) C) se, aur sahi jawab \"Answer: B\" jaisi line me ho.");
+  return out}
 function testForm(id){
-  const t=S.ad.tests.find(x=>x.id===id)||{title:"",pass_pct:60,max_tries:2,new_joiner:false,active:true,questions:[]};
-  Q=(t.questions||[]).map(q=>({q:q.q,options:q.options.concat(["","","",""]).slice(0,4),answer:q.answer}));
-  if(!Q.length)Q.push({q:"",options:["","","",""],answer:0});
+  const t=S.ad.tests.find(x=>x.id===id)||{title:"",pass_pct:60,max_tries:2,marks_right:1,marks_wrong:0,new_joiner:false,active:true,questions:[]};
+  Q=(t.questions||[]).map(qIn); if(!Q.length)Q.push(qNew());
   layer(id?"Test badlein":"Naya test",`<div class="f"><label>Test ka naam</label><input id="tT" value="${h(t.title)}"></div>
+   <div class="two"><div class="f"><label>Sahi jawab par marks</label><input id="tR" type="number" min="1" max="100" value="${t.marks_right}"></div><div class="f"><label>Galat jawab par marks (0, ya minus jaise -1)</label><input id="tW" type="number" min="-100" max="100" value="${t.marks_wrong}"></div></div>
    <div class="two"><div class="f"><label>Pass hone ke liye %</label><input id="tP" type="number" min="1" max="100" value="${t.pass_pct}"></div><div class="f"><label>Kitne mauke</label><input id="tM" type="number" min="1" max="10" value="${t.max_tries}"></div></div>
+   <details style="margin-bottom:12px"><summary style="cursor:pointer;font-weight:600">Sawaal ek saath paste karke jodiye</summary><div class="f" style="margin-top:8px"><textarea id="imp" placeholder="1. Sawaal&#10;A) jawab&#10;B) jawab&#10;Answer: B"></textarea><div class="muted" style="font-size:13px">Har sawaal 1. 2. 3. se, jawab A) B) C) se, aur sahi jawab "Answer: B" line me (kai sahi hon to "Answer: A, C"). Bina option wala sawaal likhne wala ban jata hai.</div></div><button class="btn sm" id="impGo">Paste kiye sawaal jodiye</button></details>
    <div id="qs">${qHtml()}</div><button class="btn sm" id="qAdd">+ Sawaal jodiye</button>
    <label style="display:flex;gap:8px;margin:14px 0 8px"><input type="checkbox" id="tN" ${t.new_joiner?"checked":""}> New joiner set me rakhein</label>
    <label style="display:flex;gap:8px;margin-bottom:14px"><input type="checkbox" id="tA" ${t.active?"checked":""}> Chalu</label>
    <button class="btn pri" data-savetst="${id||0}">Save</button>`,true);
 }
+/* The test with its right answers, for the admin: PDF (print) or a Word file. */
+function ansText(q){const t=qType(q);return t==="one"?(q.options||[])[q.answer]:t==="many"?(q.answers||[]).map(i=>q.options[i]).join("; "):t==="short"?(q.accept||[]).join(" / "):""}
+function keyHtml(t){return `<h1 style="font-size:18pt">${h(t.title)}</h1><p>Sawaal: ${t.questions.length} · sahi jawab: +${t.marks_right} · galat jawab: ${t.marks_wrong} · pass: ${t.pass_pct}%</p>`+
+  t.questions.map((q,i)=>{const k=qType(q);return `<div style="margin:0 0 14pt;page-break-inside:avoid"><p style="margin:0 0 4pt"><b>${i+1}. ${h(q.q)}</b></p>${(k==="one"||k==="many")?`<ol type="A" style="margin:0 0 4pt">${q.options.map((o,j)=>{const ok=k==="one"?q.answer===j:(q.answers||[]).indexOf(j)>=0;return `<li style="${ok?"font-weight:bold;color:#1b6b3a":""}">${h(o)}${ok?" ✔":""}</li>`}).join("")}</ol>`:""}
+   <p style="margin:0;color:#1b6b3a"><b>${k==="long"?"Namoona jawab (marks nahi)":"Sahi jawab: "+h(ansText(q))}</b></p>${q.note?`<p style="margin:2pt 0 0;white-space:pre-wrap;color:#444">${h(q.note)}</p>`:""}</div>`}).join("")}
+function keyLayer(id){const t=S.ad.tests.find(x=>x.id===id);layer("Download: "+t.title,`<p class="muted">Is file me saare sawaal aur sahi jawab hain. Ise sirf unhe dijiye jinhe jawab dekhne chahiye.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-keydl="pdf:${id}">PDF / Print</button><button class="btn" data-keydl="word:${id}">Word file</button></div>`)}
+function keyDownload(id,how){const t=S.ad.tests.find(x=>x.id===id),doc=`<!doctype html><html><head><meta charset="utf-8"><title>${h(t.title)} - jawab ke saath</title><style>body{font-family:"Nirmala UI","Noto Sans Devanagari",Arial,sans-serif;font-size:12pt;line-height:1.5;margin:24px}</style></head><body>${keyHtml(t)}</body></html>`;
+  if(how==="word"){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+doc],{type:"application/msword"}));a.download=t.title.replace(/[\\/:*?"<>|]+/g," ")+" - jawab ke saath.doc";a.click();return}
+  const w=window.open("","_blank");if(!w)throw Error("Browser ne nayi window rok di. Pop-up allow kijiye.");w.document.write(doc);w.document.close();w.focus();setTimeout(()=>w.print(),400)}
+function attTable(){const d=S.ad,a=d.attempts.slice().reverse();if(!a.length)return"";
+  return `<h2 class="sec">Test ke result</h2><div class="scroll"><table><tr><th>Employee</th><th>Test</th><th>Kab</th><th class="n">Marks</th><th class="n">%</th><th>Result</th><th class="noprint"></th></tr>${a.map(x=>`<tr><td>${h(x.name)} <span class="muted">${h(String(x.code).toUpperCase())}</span></td><td>${h((d.tests.find(t=>t.id===x.test_id)||{}).title)}</td><td>${dmy(x.at)}</td><td class="n">${x.score} / ${x.total}</td><td class="n">${x.pct}%</td><td>${x.passed?'<span class="chip ok">Pass</span>':'<span class="chip bad">Fail</span>'}</td><td class="noprint"><button class="btn sm" data-att="${x.id}">Jawab dekhein</button></td></tr>`).join("")}</table></div>`}
+async function attLayer(id){const r=await api.attempt(id),x=r.attempt,ans=x.answers||[];
+  layer(r.title+" · "+x.name,`<p><b>${x.score} / ${x.total} marks</b> · ${x.pct}% · ${x.passed?'<span class="chip ok">Pass</span>':'<span class="chip bad">Fail</span>'}</p>`+r.questions.map((q,i)=>{const k=qType(q),a=ans[i],ok=isRight(q,a),given=k==="one"?(q.options||[])[a]:k==="many"?(Array.isArray(a)?a:[]).map(j=>q.options[j]).join("; "):a;
+    return `<div class="q"><p>${i+1}. ${h(q.q)}</p><div>Diya hua jawab: <b>${h(given==null?"":given)}</b> ${ok===true?'<span class="chip ok">Sahi</span>':ok===false?'<span class="chip bad">Galat</span>':'<span class="chip">Marks nahi</span>'}</div>${ok===true?"":`<div class="muted">${k==="long"?"Namoona jawab":"Sahi jawab"}: ${h(k==="long"?(q.note||""):ansText(q))}</div>`}</div>`}).join(""),true)}
 function csv(){
   const rows=[["Employee","Code","Department","Training di","Ho gayi","Nahi hui %","Der se hui %","Test diye","Pass","Fail","Sabse achha %"]].concat(resultRows().map(x=>[x.name,x.code.toUpperCase(),x.dept,x.given,x.done,-x.nd,-x.lt,x.tests,x.pass,x.fail,x.best<0?"":x.best]));
   const b=new Blob(["\ufeff"+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(",")).join("\r\n")],{type:"text/csv"});
@@ -290,8 +354,11 @@ async function act(fn){try{await fn()}catch(e){alert(e.message||e)}}
 document.addEventListener("input",e=>{const d=e.target.dataset;
   if(d.qq!=null)Q[+d.qq].q=e.target.value;
   if(d.qo){const p=d.qo.split(":");Q[+p[0]].options[+p[1]]=e.target.value}
-  if(d.qa!=null&&e.target.checked)Q[+d.qa].answer=+e.target.value;});
-document.addEventListener("change",e=>{if(e.target.id==="demoMe")act(async()=>{setDemoMe(e.target.value);S.tab="my";await go("my")})});
+  if(d.qa!=null){const q=Q[+d.qa],v=+e.target.value;if(q.type==="one"){if(e.target.checked)q.answer=v}else{q.answers=q.answers.filter(x=>x!==v);if(e.target.checked)q.answers.push(v)}}
+  if(d.qc!=null)Q[+d.qc].accept=e.target.value;
+  if(d.qn!=null)Q[+d.qn].note=e.target.value;});
+document.addEventListener("change",e=>{if(e.target.tagName==="SELECT"&&e.target.dataset.qt!=null){Q[+e.target.dataset.qt].type=e.target.value;$("#qs").innerHTML=qHtml();return}
+  if(e.target.id==="demoMe")act(async()=>{setDemoMe(e.target.value);S.tab="my";await go("my")})});
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;const d=b.dataset;
   act(async()=>{
@@ -301,21 +368,25 @@ document.addEventListener("click",e=>{
     if(b.id==="playBtn")return openItem.play();
     if(d.done){if(openItem.flush)await openItem.flush();await api.done(+d.done);closeLayer();return go("my")}
     if(d.test)return takeTest(+d.test);
-    if(d.submit){e.preventDefault();const n=+d.n,ans=[];for(let i=0;i<n;i++){const r=document.querySelector(`input[name=q${i}]:checked`);if(!r)throw Error("Sawaal "+(i+1)+" ka jawab chuniye.");ans.push(+r.value)}
+    if(d.submit){e.preventDefault();const n=+d.n,ans=[];for(let i=0;i<n;i++){const box=document.querySelectorAll("#tf .q")[i],qt=box.dataset.qt,ck=[...box.querySelectorAll("input:checked")].map(c=>+c.value),tx=(box.querySelector("input[type=text],textarea")||{}).value;
+        const v=qt==="one"?ck[0]:qt==="many"?ck:String(tx||"").trim();if(v===undefined||v===""||(Array.isArray(v)&&!v.length))throw Error("Sawaal "+(i+1)+" ka jawab dijiye.");ans.push(v)}
       const r=await api.testSubmit(+d.submit,ans);
-      layer("Result",`<p style="font-size:20px"><b>${r.score} / ${r.total}</b> · ${r.pct}% · ${r.passed?'<span class="chip ok">Pass</span>':'<span class="chip bad">Fail</span>'}</p>${r.passed?"":`<p class="muted">Bache mauke: ${Math.max(r.tries_left,0)}</p>`}`);return}
+      layer("Result",`<p style="font-size:20px"><b>${r.score} / ${r.total} marks</b> · ${r.pct}% · ${r.passed?'<span class="chip ok">Pass</span>':'<span class="chip bad">Fail</span>'}</p>${r.passed?"":`<p class="muted">Bache mauke: ${Math.max(r.tries_left,0)}</p>`}`);return}
     if(d.mat!=null)return matForm(+d.mat);
     if(d.tst!=null)return testForm(+d.tst);
+    if(d.live){const p=d.live.split(":"),on=p[1]==="1";if(!confirm(on?"Test start karna hai? Jinhe yeh test diya hai, woh ab de sakenge.":"Test band karna hai? Ab koi yeh test nahi de sakega."))return;await api.live(+p[0],on);return go("test")}
+    if(d.key)return keyLayer(+d.key);
+    if(d.keydl){const p=d.keydl.split(":");return keyDownload(+p[1],p[0])}
+    if(d.att)return attLayer(+d.att);
     if(d.savemat!=null){const k=$("#mK").value,m={id:+d.savemat||null,title:$("#mT").value.trim(),kind:k,topic:$("#mTp").value.trim(),body:k==="text"?$("#mB").value:"",drive_id:k==="text"?"":driveId($("#mD").value),minutes:k==="text"?0:(+$("#mM").value||0),new_joiner:$("#mN").checked,active:$("#mA").checked};
       if(!m.title)throw Error("Naam likhiye.");if(k==="text"&&!m.body.trim())throw Error("Padhne ka text likhiye.");
       if(k!=="text"&&!/^[A-Za-z0-9_-]{20,}$/.test(m.drive_id))throw Error("Drive ki file ka link sahi nahi hai.");if(k!=="text"&&!m.minutes)throw Error("Kitne minute ki hai, yeh likhiye.");
       await api.saveMaterial(m);closeLayer();return go("mat")}
-    if(b.id==="qAdd"){Q.push({q:"",options:["","","",""],answer:0});$("#qs").innerHTML=qHtml();return}
+    if(b.id==="qAdd"){Q.push(qNew());$("#qs").innerHTML=qHtml();return}
+    if(b.id==="impGo"){const add=importText($("#imp").value);if(Q.length===1&&!Q[0].q.trim())Q=[];Q=Q.concat(add);$("#qs").innerHTML=qHtml();$("#imp").value="";alert(add.length+" sawaal jud gaye. Neeche dekh kar Save kijiye.");return}
     if(d.qdel!=null){Q.splice(+d.qdel,1);$("#qs").innerHTML=qHtml();return}
-    if(d.savetst!=null){const qs=Q.map((q,i)=>{const keep=q.options.map((o,j)=>({o:o.trim(),j})).filter(x=>x.o),ans=keep.findIndex(x=>x.j===q.answer);
-        if(!q.q.trim())throw Error("Sawaal "+(i+1)+" likhiye.");if(keep.length<2)throw Error("Sawaal "+(i+1)+" me kam se kam 2 jawab likhiye.");if(ans<0)throw Error("Sawaal "+(i+1)+" me sahi jawab par nishaan lagaiye.");
-        return{q:q.q.trim(),options:keep.map(x=>x.o),answer:ans}});
-      const t={id:+d.savetst||null,title:$("#tT").value.trim(),pass_pct:+$("#tP").value||60,max_tries:+$("#tM").value||2,questions:qs,new_joiner:$("#tN").checked,active:$("#tA").checked};
+    if(d.savetst!=null){const qs=qOut();
+      const t={id:+d.savetst||null,title:$("#tT").value.trim(),pass_pct:+$("#tP").value||60,max_tries:+$("#tM").value||2,marks_right:+$("#tR").value||1,marks_wrong:+$("#tW").value||0,questions:qs,new_joiner:$("#tN").checked,active:$("#tA").checked};
       if(!t.title)throw Error("Test ka naam likhiye.");if(!qs.length)throw Error("Kam se kam ek sawaal likhiye.");
       await api.saveTest(t);closeLayer();return go("test")}
     if(b.id==="pickNew"){document.querySelectorAll("input[data-nj]").forEach(c=>c.checked=c.dataset.nj==="1");return}
