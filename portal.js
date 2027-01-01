@@ -27,7 +27,9 @@
     { key: "invoices", name: "Invoice Desk", tag: "Accounts", href: "invoices/", text: "Roz ki sales invoice PDF order number ke saath attach karein; CRM ko apne aap dikhegi." },
     { key: "sales", name: "Sales Desk",     tag: "Sales",     href: "sales/",     text: "Data center, enquiry, appointment, repeat order and MeCA report." },
     { key: "assets", name: "Asset Desk",    tag: "Admin",     href: "assets/",    text: "Inventory, department-wise and employee-wise assets, damage and reports." },
-    { key: "ims",   name: "Warehouse IMS",  tag: "Warehouse", href: "ims/",       text: "Design-wise stock, sales, and fast, slow and dead movement." },
+    { key: "ims",   name: "IMS",            tag: "Stock",     href: "ims/",       text: "Design-wise stock, sales, and fast, slow and dead movement (Vastra and Rizabella stock)." },
+    /* Warehouse is a separate tick from IMS (her decision of 31 Dec 2026): it opens only Stock Counting */
+    { key: "warehouse", name: "Warehouse Stock Counting", tag: "Warehouse", href: "ims/?tab=count", text: "Warehouse ka Inward aur Outward: design, colour, size aur rack ke hisaab se." },
     /* open: true = har employee login ko apne aap milta hai (Manage me koi tick nahi) */
     { key: "help",  name: "Help Desk",      tag: "Missshally", href: "help/",     text: "Kaam me dikkat ho ya kisi se madad chahiye: Missshally ko bataiye.", open: true },
     { key: "training", name: "Training Desk", tag: "Training", href: "training/", text: "Aapko di gayi training: padhna, audio, video aur test.", open: true },

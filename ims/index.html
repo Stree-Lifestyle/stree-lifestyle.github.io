@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Warehouse IMS · Stree Lifestyle</title>
+<title>IMS · Stree Lifestyle</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Open+Sans:wght@400;600;700&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../portal.css">
@@ -110,7 +110,7 @@ tr.reversed td:last-child,tr.reversed td:first-child{text-decoration:none}
 <body>
 <div id="denied" class="card" hidden>
   <h2 style="font-family:'DM Serif Display',serif;font-weight:400;margin:0 0 8px">No access</h2>
-  <p style="color:var(--muted)">This login is not allowed to open Warehouse IMS.</p>
+  <p style="color:var(--muted)">This login is not allowed to open the IMS or Warehouse Stock Counting.</p>
   <a class="btn pri" href="../">Back to dashboard</a>
 </div>
 <div id="app" hidden>
@@ -122,8 +122,8 @@ tr.reversed td:last-child,tr.reversed td:first-child{text-decoration:none}
     <button class="btn sm" id="btnLogout">Logout</button>
   </header>
   <main>
-    <h1 class="ptitle">Warehouse IMS <span class="src-badge loading" id="imsBadge">Loading…</span></h1>
-    <p class="psub">Design-wise stock against production and sales, from Vastra ERP data.</p>
+    <h1 class="ptitle"><span id="pgTitle">IMS</span> <span class="src-badge loading" id="imsBadge">Loading…</span></h1>
+    <p class="psub" id="pgSub">Design-wise stock against production and sales, from Vastra ERP data.</p>
     <div class="tabs">
       <button id="tabVastra" class="on" onclick="imsTab('vastra')">Vastra Stock</button>
       <button id="tabRiz" onclick="imsTab('riz')">Rizabella Stock</button>
@@ -244,12 +244,12 @@ tr.reversed td:last-child,tr.reversed td:first-child{text-decoration:none}
           <div class="toolbar" style="max-width:420px"><input id="whNewSize" placeholder="Naya size, jaise 3XL" maxlength="8"><button class="btn" onclick="whAddSize()">+ Add size</button></div>
         </div>
         <div class="card" style="margin-top:16px"><h2>Kaun kya kar sakta hai</h2>
-          <p class="psub" style="margin:0">ERP &gt; Employee Master &gt; Manage &gt; Website systems me char tick hain: <b>Warehouse IMS</b> (sirf dekhna), <b>Stock Counting entry</b> (Inward / Outward; apni aaj ki entry reverse), <b>Stock Counting settings</b> (naya design manzoor, koi bhi entry reverse, ye lists), <b>Download</b> (Excel / print).</p>
+          <p class="psub" style="margin:0">ERP &gt; Employee Master &gt; Manage &gt; Website systems me Warehouse ke char tick hain: <b>Warehouse Stock Counting</b> (sirf dekhna), <b>entry</b> (Inward / Outward; apni aaj ki entry reverse), <b>settings</b> (naya design manzoor, koi bhi entry reverse, ye lists), <b>download</b> (Excel / print). IMS ka tick alag hai: Warehouse ke tick se IMS nahi khulta.</p>
         </div>
       </div>
     </div>
     <div id="secNews" hidden>
-      <p class="psub" style="margin-top:0">Warehouse IMS me jo bhi naya juda ya badla, yahan likha milta hai. Naye update sabse upar.</p>
+      <p class="psub" style="margin-top:0">IMS aur Warehouse Stock Counting me jo bhi naya juda ya badla, yahan likha milta hai. Naye update sabse upar.</p>
       <div id="newsList"></div>
     </div>
   </main>
@@ -476,7 +476,7 @@ const DEMO=/[?&]demo=1(&|$)/.test(location.search);
 const DEMO_DESIGNS=[{design:'1001',category:'Kurti',brand:'Stree',produced:120,sold:90,stock:30,last_sale:'2026-12-20',stock_pct:.25,stock_level:'Below 33%',sell_through:.75,days_since_sale:11,movement:'Fast Moving',as_of:'2026-12-31'},
   {design:'1002',category:'Suit',brand:'Rizabella',produced:60,sold:10,stock:50,last_sale:'2026-10-01',stock_pct:.83,stock_level:'Excess stock',sell_through:.17,days_since_sale:91,movement:'Dead Stock',as_of:'2026-12-31'}];
 const DEMO_RIZ=[{line_no:1,loc:'R1',design:'RZ501',color:'RED',size:'M',qty:4,entry_date:'2026-12-28',source:'demo'}];
-let whLoaded=false, whColors=[], whSizes=[], whDesigns=[], whStock=[], whMoves=[], whView='', whKindNow='IN';
+let whLoaded=false, whColors=[], whSizes=[], whDesigns=[], whStock=[], whMoves=[], whNames=[], whView='', whKindNow='IN';
 let whRights={edit:false,settings:false,download:false}, whMe={code:'',name:''};
 const whUp=v=>String(v==null?'':v).trim().toUpperCase();
 const whNum=v=>(v||0).toLocaleString('en-IN');
@@ -515,11 +515,13 @@ function whLiveApi(){
   const rpc=async(fn,args)=>{ const r=await db.rpc(fn,args); if(r.error) throw new Error(r.error.message); return r.data; };
   return {
     async load(){
-      const [colors,sizes,designs,stock,mv]=await Promise.all([all('wh_colors','name,active','name'),all('wh_sizes','name,sort','sort'),all('wh_designs','*','design'),
+      /* names: design names only (no stock or sale figures), for a login that holds the Warehouse tick but not the IMS tick */
+      const [colors,sizes,designs,stock,mv,names]=await Promise.all([all('wh_colors','name,active','name'),all('wh_sizes','name,sort','sort'),all('wh_designs','*','design'),
         all('wh_stock','design,color,size,loc,qty','design'),
-        db.from('wh_moves').select('id,batch,kind,design,color,size,loc,qty,note,by_code,by_name,at,reverses').order('id',{ascending:false}).limit(1000)]);
+        db.from('wh_moves').select('id,batch,kind,design,color,size,loc,qty,note,by_code,by_name,at,reverses').order('id',{ascending:false}).limit(1000),
+        rpc('wh_design_list',{})]);
       if(mv.error) throw new Error(mv.error.message);
-      return {colors,sizes,designs,stock,moves:mv.data||[]};
+      return {colors,sizes,designs,stock,moves:mv.data||[],names:Array.isArray(names)?names:[]};
     },
     entry:a=>rpc('wh_entry',{p_kind:a.kind,p_design:a.design,p_color:a.color,p_loc:a.loc,p_sizes:a.sizes,p_note:a.note||'',p_new_design:!!a.newDesign}),
     undo:(batch,note)=>rpc('wh_undo',{p_batch:batch,p_note:note}),
@@ -534,12 +536,19 @@ async function whLoad(manual){
   if(!WH) WH=DEMO?whDemoApi():whLiveApi();
   try{
     const d=await WH.load();
-    whColors=d.colors; whSizes=d.sizes; whDesigns=d.designs; whStock=d.stock.filter(s=>s.qty!==0); whMoves=d.moves; whLoaded=true;
+    whColors=d.colors; whSizes=d.sizes; whDesigns=d.designs; whStock=d.stock.filter(s=>s.qty!==0); whMoves=d.moves; whNames=d.names||[]; whLoaded=true;
     if(manual) toast('Stock Counting refreshed');
   }catch(e){ console.error('Stock Counting load failed:',e); if(manual||!whLoaded) toast('Stock Counting ka data nahi aaya. Refresh dabaiye.'); }
   whRender();
 }
-function whKnownSet(){ const s=new Set(); ims.forEach(x=>s.add(whUp(x.design))); riz.forEach(x=>s.add(whUp(x.design))); whDesigns.forEach(x=>{ if(x.status!=='rejected') s.add(x.design); }); s.delete(''); return s; }
+function whKnownSet(){ const s=new Set(); whNames.forEach(x=>s.add(whUp(x))); ims.forEach(x=>s.add(whUp(x.design))); riz.forEach(x=>s.add(whUp(x.design))); whDesigns.forEach(x=>{ if(x.status!=='rejected') s.add(x.design); }); s.delete(''); return s; }
+function imsParts(canIms,canWh){
+  document.getElementById('tabVastra').hidden=!canIms; document.getElementById('tabRiz').hidden=!canIms; document.getElementById('tabWh').hidden=!canWh;
+  const t=canIms&&canWh?'IMS + Warehouse Stock Counting':canIms?'IMS':'Warehouse Stock Counting';
+  document.getElementById('pgTitle').textContent=t; document.title=t+' · Stree Lifestyle';
+  document.getElementById('imsBadge').hidden=!canIms;
+  document.getElementById('pgSub').textContent=canIms?'Design-wise stock against production and sales, from Vastra ERP data.':'Warehouse ka Inward aur Outward: design, colour, size aur rack ke hisaab se.';
+}
 function whPendMap(){ const m={}; whDesigns.forEach(d=>{ m[d.design]=d.status; }); return m; }
 function whSubTabs(){
   const tabs=[]; if(whRights.edit) tabs.push(['entry','Entry (Inward / Outward)']);
@@ -572,7 +581,7 @@ function whRender(){
 /* ---- Entry ---- */
 let whEntryBuilt='';
 function whRenderEntry(){
-  const sig=whColors.map(c=>c.name+c.active).join()+'|'+whSizes.map(s=>s.name).join()+'|'+ims.length+'|'+riz.length+'|'+whDesigns.length+'|'+whStock.length;
+  const sig=whColors.map(c=>c.name+c.active).join()+'|'+whSizes.map(s=>s.name).join()+'|'+ims.length+'|'+riz.length+'|'+whNames.length+'|'+whDesigns.length+'|'+whStock.length;
   if(sig!==whEntryBuilt){
     whEntryBuilt=sig;
     const cur=document.getElementById('whColor').value;
@@ -749,7 +758,7 @@ const newsSeen=()=>+localStorage.getItem(newsKey)||0;
 function newsBadge(){ const n=imsNews.filter(x=>x.id>newsSeen()).length, d=document.getElementById('newsDot'); d.hidden=!n; d.textContent=n; }
 async function loadNews(who){
   newsKey='ims_news_seen_'+(who||'');
-  try{ const { data, error } = await Portal.db.from('portal_news').select('id,kind,title,body,created_at').eq('system','ims').order('id',{ascending:false}).limit(100);
+  try{ const { data, error } = await Portal.db.from('portal_news').select('id,kind,title,body,created_at').in('system',['ims','warehouse']).order('id',{ascending:false}).limit(100);
     if(error) throw new Error(error.message); imsNews=data||[]; }
   catch(e){ imsNews=[]; console.warn("What's new:", e.message); }
   newsBadge();
@@ -786,23 +795,28 @@ function renderNews(){
   const sess = await Portal.session();
   if (!sess) { location.replace('../'); return; }
   const email = sess.user && sess.user.email || '';
-  /* Who may open: the administrator, and every employee ticked "Warehouse IMS" in ERP > Manage.
-     The parts (entry, settings, download) are three more ticks; the database checks each of them again. */
+  /* Two separate ticks in ERP > Manage (her decision of 31 Dec 2026): "ims" opens only the IMS tabs,
+     "warehouse" opens only Stock Counting (parts: warehouse_edit, warehouse_settings, warehouse_download).
+     The database checks each of them again. */
   const admin = Portal.isAdmin(sess), list = admin ? [] : await Portal.access(sess);
-  if (!admin && list.indexOf('ims') < 0) { document.getElementById('denied').hidden = false; return; }
+  const has = k => admin || list.indexOf(k) >= 0;
+  const canIms = has('ims'), canWh = has('warehouse');
+  if (!canIms && !canWh) { document.getElementById('denied').hidden = false; return; }
   const me = Portal.who(sess);
   whMe = { code: me.code || (admin ? 'ADMIN' : ''), name: me.name || email };
-  whRights = { edit: admin || list.indexOf('ims_edit') >= 0, settings: admin || list.indexOf('ims_settings') >= 0, download: admin || list.indexOf('ims_download') >= 0 };
-  document.querySelectorAll('#secRiz .toolbar button').forEach(b => { if (/Excel|PDF/.test(b.textContent)) b.hidden = !whRights.download; });
+  whRights = { edit: canWh && has('warehouse_edit'), settings: canWh && has('warehouse_settings'), download: canWh && has('warehouse_download') };
+  const imsDl = has('ims_download');
+  document.querySelectorAll('#secRiz .toolbar button').forEach(b => { if (/Excel|PDF/.test(b.textContent)) b.hidden = !imsDl; });
+  imsParts(canIms, canWh);
   document.getElementById('app').hidden = false;
   document.getElementById('whoami').textContent = admin ? 'Admin · ' + email : (me.name + (me.code ? ' · ' + me.code : ''));
   loadNews(email);
-  if (/[?&]tab=count(&|$)/.test(location.search)) imsTab('wh');
-  else whLoad(false).catch(() => {});
+  if (!canIms || (canWh && /[?&]tab=count(&|$)/.test(location.search))) imsTab('wh');
+  else if (canWh) whLoad(false).catch(() => {});
   document.getElementById('btnLogout').onclick = async () => { await Portal.signOut(); location.replace('../'); };
   document.getElementById('imsBody').addEventListener('mousemove', imsZoomMove);
   document.getElementById('imsBody').addEventListener('mouseleave', () => { document.getElementById('imsZoom').style.display = 'none'; });
-  loadIMS(false);
+  if (canIms) loadIMS(false);
 })();
 </script>
 </body>
