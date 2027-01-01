@@ -24,6 +24,7 @@
   const SYSTEMS = [
     { key: "mto",   name: "MTO FMS",        tag: "Orders",    href: "mto/",       text: "Made-to-order entries, deadlines, dispatch and reports." },
     { key: "crm",   name: "CRM FMS",        tag: "CRM",       href: "crm/",       text: "Stree CRM Desk: order follow-up, stock check, goods return." },
+    { key: "invoices", name: "Invoice Desk", tag: "Accounts", href: "invoices/", text: "Roz ki sales invoice PDF order number ke saath attach karein; CRM ko apne aap dikhegi." },
     { key: "sales", name: "Sales Desk",     tag: "Sales",     href: "sales/",     text: "Data center, enquiry, appointment, repeat order and MeCA report." },
     { key: "assets", name: "Asset Desk",    tag: "Admin",     href: "assets/",    text: "Inventory, department-wise and employee-wise assets, damage and reports." },
     { key: "ims",   name: "Warehouse IMS",  tag: "Warehouse", href: "ims/",       text: "Design-wise stock, sales, and fast, slow and dead movement." },
