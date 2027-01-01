@@ -121,8 +121,8 @@ const modeText = m => (MODE_HI[m.mode] || m.mode).replace(/ \(.*/, '') + (m.via 
 const STAGE_CL = { inquiry: 'gray', lead: 'warn', appointment: 'warn', meeting: 'warn', order: 'ok', lost: 'bad' };
 const MSTAT_HI = { booked: 'Booked', confirmed: 'Confirmed', arrived: 'Client aa gaya', running: 'Meeting chal rahi hai', done: 'Ho gayi', no_show: 'Client nahi aaya', cancelled: 'Cancel' };
 const MSTAT_CL = { booked: 'gray', confirmed: 'warn', arrived: 'warn', running: 'warn', done: 'ok', no_show: 'bad', cancelled: 'bad' };
-const BUCKETS = ['Current', 'Lost', 'Blacklisted', 'Office visit prospect', 'Exhibition prospect', 'Other enquiry'];
-const BUCKET_CL = { Current: 'ok', Lost: 'bad', Blacklisted: 'bad', 'Office visit prospect': 'warn', 'Exhibition prospect': 'warn', 'Other enquiry': 'gray' };
+const BUCKETS = ['Current', 'Lost', 'Blacklisted', 'Office visitor prospect', 'Exhibition prospect', 'Other enquiry'];
+const BUCKET_CL = { Current: 'ok', Lost: 'bad', Blacklisted: 'bad', 'Office visitor prospect': 'warn', 'Exhibition prospect': 'warn', 'Other enquiry': 'gray' };
 
 const S = k => D.settings[k] || (k === 'benchmarks' || k === 'scripts' || k === 'training' ? {} : []);
 const B = () => Object.assign({ live_conv: 80, video_conv: 50, current_days: 180, cycle_days: 30, remind_before: 10, visits_per_day: 100, training_minutes: 15, followups: 3, recall_days: 90 }, S('benchmarks'));
@@ -174,7 +174,7 @@ function bucket(c) {
   if (c.blacklisted) return 'Blacklisted';
   const l = lastBuy(c);
   if (l) return daysSince(l) <= B().current_days ? 'Current' : 'Lost';
-  if (c.source === 'Office visit') return 'Office visit prospect';
+  if (c.source === 'Office visitor' || c.source === 'Office visit') return 'Office visitor prospect';
   if (c.source === 'Exhibition') return 'Exhibition prospect';
   return 'Other enquiry';
 }
@@ -422,7 +422,7 @@ function reopenMeeting(m) {
 function finishMeeting(m) {
   form({ title: 'Meeting ka interaction: ' + m.company, okText: 'Save karein', row: { record_link: m.record_link }, fields: [
     { k: 'connected', label: 'Client se asli me baat hui?', type: 'select', must: 1, opts: [['true', 'Real connected (baat hui)'], ['false', 'Not connected (baat nahi hui)']] },
-    { k: 'talk_kind', label: 'Kya baat hui', type: 'select', must: 1, show: 'connected=true', opts: S('talk_kinds') },
+    { k: 'talk_kind', label: 'Kya baat hui', type: 'select', show: 'connected=true', opts: S('talk_kinds') },
     { k: 'outcome', label: 'Order', type: 'select', must: 1, show: 'connected=true', opts: [['order', 'Order diya'], ['followup', 'Abhi nahi: follow-up chalega'], ['no_order', 'Order nahi diya (' + B().recall_days + ' din baad dobara call)']] },
     { k: 'order_value', label: 'Order ki rakam (₹)', type: 'number', must: 1, show: 'outcome=order' },
     { k: 'qty', label: 'Kitne piece', type: 'number', show: 'outcome=order' },
